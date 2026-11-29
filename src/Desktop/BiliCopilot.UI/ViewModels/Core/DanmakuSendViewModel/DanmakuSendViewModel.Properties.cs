@@ -11,7 +11,7 @@ namespace BiliCopilot.UI.ViewModels.Core;
 
 public sealed partial class DanmakuSendViewModel
 {
-    private static readonly Color[] PresetColors =
+    private static readonly List<Color> PresetColors =
     [
         Color.FromArgb(255, 0xFE, 0x03, 0x02),
         Color.FromArgb(255, 0xFF, 0x72, 0x04),
@@ -48,7 +48,7 @@ public sealed partial class DanmakuSendViewModel
     [ObservableProperty]
     public partial List<DanmakuLocation> Locations { get; set; }
 
-    public IReadOnlyList<Color> Colors => PresetColors;
+    public List<Color> Colors => PresetColors;
 
     public bool CanSendColoredDanmaku => _account.MyProfile?.Level >= 2;
 }
