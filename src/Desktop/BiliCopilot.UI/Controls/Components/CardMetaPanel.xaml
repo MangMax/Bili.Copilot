@@ -8,10 +8,11 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition />
+            <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition x:Name="AuthorRow" Height="20" />
-            <RowDefinition Height="22" />
+            <RowDefinition x:Name="MetaRow" Height="22" />
         </Grid.RowDefinitions>
         <ContentPresenter
             x:Name="AvatarPresenter"
@@ -24,8 +25,10 @@
             VerticalAlignment="Center"
             Content="{x:Bind Author, Mode=OneWay}" />
         <Grid
+            x:Name="MetaRegion"
             Grid.Row="1"
-            Grid.Column="1">
+            Grid.Column="1"
+            Grid.ColumnSpan="2">
             <ContentPresenter
                 x:Name="MetaPresenter"
                 Content="{x:Bind Meta, Mode=OneWay}" />

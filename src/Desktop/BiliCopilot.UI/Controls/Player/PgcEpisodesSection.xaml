@@ -67,6 +67,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition />
         </Grid.RowDefinitions>
 
@@ -94,7 +95,13 @@
             Toggled="OnIndexToggledAsync"
             Visibility="{x:Bind ViewModel.ShowIndexToggle, Mode=OneWay}" />
 
-        <Grid Grid.Row="2">
+        <local:PlayerPlaylistOptions
+            Grid.Row="2"
+            Margin="12,0"
+            ViewModel="{x:Bind ViewModel.Player, Mode=OneWay}"
+            Visibility="{x:Bind ViewModel.Player.HasPlaylist, Mode=OneWay, FallbackValue=Collapsed}" />
+
+        <Grid Grid.Row="3">
             <ScrollView
                 x:Name="DefaultView"
                 Padding="12,0"
@@ -102,7 +109,7 @@
                 <repeater:AppRepeater
                     Margin="0,0,0,12"
                     ItemTemplate="{StaticResource DefaultTemplate}"
-                    ItemsSource="{x:Bind ViewModel.Episodes, Mode=OneWay}"
+                    ItemsSource="{x:Bind local:PgcEpisodesSection.GetOrderedEpisodes(ViewModel.Episodes, ViewModel.Player.PlaylistSortIndex), Mode=OneWay}"
                     Layout="{StaticResource DefaultLayout}" />
             </ScrollView>
             <ScrollView
@@ -112,7 +119,7 @@
                 <repeater:AppRepeater
                     Margin="0,0,0,12"
                     ItemTemplate="{StaticResource IndexTemplate}"
-                    ItemsSource="{x:Bind ViewModel.Episodes, Mode=OneWay}"
+                    ItemsSource="{x:Bind local:PgcEpisodesSection.GetOrderedEpisodes(ViewModel.Episodes, ViewModel.Player.PlaylistSortIndex), Mode=OneWay}"
                     Layout="{StaticResource IndexLayout}" />
             </ScrollView>
         </Grid>

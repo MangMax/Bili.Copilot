@@ -216,10 +216,18 @@
                             Control.IsTemplateFocusTarget="True"
                             CornerRadius="{TemplateBinding CornerRadius}"
                             Foreground="{TemplateBinding Foreground}"
-                            InfoBadge="{TemplateBinding InfoBadge}"
                             IsTabStop="false"
                             Symbol="{TemplateBinding Symbol}"
                             UseSystemFocusVisuals="{TemplateBinding UseSystemFocusVisuals}" />
+
+                        <ContentControl
+                            Margin="6,5"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Top"
+                            Content="{TemplateBinding InfoBadge}"
+                            IsHitTestVisible="False"
+                            IsTabStop="False"
+                            Visibility="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=InfoBadge, Converter={StaticResource ObjectToVisibilityConverter}}" />
 
                         <InfoBadge
                             Margin="12,8"

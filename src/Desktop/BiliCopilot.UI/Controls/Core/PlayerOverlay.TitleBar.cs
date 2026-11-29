@@ -83,7 +83,7 @@ public sealed partial class PlayerOverlay
             return;
         }
 
-        var fullScreen = _presentation.Mode == OverlayControlMode.FullScreen;
+        var fullScreen = _presentation.IsFullScreen;
         var scale = _titleRoot.RasterizationScale;
         // Native size can shrink before the island's next arrange. Use the
         // smaller width so old XAML geometry cannot cover freshly moved buttons.
@@ -91,7 +91,7 @@ public sealed partial class PlayerOverlay
         var layout = PlayerTitleBarLayout.Create(width, HeaderBar.Height, scale,
             fullScreen ? 0 : _titleWindow.TitleBar.LeftInset,
             fullScreen ? 0 : _titleWindow.TitleBar.RightInset,
-            _presentation.Mode is OverlayControlMode.CompactLandscape or OverlayControlMode.CompactPortrait);
+            _presentation.IsCompact);
         if (layout == _titleLayout)
         {
             return;
@@ -134,7 +134,7 @@ public sealed partial class PlayerOverlay
             AddElement(HeaderNavigation);
             AddElement(HeaderActions);
         }
-        else if (ViewModel.IsExtraPanelVisible)
+        else if (_presentation.HasFloatingPanel && ViewModel.IsExtraPanelVisible)
         {
             AddElement(ExtraPanelContent);
         }

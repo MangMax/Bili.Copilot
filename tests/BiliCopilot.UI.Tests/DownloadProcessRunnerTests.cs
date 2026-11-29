@@ -6,43 +6,23 @@ namespace BiliCopilot.UI.Tests;
 
 public sealed class DownloadProcessRunnerTests(ITestOutputHelper output)
 {
-    [Fact]
-    public async Task SuccessfulDownloadOpensFolderAfterExitAndReleasesHandle()
-    {
-        using var process = CreateDownload();
-        var opened = 0;
-        var operation = DownloadProcessRunner.RunAsync(process, true, () => opened++);
-        // The started child cannot exit until stdin is supplied or closed.
-        var handle = process.SafeHandle;
-        Assert.False(operation.IsCompleted);
-        Assert.Equal(0, opened);
-        await process.StandardInput.WriteLineAsync("finish");
-        await operation.WaitAsync(TimeSpan.FromSeconds(15));
-        Assert.Equal(1, opened);
-        Assert.True(handle.IsClosed);
-    }
-
     [Theory]
-    [InlineData(0, false)]
-    [InlineData(7, true)]
-    [InlineData(7, false)]
-    public async Task DisabledFolderOrFailedDownloadDoesNotOpenFolder(int exitCode, bool openFolder)
+    [InlineData(0)]
+    [InlineData(7)]
+    public async Task DownloadReturnsExitCodeAndReleasesHandle(int exitCode)
     {
         using var process = CreateDownload(exitCode);
-        var opened = 0;
-        var operation = DownloadProcessRunner.RunAsync(process, openFolder, () => opened++);
+        var operation = DownloadProcessRunner.RunAsync(process);
         var handle = process.SafeHandle;
         Assert.False(operation.IsCompleted);
         Assert.False(process.HasExited);
-        Assert.Equal(0, opened);
         await process.StandardInput.WriteLineAsync("finish");
         Assert.Equal(exitCode, await operation.WaitAsync(TimeSpan.FromSeconds(15)));
-        Assert.Equal(0, opened);
         Assert.True(handle.IsClosed);
     }
 
     [Fact]
-    public async Task StartFailureDoesNotOpenFolderAndDisposesProcess()
+    public async Task StartFailureDisposesProcess()
     {
         using var process = new Process
         {
@@ -52,22 +32,9 @@ public sealed class DownloadProcessRunnerTests(ITestOutputHelper output)
                 CreateNoWindow = true,
             },
         };
-        var opened = 0;
         await Assert.ThrowsAsync<System.ComponentModel.Win32Exception>(
-            () => DownloadProcessRunner.RunAsync(process, true, () => opened++));
-        Assert.Equal(0, opened);
+            () => DownloadProcessRunner.RunAsync(process));
         Assert.Throws<ObjectDisposedException>(() => process.Start());
-    }
-
-    [Fact]
-    public async Task FolderOpenFailureStillReleasesDownloadHandle()
-    {
-        using var process = CreateDownload();
-        var operation = DownloadProcessRunner.RunAsync(process, true, () => throw new IOException("Controlled folder failure"));
-        var handle = process.SafeHandle;
-        await process.StandardInput.WriteLineAsync("finish");
-        await Assert.ThrowsAsync<IOException>(() => operation.WaitAsync(TimeSpan.FromSeconds(15)));
-        Assert.True(handle.IsClosed);
     }
 
     [Fact]
@@ -86,13 +53,11 @@ public sealed class DownloadProcessRunnerTests(ITestOutputHelper output)
     private async Task CompleteBatch(int count)
     {
         var children = Enumerable.Range(0, count).Select(_ => CreateDownload()).ToArray();
-        var opened = 0;
         try
         {
-            var operations = children.Select(p => DownloadProcessRunner.RunAsync(p, true, () => Interlocked.Increment(ref opened))).ToArray();
+            var operations = children.Select(DownloadProcessRunner.RunAsync).ToArray();
             var handles = children.Select(p => p.SafeHandle).ToArray();
             Assert.All(operations, operation => Assert.False(operation.IsCompleted));
-            Assert.Equal(0, opened);
             Sample($"waiting-{count}");
             foreach (var child in children)
             {
@@ -100,7 +65,6 @@ public sealed class DownloadProcessRunnerTests(ITestOutputHelper output)
             }
 
             Assert.All(await Task.WhenAll(operations).WaitAsync(TimeSpan.FromSeconds(15)), code => Assert.Equal(0, code));
-            Assert.Equal(count, opened);
             Assert.All(handles, handle => Assert.True(handle.IsClosed));
         }
         finally

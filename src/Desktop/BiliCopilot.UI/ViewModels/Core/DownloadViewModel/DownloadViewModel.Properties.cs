@@ -1,9 +1,11 @@
-﻿// Copyright (c) Bili Copilot. All rights reserved.
+// Copyright (c) Bili Copilot. All rights reserved.
 
+using BBDownT;
 using BiliCopilot.UI.Extensions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using Richasy.BiliKernel.Bili.Authorization;
+using Richasy.BiliKernel.Models;
 using Richasy.BiliKernel.Models.Media;
 
 namespace BiliCopilot.UI.ViewModels.Core;
@@ -17,10 +19,20 @@ public sealed partial class DownloadViewModel
     private readonly ILogger<DownloadViewModel> _logger;
     private readonly IBiliTokenResolver _tokenResolver;
     private readonly IBiliCookiesResolver _cookiesResolver;
-    private readonly string _bbdownPath;
+    private readonly DownloadEngine _engine;
+    private readonly DownloadPageViewModel _downloadPage;
+    private string _currentTitle;
+    internal string? VideoId { get; set; }
+    internal string? PartId { get; set; }
+    internal string? EpisodeId { get; set; }
+    internal string? DownloadGroupKey { get; set; }
+    internal EntertainmentType? DownloadPgcType { get; set; }
+
+    internal IReadOnlyDictionary<string, string>? EpisodeIds { get; set; }
+    private Uri? _cover;
+    private string? _author;
     private readonly string _ffmpegPath;
     private readonly string _downloadPath;
-    private readonly bool _openFolderAfterDownload;
     private string _currentUrl;
     private string _parentUrl;
     private int _currentPartIndex;
@@ -35,7 +47,9 @@ public sealed partial class DownloadViewModel
     public partial List<EpisodeInformation>? Episodes { get; set; }
 
     [ObservableProperty]
-    public partial bool HasAvailableSubtitle { get; set; }
+    public partial DownloadTaskViewModel? CurrentDownload { get; set; }
+
+    internal Action<string>? NotifyQueued { get; set; }
 
     /// <summary>
     /// 元数据初始化完成事件.

@@ -44,10 +44,30 @@ public sealed class MediaSnapshot
         IsPrivate = true;
     }
 
+    public MediaSnapshot(string localPath, string localTitle)
+    {
+        LocalPath = localPath;
+        LocalTitle = localTitle;
+        Type = BiliMediaType.Downloaded;
+        IsPrivate = true;
+    }
+
+    public string? LocalPath { get; }
+
+    public string? LocalTitle { get; }
+
+    public Uri? LocalCover { get; init; }
+
+    public string? LocalDanmakuPath { get; init; }
+
+    public string? LocalSubtitlePath { get; init; }
+
+    public IReadOnlyList<DownloadedPlaybackVersion>? LocalVersions { get; init; }
+
     /// <summary>
     /// 视频信息.
     /// </summary>
-    public VideoInformation? Video { get; }
+    public VideoInformation? Video { get; set; }
 
     /// <summary>
     /// 直播间信息.

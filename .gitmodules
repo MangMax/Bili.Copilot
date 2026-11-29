@@ -1,3 +1,7 @@
 [submodule "externals/bili-kernel"]
 	path = externals/bili-kernel
 	url = https://github.com/MangMax/bili-kernel.git
+[submodule "externals/bbdownt"]
+	path = externals/bbdownt
+	url = https://github.com/MangMax/BBDownT.git
+	branch = bilicopilot-engine

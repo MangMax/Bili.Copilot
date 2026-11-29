@@ -71,6 +71,7 @@
     <x:String x:Key="IconPhoneVerticalScroll">&#xE064;</x:String>
     <x:String x:Key="IconPin">&#xE065;</x:String>
     <x:String x:Key="IconPinFilled">&#xE066;</x:String>
+    <x:String x:Key="IconPause">&#xE05F;</x:String>
     <x:String x:Key="IconPlay">&#xE067;</x:String>
     <x:String x:Key="IconPlayCircle">&#xE069;</x:String>
     <x:String x:Key="IconPreviousFilled">&#xE06B;</x:String>

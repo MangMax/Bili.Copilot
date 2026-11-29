@@ -15,6 +15,7 @@
     <Grid RowSpacing="8">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition />
         </Grid.RowDefinitions>
 
@@ -32,8 +33,14 @@
             </ComboBox.ItemTemplate>
         </ComboBox>
 
-        <ScrollView x:Name="View" Grid.Row="1">
-            <repeater:AppRepeater Margin="12,0,12,12" ItemsSource="{x:Bind ViewModel.Items, Mode=OneWay}">
+        <local:PlayerPlaylistOptions
+            Grid.Row="1"
+            Margin="12,0"
+            ViewModel="{x:Bind ViewModel.Page.Parent, Mode=OneWay, FallbackValue={x:Null}}"
+            Visibility="{x:Bind ViewModel.Page.Parent.HasPlaylist, Mode=OneWay, FallbackValue=Collapsed}" />
+
+        <ScrollView x:Name="View" Grid.Row="2">
+            <repeater:AppRepeater Margin="12,0,12,12" ItemsSource="{x:Bind local:VideoSeasonSection.GetOrderedVideos(ViewModel.Items, ViewModel.Page.Parent.PlaylistSortIndex), Mode=OneWay}">
                 <repeater:AppRepeater.ItemTemplate>
                     <DataTemplate x:DataType="items:VideoItemViewModel">
                         <ItemContainer Style="{StaticResource AppItemContainerStyle}">

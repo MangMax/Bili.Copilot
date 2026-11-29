@@ -43,6 +43,7 @@ public static partial class IconGlyph
             NavigationSymbol.FilmstripPlay => filled ? FilmstripPlayFilled : FilmstripPlay,
             NavigationSymbol.DocumentBulletList => filled ? DocumentBulletListFilled : DocumentBulletList,
             NavigationSymbol.Chat => filled ? ChatFilled : Chat,
+            NavigationSymbol.CloudArrowDown => ArrowDownload,
             NavigationSymbol.Settings => filled ? SettingsFilled : Settings,
             NavigationSymbol.StarLineHorizontal3 => filled ? StarLineHorizontal3Filled : StarLineHorizontal3,
             NavigationSymbol.CalendarClock => filled ? CalendarClockFilled : CalendarClock,

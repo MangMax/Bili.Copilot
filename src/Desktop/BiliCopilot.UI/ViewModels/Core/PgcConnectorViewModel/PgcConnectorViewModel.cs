@@ -1,4 +1,4 @@
-﻿// Copyright (c) Bili Copilot. All rights reserved.
+// Copyright (c) Bili Copilot. All rights reserved.
 
 using BiliCopilot.UI.Models;
 using BiliCopilot.UI.ViewModels.Components;
@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Richasy.BiliKernel.Bili.Media;
 using Richasy.BiliKernel.Models.Media;
 using Richasy.MpvKernel.Player;
+using Richasy.WinUIKernel.Share.Base;
 using Richasy.WinUIKernel.Share.ViewModels;
 
 namespace BiliCopilot.UI.ViewModels.Core;
@@ -19,6 +20,7 @@ public sealed partial class PgcConnectorViewModel : ViewModelBase, IPlayerConnec
         Parent = parent;
         _comments = this.Get<CommentMainViewModel>();
         Downloader = this.Get<DownloadViewModel>();
+        Downloader.NotifyQueued = message => Parent.Window?.ShowTip(message, InfoType.Information);
     }
 
     public async Task InitializeAsync(MediaSnapshot snapshot, IMpvMediaSourceResolver sourceResolver)
@@ -41,9 +43,19 @@ public sealed partial class PgcConnectorViewModel : ViewModelBase, IPlayerConnec
     public void InitializeDownloader(List<PlayerFormatInformation> formats)
     {
         Downloader.Clear();
+        Downloader.EpisodeId = _episode.Identifier.Id;
+        Downloader.DownloadGroupKey = $"ss:{_view.Information.Identifier.Id}";
+        Downloader.DownloadPgcType = _type;
+        Downloader.EpisodeIds = (_view.Episodes ?? [_episode])
+            .DistinctBy(episode => episode.GetExtensionIfNotNull<long>(EpisodeExtensionDataId.Cid))
+            .ToDictionary(episode => episode.GetExtensionIfNotNull<long>(EpisodeExtensionDataId.Cid).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                episode => episode.Identifier.Id);
         Downloader.InitializeMetas(
             GetEpisodeUrl(),
             GetSeasonUrl(),
+            _view.Information.Identifier.Title,
+            _view.Information.Identifier.Cover?.Uri,
+            null,
             formats.AsReadOnly(),
             _view.Episodes?.Count > 1 ? _view.Episodes.AsReadOnly() : default,
             _view.Episodes.IndexOf(_episode));
@@ -95,10 +107,36 @@ public sealed partial class PgcConnectorViewModel : ViewModelBase, IPlayerConnec
             var cid = _episode.GetExtensionIfNotNull<long>(EpisodeExtensionDataId.Cid).ToString();
             _comments.Initialize(aid, Richasy.BiliKernel.Models.CommentTargetType.Video, Richasy.BiliKernel.Models.CommentSortType.Hot);
             InitializeSections();
+            await RefreshFollowStateAsync(_view);
         }
         catch (Exception ex)
         {
             this.Get<ILogger<PgcConnectorViewModel>>().LogError(ex, "获取剧集信息失败");
+        }
+    }
+
+    private async Task RefreshFollowStateAsync(PgcPlayerView view)
+    {
+        CanChangeFollowStatus = false;
+        try
+        {
+            var followed = await this.Get<IEntertainmentDiscoveryService>().GetPgcTrackingStateAsync(view.Information.Identifier.Id);
+            if (ReferenceEquals(_view, view))
+            {
+                IsFollow = followed;
+                view.Information.IsTracking = followed;
+            }
+        }
+        catch (Exception ex)
+        {
+            this.Get<ILogger<PgcConnectorViewModel>>().LogWarning(ex, "获取追番状态失败");
+        }
+        finally
+        {
+            if (ReferenceEquals(_view, view))
+            {
+                CanChangeFollowStatus = true;
+            }
         }
     }
 

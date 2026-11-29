@@ -11,6 +11,7 @@
         x:Key="FeedVideoCardStyle"
         TargetType="local:VideoCardControl">
         <!-- Grid slots may be taller than the content after a column-width change. -->
+        <Setter Property="MinimumTitleHeight" Value="40" />
         <Setter
             Property="VerticalAlignment"
             Value="Top" />
@@ -25,7 +26,7 @@
                         VerticalAlignment="Top"
                         CornerRadius="{StaticResource CardSurfaceRadius}"
                         AutomationProperties.AutomationId="VideoCardPlay"
-                        AutomationProperties.Name="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel.Title}">
+                        AutomationProperties.Name="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=CardTitle}">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="PopularHoverStates">
                                 <VisualState x:Name="PopularNormal">
@@ -45,26 +46,35 @@
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
                         <local:CardContentPanel>
-                            <local:VideoMediaPresenter ViewModel="{TemplateBinding ViewModel}" />
+                            <Grid>
+                                <local:VideoMediaPresenter ViewModel="{TemplateBinding ViewModel}"
+                                    Visibility="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=Artwork, Converter={StaticResource ObjectToVisibilityReverseConverter}}" />
+                                <ContentPresenter Content="{TemplateBinding Artwork}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                            </Grid>
                             <Grid
                                 Padding="0,10,0,0"
                                 RowSpacing="4">
                                 <Grid.RowDefinitions>
-                                    <RowDefinition Height="40" />
+                                    <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
                                 <TextBlock
-                                    Text="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel.Title}"
-                                    MaxLines="2"
+                                    MinHeight="{TemplateBinding MinimumTitleHeight}"
+                                    Text="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=CardTitle}"
+                                    MaxLines="{TemplateBinding TitleMaxLines}"
                                     TextWrapping="Wrap"
                                     TextTrimming="CharacterEllipsis"
                                     Style="{StaticResource BodyStrongTextBlockStyle}"
                                     LineHeight="20"
-                                    ToolTipService.ToolTip="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel.Title}" />
-                                <local:CardMetaPanel Grid.Row="1" ShowAuthor="{TemplateBinding ShowAuthor}">
+                                    ToolTipService.ToolTip="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=CardTitle}" />
+                                <StackPanel Grid.Row="1">
+                                <local:CardMetaPanel ShowAuthor="{TemplateBinding ShowAuthor}"
+                                    Visibility="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ShowMetadata, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    InlineMeta="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=Artwork, Converter={StaticResource ObjectToBoolConverter}}">
                                     <local:CardMetaPanel.Avatar>
                                     <Button
                                         x:Name="UserButton"
+                                        Visibility="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel, Converter={StaticResource ObjectToVisibilityConverter}}"
                                         Margin="0,0,8,0"
                                         Width="40"
                                         Height="40"
@@ -76,7 +86,7 @@
                                         IsEnabled="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel.CanOpenUserSpace}"
                                         ToolTipService.ToolTip="{ext:Locale Name=EnterUserSpace}"
                                         AutomationProperties.AutomationId="VideoCardAvatar"
-                                        AutomationProperties.Name="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel.AuthorDisplayName}">
+                                        AutomationProperties.Name="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=CardAuthor}">
                                         <Grid
                                             Width="40"
                                             Height="40">
@@ -104,7 +114,7 @@
                                             x:Name="AuthorButton"
                                             IsEnabled="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel.CanOpenUserSpace}"
                                             AutomationProperties.AutomationId="VideoCardAuthor"
-                                            AutomationProperties.Name="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel.AuthorDisplayName}"
+                                            AutomationProperties.Name="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=CardAuthor}"
                                             ToolTipService.ToolTip="{ext:Locale Name=EnterUserSpace}">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
@@ -117,7 +127,7 @@
                                                     Height="18"
                                                     CornerRadius="{StaticResource ControlCornerRadius}"
                                                     Background="{ThemeResource AccentFillColorDefaultBrush}"
-                                                    Visibility="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel.IsFollowing, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                    Visibility="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel.IsFollowing, Converter={StaticResource BoolToVisibilityConverter}, FallbackValue=Collapsed}">
                                                     <TextBlock
                                                         Text="{ext:Locale Name=Followed}"
                                                         Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
@@ -132,7 +142,7 @@
                                                     x:Name="PopularAuthorText"
                                                     Grid.Column="1"
                                                     LineHeight="18"
-                                                    Text="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel.AuthorDisplayName}"
+                                                    Text="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=CardAuthor}"
                                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                     Style="{StaticResource CaptionTextBlockStyle}"
                                                     TextTrimming="CharacterEllipsis" />
@@ -149,11 +159,11 @@
                                             <local:CardLabelPanel
                                                 HorizontalAlignment="Left"
                                                 VerticalAlignment="Center"
-                                                Visibility="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel.HasPopularTag, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                Visibility="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel.HasPopularTag, Converter={StaticResource BoolToVisibilityConverter}, FallbackValue=Collapsed}">
                                                 <local:CardTagControl
                                                     Text="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel.TagName}"
                                                     ToolTipService.ToolTip="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel.TagName}"
-                                                    Visibility="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel.TagName, Converter={StaticResource ObjectToVisibilityConverter}}" />
+                                                    Visibility="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel.TagName, Converter={StaticResource ObjectToVisibilityConverter}, FallbackValue=Collapsed}" />
                                             </local:CardLabelPanel>
                                             <!-- Without labels the timestamp takes the leading column; with labels it trails next to the actions. -->
                                             <TextBlock
@@ -163,15 +173,8 @@
                                             <Button
                                                 x:Name="MoreButton"
                                                 Grid.Column="2"
-                                                Width="22"
-                                                Height="22"
-                                                MinWidth="0"
-                                                MinHeight="0"
-                                                Padding="0"
-                                                Background="Transparent"
-                                                BorderThickness="0"
-                                                HorizontalContentAlignment="Center"
-                                                VerticalContentAlignment="Center"
+                                                Style="{StaticResource CardMoreButtonStyle}"
+                                                Visibility="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ShowMore, Converter={StaticResource BoolToVisibilityConverter}}"
                                                 AutomationProperties.AutomationId="VideoCardMore"
                                                 AutomationProperties.Name="{ext:Locale Name=MoreOptions}"
                                                 ToolTipService.ToolTip="{ext:Locale Name=MoreOptions}">
@@ -184,6 +187,8 @@
                                         </Grid>
                                     </local:CardMetaPanel.Meta>
                                 </local:CardMetaPanel>
+                                    <ContentPresenter Content="{TemplateBinding Footer}" />
+                                </StackPanel>
                             </Grid>
                         </local:CardContentPanel>
                     </base:CardControl>
@@ -195,6 +200,10 @@
     <!-- Grid feeds share one template; the view-model style preserves scene-specific commands. -->
     <Style x:Key="HotVideoCardStyle" TargetType="local:VideoCardControl" BasedOn="{StaticResource FeedVideoCardStyle}" />
     <Style x:Key="PopularFeedVideoCardStyle" TargetType="local:VideoCardControl" BasedOn="{StaticResource FeedVideoCardStyle}" />
+    <Style x:Key="OfflineFeedVideoCardStyle" TargetType="local:VideoCardControl" BasedOn="{StaticResource FeedVideoCardStyle}">
+        <Setter Property="MinimumTitleHeight" Value="0" />
+        <Setter Property="TitleMaxLines" Value="1" />
+    </Style>
     <Style x:Key="RecommendVideoCardStyle" TargetType="local:VideoCardControl" BasedOn="{StaticResource FeedVideoCardStyle}" />
     <Style x:Key="RankVideoCardStyle" TargetType="local:VideoCardControl" BasedOn="{StaticResource FeedVideoCardStyle}" />
     <Style x:Key="PartitionVideoCardStyle" TargetType="local:VideoCardControl" BasedOn="{StaticResource FeedVideoCardStyle}" />
@@ -647,7 +656,9 @@
                         VerticalContentAlignment="Stretch"
                         BorderBrush="Transparent"
                         BorderThickness="2"
-                        IsChecked="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel.IsSelected}"
+                        AutomationProperties.AutomationId="PlaylistVideoCard"
+                        AutomationProperties.Name="{TemplateBinding CardTitle}"
+                        IsChecked="{TemplateBinding CardSelected}"
                         IsEnableCheck="False">
                         <Grid Height="98">
                             <Grid.ColumnDefinitions>
@@ -658,9 +669,12 @@
                                 Margin="6"
                                 VerticalAlignment="Stretch"
                                 CornerRadius="4"
+                                Visibility="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ShowMetadata, Converter={StaticResource BoolToVisibilityConverter}}"
                                 DecodeWidth="600"
                                 Source="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel.Cover}" />
+                            <ContentPresenter Margin="6" Content="{TemplateBinding Artwork}" />
                             <Border
+                                Visibility="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ShowMetadata, Converter={StaticResource BoolToVisibilityConverter}}"
                                 Margin="8"
                                 Padding="4"
                                 HorizontalAlignment="Right"
@@ -688,6 +702,7 @@
                                     AutomationProperties.HelpText="{ext:Locale Name=EnterUserSpace}"
                                     AutomationProperties.Name="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel.Author}"
                                     x:Name="AuthorButton"
+                                    Visibility="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ShowMetadata, Converter={StaticResource BoolToVisibilityConverter}}"
 
                                     ToolTipService.ToolTip="{ext:Locale Name=EnterUserSpace}">
                                     <TextBlock
@@ -704,8 +719,16 @@
                                     HorizontalAlignment="Left"
                                     VerticalAlignment="Top"
                                     MaxLines="2"
-                                    Text="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ViewModel.Title}" />
+                                    Text="{TemplateBinding CardTitle}" />
+                                <TextBlock
+                                    Grid.Row="2"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="{TemplateBinding CardAuthor}"
+                                    TextTrimming="CharacterEllipsis"
+                                    Visibility="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ShowMetadata, Converter={StaticResource BoolToVisibilityReverseConverter}}" />
                                 <StackPanel
+                                    Visibility="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=ShowMetadata, Converter={StaticResource BoolToVisibilityConverter}}"
                                     Grid.Row="2"
                                     Orientation="Horizontal"
                                     Spacing="12">

@@ -37,9 +37,6 @@
             <base:SettingsCard Header="{ext:Locale Name=SkipAISubtitle}">
                 <ToggleSwitch IsOn="{x:Bind ViewModel.FilterAISubtitle, Mode=TwoWay}" />
             </base:SettingsCard>
-            <base:SettingsCard Header="{ext:Locale Name=OpenFolderWhenDownloaded}">
-                <ToggleSwitch IsOn="{x:Bind ViewModel.OpenFolderAfterDownload, Mode=TwoWay}" />
-            </base:SettingsCard>
             <base:SettingsCard Description="{ext:Locale Name=UseExternalBBDownDescription}" Header="{ext:Locale Name=UseExternalBBDown}">
                 <ToggleSwitch IsOn="{x:Bind ViewModel.UseExternalBBDown, Mode=TwoWay}" />
             </base:SettingsCard>

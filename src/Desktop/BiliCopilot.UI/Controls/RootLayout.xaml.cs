@@ -1,10 +1,12 @@
 ﻿// Copyright (c) Bili Copilot. All rights reserved.
 
 using BiliCopilot.UI.Accounts;
+using BiliCopilot.UI.Pages;
 using BiliCopilot.UI.Pages.Overlay;
 using BiliCopilot.UI.ViewModels.Components;
 using BiliCopilot.UI.ViewModels.Core;
 using BiliCopilot.UI.ViewModels.View;
+using Microsoft.UI.Xaml.Data;
 using Richasy.WinUIKernel.Share.Base;
 using Richasy.WinUIKernel.Share.ViewModels;
 
@@ -80,6 +82,30 @@ public sealed partial class RootLayout : RootLayoutBase
             RestoreAccountRoute = null;
             ViewModel.NavigateToOver(route.Page, route.Parameter);
         }
+    }
+
+    private void OnNavigationItemLoaded(object sender, RoutedEventArgs args)
+    {
+        if (sender is not AppNavigationViewItem { Tag: AppNavigationItemViewModel entry } item
+            || entry.PageKey != typeof(DownloadPage).FullName || item.InfoBadge is not null)
+        {
+            return;
+        }
+
+        var downloads = this.Get<DownloadPageViewModel>();
+        var badge = new InfoBadge();
+        badge.SetBinding(InfoBadge.ValueProperty, new Binding
+        {
+            Source = downloads,
+            Path = new PropertyPath(nameof(DownloadPageViewModel.ActiveDownloadCount)),
+        });
+        badge.SetBinding(VisibilityProperty, new Binding
+        {
+            Source = downloads,
+            Path = new PropertyPath(nameof(DownloadPageViewModel.HasActiveDownloads)),
+            Converter = (IValueConverter)Application.Current.Resources["BoolToVisibilityConverter"],
+        });
+        item.InfoBadge = badge;
     }
 
     private void OnNavViewItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)

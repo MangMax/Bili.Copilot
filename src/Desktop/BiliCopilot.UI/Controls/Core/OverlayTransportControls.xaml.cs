@@ -25,18 +25,10 @@ public sealed partial class OverlayTransportControls : PlayerControlBase
     private readonly DispatcherTimer _speedChangeTimer;
     private OverlayPresentation _presentation;
 
-    public static readonly DependencyProperty DetailsQualityElementProperty =
-        DependencyProperty.Register(nameof(DetailsQualityElement), typeof(object), typeof(OverlayTransportControls), new PropertyMetadata(null));
-
-    public object? DetailsQualityElement
-    {
-        get => GetValue(DetailsQualityElementProperty);
-        set => SetValue(DetailsQualityElementProperty, value);
-    }
     private bool _isFirstChangeVolume = true;
     private bool _isOverlayActive;
     private XamlRoot? _observedRoot;
-    private (OverlayControlMode Mode, double Width, double Height, bool Danmaku)? _appliedLayout;
+    private (OverlayTransportLayout Layout, double Width, double Height)? _appliedLayout;
 
     public OverlayTransportControls()
     {
@@ -56,15 +48,24 @@ public sealed partial class OverlayTransportControls : PlayerControlBase
             return;
         }
 
+        var updateToggle = _presentation.Mode != presentation.Mode || _presentation.CanToggleLayout != presentation.CanToggleLayout;
         _presentation = presentation;
+        CompactRefreshHost.Visibility = presentation.IsCompact ? Visibility.Visible : Visibility.Collapsed;
+        if (!updateToggle)
+        {
+            UpdateLayoutState();
+            return;
+        }
+
         var text = ResourceToolkit.GetLocalizedString(presentation.UsesDefaultLayout
             ? Models.Constants.StringNames.PlayerFillLayout
             : Models.Constants.StringNames.Default);
         ToolTipService.SetToolTip(PlaybackLayoutButton, text);
         AutomationProperties.SetName(PlaybackLayoutButton, text);
-        PlaybackLayoutMenuText.Text = text;
+        PlaybackLayoutMenuItem.Text = text;
         var template = (DataTemplate)Resources[presentation.UsesDefaultLayout ? "PlayerFillLayoutIconTemplate" : "PlayerDefaultLayoutIconTemplate"];
-        PlaybackLayoutIcon.ContentTemplate = PlaybackLayoutMenuIcon.ContentTemplate = template;
+        PlaybackLayoutIcon.ContentTemplate = template;
+        PlaybackLayoutMenuItem.Icon = (IconElement)template.LoadContent();
         PlaybackLayoutButton.Visibility = PlaybackLayoutMenuItem.Visibility =
             presentation.CanToggleLayout ? Visibility.Visible : Visibility.Collapsed;
         UpdateLayoutState();
@@ -73,12 +74,24 @@ public sealed partial class OverlayTransportControls : PlayerControlBase
     private void OnPlaybackLayoutClick(object sender, RoutedEventArgs e)
         => PlaybackLayoutToggleRequested?.Invoke(this, EventArgs.Empty);
 
+    private void OnOverflowOpening(object sender, object e)
+    {
+        var showSettings = _appliedLayout?.Layout.ShowsSettingsInOverflow == true;
+        OverflowVolumeAction.Visibility = OverflowSpeedAction.Visibility = showSettings ? Visibility.Visible : Visibility.Collapsed;
+        OverflowChapterAction.Visibility = showSettings && ViewModel.IsChapterListAvailable ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void OnOverflowActionClick(object sender, RoutedEventArgs e)
     {
-        OverflowFlyout.Hide();
         if (ReferenceEquals(sender, PlaybackLayoutMenuItem))
         {
             OnPlaybackLayoutClick(sender, e);
+            return;
+        }
+
+        if (ReferenceEquals(sender, OverflowSidebarButton))
+        {
+            ViewModel.OpenExtraPanel();
             return;
         }
 
@@ -300,10 +313,9 @@ public sealed partial class OverlayTransportControls : PlayerControlBase
         // Reconcile from arranged geometry, both on first layout and later resizes.
         var width = RootGrid.ActualWidth;
         var height = XamlRoot?.Size.Height ?? ActualHeight;
-        var mode = _presentation.Mode;
-        var layout = (Mode: mode, Width: width, Height: height, Danmaku: ViewModel.IsDanmakuControlVisible);
+        var states = OverlayControlLayout.ResolveTransport(_presentation, width);
+        var layout = (Layout: states, Width: width, Height: height);
         if (_appliedLayout == layout) return;
-        var states = OverlayControlLayout.SelectVisualStates(mode, width, layout.Danmaku);
         if (!VisualStateManager.GoToState(this, states.Layout, false)
             || !VisualStateManager.GoToState(this, states.Controls, false))
         {
@@ -311,7 +323,22 @@ public sealed partial class OverlayTransportControls : PlayerControlBase
         }
 
         _appliedLayout = layout;
-        DetailsPlaybackTime.Visibility = OverlayControlLayout.ShowsDetailsTime(mode, width) ? Visibility.Visible : Visibility.Collapsed;
+        DetailsPlaybackTime.Visibility = states.ShowsDetailsTime ? Visibility.Visible : Visibility.Collapsed;
+        var sidebarLabel = states.OverflowSidebar switch
+        {
+            OverlaySidebarContent.OfflinePlaylist => Models.Constants.StringNames.Playlist,
+            OverlaySidebarContent.LiveChat => Models.Constants.StringNames.LiveChatInteractionTitle,
+            OverlaySidebarContent.OnlineDetails => Models.Constants.StringNames.Detail,
+            _ => (Models.Constants.StringNames?)null,
+        };
+        OverflowSidebarButton.Visibility = sidebarLabel.HasValue ? Visibility.Visible : Visibility.Collapsed;
+        if (sidebarLabel is { } label)
+        {
+            var text = ResourceToolkit.GetLocalizedString(label);
+            OverflowSidebarButton.Text = text;
+        }
+
+        OverflowButton.Visibility = states.ShowsOverflow ? Visibility.Visible : Visibility.Collapsed;
         // Constrain content, not merely popup placement. The visual state owns
         // preferred dimensions and orientation; these limits only reflect the viewport.
         var maxWidth = Math.Max(1, width - 16);
@@ -332,12 +359,12 @@ public sealed partial class OverlayTransportControls : PlayerControlBase
                 popup.MaxHeight = maxHeight;
             }
         }
-        if (mode != OverlayControlMode.CompactPortrait) BalanceLeftRightWidth();
+        BalanceLeftRightWidth();
     }
 
     private void BalanceLeftRightWidth()
     {
-        if (_presentation.UsesDefaultLayout)
+        if (_appliedLayout?.Layout.ShowsMediaWidget != true)
         {
             return;
         }

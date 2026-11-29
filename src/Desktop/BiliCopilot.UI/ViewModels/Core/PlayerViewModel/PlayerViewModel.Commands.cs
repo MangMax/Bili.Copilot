@@ -288,7 +288,13 @@ public sealed partial class PlayerViewModel
     [RelayCommand]
     private async Task PlayNextAsync()
     {
-        if (!await PreparePlaybackIntentAsync())
+        if (HasPlaylist && Connector is not VideoConnectorViewModel)
+        {
+            await PlayPlaylistItemAsync(GetAdjacentPlaylistItem(1));
+            return;
+        }
+
+        if (Connector is not { } connector || !await PreparePlaybackIntentAsync())
         {
             return;
         }
@@ -302,13 +308,19 @@ public sealed partial class PlayerViewModel
         }
 
         _lastPlayNextOrPrevTime = DateTimeOffset.Now;
-        await Connector!.PlayNextAsync();
+        await connector.PlayNextAsync();
     }
 
     [RelayCommand]
     private async Task PlayPreviousAsync()
     {
-        if (!await PreparePlaybackIntentAsync())
+        if (HasPlaylist && Connector is not VideoConnectorViewModel)
+        {
+            await PlayPlaylistItemAsync(GetAdjacentPlaylistItem(-1));
+            return;
+        }
+
+        if (Connector is not { } connector || !await PreparePlaybackIntentAsync())
         {
             return;
         }
@@ -322,7 +334,7 @@ public sealed partial class PlayerViewModel
         }
 
         _lastPlayNextOrPrevTime = DateTimeOffset.Now;
-        await Connector!.PlayPreviousAsync();
+        await connector.PlayPreviousAsync();
     }
 
     [RelayCommand]
@@ -539,6 +551,12 @@ public sealed partial class PlayerViewModel
 
         try
         {
+            if (IsDownloadedPlayback)
+            {
+                await ApplyDownloadedSubtitleAsync();
+                return;
+            }
+
             if (!IsSubtitleEnabled)
             {
                 // 卸载当前字幕轨并清空列表勾选，但保留本次会话记住的轨，供重新开启时恢复。
@@ -673,7 +691,7 @@ public sealed partial class PlayerViewModel
     [RelayCommand]
     private async Task SendDanmakuAsync()
     {
-        if (!await PreparePlaybackIntentAsync())
+        if (IsDownloadedPlayback || !await PreparePlaybackIntentAsync())
         {
             return;
         }
@@ -718,7 +736,7 @@ public sealed partial class PlayerViewModel
     {
         try
         {
-            if (!await PreparePlaybackIntentAsync() || Player is null || IsConnecting || IsDanmakuLoading)
+            if (IsDownloadedPlayback || !await PreparePlaybackIntentAsync() || Player is null || IsConnecting || IsDanmakuLoading)
             {
                 return false;
             }

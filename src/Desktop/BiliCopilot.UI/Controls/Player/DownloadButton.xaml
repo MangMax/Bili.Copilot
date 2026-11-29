@@ -15,7 +15,11 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Grid>
+    <Grid RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
         <DropDownButton
             x:Name="Btn"
             HorizontalAlignment="Stretch"
@@ -29,6 +33,30 @@
                 <MenuFlyout x:Name="DownloadFlyout" />
             </DropDownButton.Flyout>
         </DropDownButton>
+        <StackPanel Grid.Row="1" Spacing="4" Visibility="{x:Bind ViewModel.CurrentDownload, Mode=OneWay, Converter={StaticResource ObjectToVisibilityConverter}}">
+            <TextBlock
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.CurrentDownload.Status, Mode=OneWay, FallbackValue=''}"
+                TextWrapping="Wrap" />
+            <TextBlock
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.CurrentDownload.ProgressText, Mode=OneWay, FallbackValue=''}"
+                Visibility="{x:Bind ViewModel.CurrentDownload.IsRunning, Mode=OneWay, FallbackValue=Collapsed}" />
+            <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.CurrentDownload.TransferText, Mode=OneWay, FallbackValue=''}" TextWrapping="Wrap"
+                Visibility="{x:Bind ViewModel.CurrentDownload.HasTransfer, Mode=OneWay, FallbackValue=Collapsed}" />
+            <ProgressBar
+                AutomationProperties.Name="{ext:Locale Name=DownloadFileProgress}"
+                IsIndeterminate="{x:Bind ViewModel.CurrentDownload.IsPreparing, Mode=OneWay, FallbackValue=False}"
+                Value="{x:Bind ViewModel.CurrentDownload.Progress, Mode=OneWay, FallbackValue=0}"
+                Visibility="{x:Bind ViewModel.CurrentDownload.IsRunning, Mode=OneWay, FallbackValue=Collapsed}" />
+            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+                <Button AutomationProperties.AutomationId="PauseCurrentDownload" Command="{x:Bind ViewModel.CurrentDownload.PauseCommand, Mode=OneWay, FallbackValue={x:Null}}" Content="{ext:Locale Name=Pause}" Visibility="{x:Bind ViewModel.CurrentDownload.IsRunning, Mode=OneWay, FallbackValue=Collapsed}" />
+                <Button AutomationProperties.AutomationId="ResumeCurrentDownload" Command="{x:Bind ViewModel.CurrentDownload.RunCommand, Mode=OneWay, FallbackValue={x:Null}}" Content="{ext:Locale Name=DownloadContinue}" Visibility="{x:Bind ViewModel.CurrentDownload.IsPaused, Mode=OneWay, FallbackValue=Collapsed}" />
+                <Button AutomationProperties.AutomationId="RetryCurrentDownload" Command="{x:Bind ViewModel.CurrentDownload.RunCommand, Mode=OneWay, FallbackValue={x:Null}}" Content="{ext:Locale Name=RetryDownload}" Visibility="{x:Bind ViewModel.CurrentDownload.CanRetry, Mode=OneWay, FallbackValue=Collapsed}" />
+                <Button AutomationProperties.AutomationId="CancelCurrentDownload" Command="{x:Bind ViewModel.CurrentDownload.CancelCommand, Mode=OneWay, FallbackValue={x:Null}}" Content="{ext:Locale Name=Cancel}" Visibility="{x:Bind ViewModel.CurrentDownload.CanCancel, Mode=OneWay, FallbackValue=Collapsed}" />
+            </StackPanel>
+        </StackPanel>
         <TeachingTip
             x:Name="SelectionTip"
             IsLightDismissEnabled="True"

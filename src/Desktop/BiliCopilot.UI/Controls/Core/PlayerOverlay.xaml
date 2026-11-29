@@ -20,86 +20,15 @@
     mc:Ignorable="d">
 
     <UserControl.Resources>
+        <Style x:Key="GroupedHeaderButtonStyle" TargetType="Button" BasedOn="{StaticResource IconButtonStyle}" />
+        <Style x:Key="IndependentHeaderButtonStyle" TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+        </Style>
         <Style x:Key="PlaybackLoadingTextBorderStyle" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource CardOverlayBadgeBackground}" />
             <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
             <Setter Property="Padding" Value="12,4" />
         </Style>
-        <DataTemplate x:Key="PlaybackSourceTemplate" x:DataType="core:PlayerViewModel">
-            <Button
-                Width="Auto"
-                Padding="8,0"
-                AutomationProperties.AutomationId="PlaybackQualityButton"
-                AutomationProperties.Name="{ext:Locale Name=Quality}"
-                Style="{StaticResource BasicPlayerIconButtonStyle}"
-                ToolTipService.ToolTip="{x:Bind SelectedSource.Name, Mode=OneWay, FallbackValue=''}"
-                Visibility="{x:Bind IsSourceSelectable, Mode=OneWay}">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <TextBlock
-                        MaxWidth="108"
-                        Text="{x:Bind SelectedSource.Name, Mode=OneWay, FallbackValue=''}"
-                        TextTrimming="CharacterEllipsis" />
-                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="12" Glyph="{StaticResource IconChevronDown}" />
-                </StackPanel>
-                <Button.Flyout>
-                    <Flyout
-                        Closed="OnSourceFlyoutClosed"
-                        Opened="OnSourceFlyoutOpened"
-                        FlyoutPresenterStyle="{StaticResource DropDownFlyoutStyle}"
-                        Placement="Bottom">
-                        <ItemsRepeater
-                            MaxWidth="360"
-                            ItemsSource="{x:Bind Sources, Mode=OneWay}">
-                            <ItemsRepeater.ItemTemplate>
-                                <DataTemplate x:DataType="items:SourceItemViewModel">
-                                    <Button
-                                        AutomationProperties.AutomationId="{x:Bind Id, Mode=OneTime}"
-                                        Click="OnSourceItemClick"
-                                        DataContext="{x:Bind}"
-                                        Style="{StaticResource ItemButtonStyle}">
-                                        <Grid>
-                                            <Rectangle
-                                                HorizontalAlignment="Stretch"
-                                                VerticalAlignment="Stretch"
-                                                Fill="{ThemeResource ControlFillColorDefaultBrush}"
-                                                RadiusX="4"
-                                                RadiusY="4"
-                                                Visibility="{x:Bind IsSelected, Mode=OneWay}" />
-                                            <Grid Margin="0,8">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="4" />
-                                                    <ColumnDefinition />
-                                                </Grid.ColumnDefinitions>
-                                                <Rectangle
-                                                    Width="4"
-                                                    Height="20"
-                                                    VerticalAlignment="Center"
-                                                    Fill="{ThemeResource AccentFillColorDefaultBrush}"
-                                                    RadiusX="2"
-                                                    RadiusY="2"
-                                                    Visibility="{x:Bind IsSelected, Mode=OneWay}" />
-                                                <Grid Grid.Column="1" Margin="12,0">
-                                                    <Grid.RowDefinitions>
-                                                        <RowDefinition />
-                                                        <RowDefinition Height="Auto" />
-                                                    </Grid.RowDefinitions>
-                                                    <base:TrimTextBlock MaxLines="2" Text="{x:Bind Name, Mode=OneWay}" />
-
-                                                </Grid>
-                                            </Grid>
-                                        </Grid>
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsRepeater.ItemTemplate>
-                            <ItemsRepeater.Layout>
-                                <StackLayout Spacing="4" />
-                            </ItemsRepeater.Layout>
-                        </ItemsRepeater>
-                    </Flyout>
-                </Button.Flyout>
-            </Button>
-        </DataTemplate>
-
         <Style
             x:Key="DropDownFlyoutStyle"
             BasedOn="{StaticResource DefaultFlyoutPresenterStyle}"
@@ -269,6 +198,9 @@
             LiveTemplate="{StaticResource LiveWidgetTemplate}"
             PgcTemplate="{StaticResource PgcWidgetTemplate}"
             VideoTemplate="{StaticResource VideoWidgetTemplate}" />
+        <DataTemplate x:Key="OfflinePlaylistTemplate" x:DataType="core:PlayerViewModel">
+            <player:PlayerOfflinePlaylist ViewModel="{x:Bind}" />
+        </DataTemplate>
         <ext:PlayerComponentTemplateSelector
             x:Key="PanelSelector"
             LiveTemplate="{StaticResource LivePanelTemplate}"
@@ -392,22 +324,23 @@
                             VerticalAlignment="Stretch"
                             PlaybackLayoutToggleRequested="OnLayoutToggleRequested"
                             ViewModel="{x:Bind ViewModel, Mode=OneWay}">
-                            <local:OverlayTransportControls.DetailsQualityElement>
-                                <ContentControl
-                                    Content="{x:Bind ViewModel, Mode=OneWay}"
-                                    ContentTemplate="{StaticResource PlaybackSourceTemplate}"
-                                    IsTabStop="False" />
-                            </local:OverlayTransportControls.DetailsQualityElement>
                             <local:OverlayTransportControls.LeftElement>
-                                <ContentControl
-                                    x:Name="PlaybackWidget"
-                                    HorizontalAlignment="Stretch"
-                                    VerticalAlignment="Stretch"
-                                    HorizontalContentAlignment="Stretch"
-                                    VerticalContentAlignment="Stretch"
-                                    Content="{x:Bind ViewModel.Connector, Mode=OneWay}"
-                                    ContentTemplateSelector="{StaticResource WidgetSelector}"
-                                    IsTabStop="False" />
+                                <Grid>
+                                    <ContentControl
+                                        x:Name="PlaybackWidget"
+                                        HorizontalContentAlignment="Stretch"
+                                        VerticalContentAlignment="Stretch"
+                                        Content="{x:Bind ViewModel.Connector, Mode=OneWay}"
+                                        ContentTemplateSelector="{StaticResource WidgetSelector}"
+                                        IsTabStop="False" />
+                                    <player:PlayerMediaWidget
+                                        x:Name="OfflinePlaylistButton"
+                                        Cover="{x:Bind ViewModel.CurrentPlaylistCover, Mode=OneWay}"
+                                        OpenCommand="{x:Bind ViewModel.OpenExtraPanelCommand, Mode=OneWay}"
+                                        Subtitle="{ext:Locale Name=Playlist}"
+                                        Title="{x:Bind ViewModel.Title, Mode=OneWay}"
+                                        Visibility="Collapsed" />
+                                </Grid>
                             </local:OverlayTransportControls.LeftElement>
                         </local:OverlayTransportControls>
                         <!--
@@ -499,20 +432,20 @@
                                 Visibility="{x:Bind ViewModel.HasErrorAction, Mode=OneWay}" />
                         </base:EmptyHolder.ActionElement>
                     </base:EmptyHolder>
-                    <controls:OverlayPanel
-                        Grid.RowSpan="2"
-                        IsShow="{x:Bind ViewModel.IsExtraPanelVisible, Mode=TwoWay}"
-                        PanelAlignment="Left">
-                        <controls:OverlayPanel.Element>
-                            <ContentControl
-                                x:Name="ExtraPanelContent"
-                                Width="360"
-                                Content="{x:Bind ViewModel.Connector, Mode=OneWay}"
-                                ContentTemplateSelector="{StaticResource PanelSelector}"
-                                IsTabStop="False"
-                                Style="{StaticResource AppContentControlStyle}" />
-                        </controls:OverlayPanel.Element>
-                    </controls:OverlayPanel>
+                    <Grid x:Name="ExtraPanelHost" Grid.RowSpan="2" Visibility="Collapsed">
+                        <controls:OverlayPanel
+                            IsShow="{x:Bind ViewModel.IsExtraPanelVisible, Mode=TwoWay}"
+                            PanelAlignment="Left">
+                            <controls:OverlayPanel.Element>
+                                <ContentControl
+                                    x:Name="ExtraPanelContent"
+                                    Width="360"
+                                    ContentTemplateSelector="{StaticResource PanelSelector}"
+                                    IsTabStop="False"
+                                    Style="{StaticResource AppContentControlStyle}" />
+                            </controls:OverlayPanel.Element>
+                        </controls:OverlayPanel>
+                    </Grid>
                     <StackPanel
                         Grid.Row="1"
                         Margin="0,12,0,0"
@@ -648,7 +581,7 @@
                     <Grid
                         Grid.Row="1"
                         VerticalAlignment="Bottom"
-                        Visibility="{x:Bind local:PlayerOverlay.IsBottomProgressShouldDisplay(ViewModel.Player.IsCompactOverlay, ViewModel.Player.IsFullScreen, ViewModel.Player.IsLoading, ViewModel.Player.PlaybackState), Mode=OneWay}">
+                        Visibility="{x:Bind local:PlayerOverlay.IsBottomProgressShouldDisplay(ShowsIdleMiniProgress, ViewModel.Player.IsLoading, ViewModel.Player.PlaybackState), Mode=OneWay}">
                         <!--  迷你进度条仅用于展示：关闭指针交互、悬浮层与圆点  -->
                         <local:ChapterSegmentBar
                             VerticalAlignment="Bottom"
@@ -713,11 +646,12 @@
             </Path>
         </Grid>
         <Grid
-            x:Name="DetailsDanmakuBar"
+            x:Name="DetailsFooter"
             Grid.Row="1"
+            MinHeight="16"
             Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
             Visibility="Collapsed">
-            <Grid Margin="16,8,16,12" ColumnSpacing="8" Visibility="{x:Bind ViewModel.IsDanmakuControlVisible, Mode=OneWay}">
+            <Grid x:Name="DetailsDanmakuControls" Margin="16,8,16,12" ColumnSpacing="8" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
@@ -732,6 +666,7 @@
                     <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="16" Glyph="{StaticResource IconDanmakuSwitch}" />
                 </ToggleButton>
                 <Button
+                    x:Name="DetailsDanmakuSettingsButton"
                     Grid.Column="1"
                     AutomationProperties.AutomationId="DetailsDanmakuSettingsButton"
                     AutomationProperties.Name="{ext:Locale Name=DanmakuSendSettings}"
@@ -859,7 +794,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Grid x:Name="HeaderNavigation">
-                        <Grid Visibility="{x:Bind ViewModel.Player.IsCompactOverlay, Mode=OneWay, Converter={StaticResource BoolToVisibilityReverseConverter}, FallbackValue=Collapsed}">
+                        <Grid x:Name="HeaderBackHost" Visibility="Collapsed">
                             <Button
                                 Command="{x:Bind ViewModel.BackCommand, Mode=OneWay}"
                                 Style="{StaticResource LeftEdgeButtonStyle}"
@@ -869,12 +804,13 @@
                             </Button>
                         </Grid>
                         <Button
+                            x:Name="ExitCompactOverlayButton"
                             AutomationProperties.AutomationId="ExitCompactOverlayButton"
                             AutomationProperties.Name="{ext:Locale Name=ExitCompactOverlay}"
                             Command="{x:Bind ViewModel.ToggleCompactOverlayCommand, Mode=OneWay}"
                             Style="{StaticResource LeftEdgeButtonStyle}"
                             ToolTipService.ToolTip="{ext:Locale Name=ExitCompactOverlay}"
-                            Visibility="{x:Bind ViewModel.Player.IsCompactOverlay, Mode=OneWay, FallbackValue=Collapsed}">
+                            Visibility="Collapsed">
                             <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="18" Glyph="{StaticResource IconExitCompactOverlay}" />
                         </Button>
                     </Grid>
@@ -897,22 +833,25 @@
                         TextTrimming="CharacterEllipsis"
                         Visibility="Collapsed" />
                     <StackPanel x:Name="HeaderActions" Grid.Column="2" Margin="0,0,12,0" VerticalAlignment="Center" Orientation="Horizontal">
-                        <StackPanel x:Name="HeaderQuality" Orientation="Horizontal">
-                            <TextBlock
-                                VerticalAlignment="Center"
-                                FontSize="12"
-                                Foreground="White"
-                                Text="{x:Bind ViewModel.CacheSpeedText, Mode=OneWay}"
-                                Visibility="{x:Bind ViewModel.CacheSpeedText, Mode=OneWay, Converter={StaticResource ObjectToVisibilityConverter}}" />
-                            <ContentControl
-                                Margin="12,0,0,0"
-                                VerticalAlignment="Center"
-                                Content="{x:Bind ViewModel.Connector, Mode=OneWay}"
-                                ContentTemplate="{StaticResource LiveHeaderSelectorTemplate}"
-                                Visibility="{x:Bind ViewModel.IsLive, Mode=OneWay, FallbackValue=Collapsed}" />
+                        <StackPanel Orientation="Horizontal">
+                            <StackPanel x:Name="HeaderSourceExtras" Orientation="Horizontal">
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    FontSize="12"
+                                    Foreground="White"
+                                    Text="{x:Bind ViewModel.CacheSpeedText, Mode=OneWay}"
+                                    Visibility="{x:Bind ViewModel.CacheSpeedText, Mode=OneWay, Converter={StaticResource ObjectToVisibilityConverter}}" />
+                                <ContentControl
+                                    Margin="12,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Content="{x:Bind ViewModel.Connector, Mode=OneWay}"
+                                    ContentTemplate="{StaticResource LiveHeaderSelectorTemplate}"
+                                    Visibility="{x:Bind ViewModel.IsLive, Mode=OneWay, FallbackValue=Collapsed}" />
+                            </StackPanel>
                             <DropDownButton
                                 x:Name="SourceSelector"
                                 AutomationProperties.AutomationId="SourceSelector"
+                                AutomationProperties.Name="{ext:Locale Name=Quality}"
                                 Margin="12,0,0,0"
                                 HorizontalContentAlignment="Stretch"
                                 VerticalContentAlignment="Center"
@@ -992,13 +931,7 @@
                             </DropDownButton>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <StackPanel
-                                Margin="8,0,0,0"
-                                VerticalAlignment="Center"
-                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                                CornerRadius="{StaticResource ControlCornerRadius}"
-                                Orientation="Horizontal"
-                                Spacing="2">
+                            <components:TitleBarActionGroup x:Name="HeaderButtonGroup" Margin="8,0,0,0">
                                 <Button
                                     x:Name="DetailsCompactButton"
                                     Style="{StaticResource IconButtonStyle}"
@@ -1012,7 +945,7 @@
                                 </Button>
                                 <Button
                                     x:Name="RefreshPlaybackButton"
-                                    Style="{StaticResource IconButtonStyle}"
+                                    Style="{StaticResource IndependentHeaderButtonStyle}"
                                     VerticalAlignment="Center"
                                     AutomationProperties.AutomationId="RefreshPlaybackButton"
                                     AutomationProperties.Name="{ext:Locale Name=RefreshPlayback}"
@@ -1022,12 +955,13 @@
                                     <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconArrowSync}" FontSize="14" />
                                 </Button>
                                 <Button
-                                    Style="{StaticResource IconButtonStyle}"
+                                    x:Name="HeaderTopMostButton"
+                                    Style="{StaticResource IndependentHeaderButtonStyle}"
                                     VerticalAlignment="Center"
                                     AutomationProperties.Name="{ext:Locale Name=TopWindow}"
                                     Command="{x:Bind ViewModel.ToggleTopMostCommand, Mode=OneWay}"
                                     ToolTipService.ToolTip="{ext:Locale Name=TopWindow}"
-                                    Visibility="{x:Bind local:PlayerOverlay.IsTopMostButtonVisible(ViewModel.Player.IsFullScreen, ViewModel.Player.IsCompactOverlay), Mode=OneWay}">
+                                    Visibility="Collapsed">
                                     <Grid
                                         Width="20"
                                         Height="20"
@@ -1057,8 +991,9 @@
                                         </FontIcon>
                                     </Grid>
                                 </Button>
-                            </StackPanel>
+                            </components:TitleBarActionGroup>
                             <Button
+                                x:Name="FullScreenCloseButton"
                                 Height="32"
                                 Margin="20,0,0,0"
                                 VerticalAlignment="Center"
@@ -1066,7 +1001,7 @@
                                 AutomationProperties.Name="{ext:Locale Name=CloseWindow}"
                                 Click="OnCloseButtonClick"
                                 Style="{StaticResource AccentButtonStyle}"
-                                Visibility="{x:Bind ViewModel.Player.IsFullScreen, Mode=OneWay, FallbackValue=Collapsed}">
+                                Visibility="Collapsed">
                                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="4">
                                     <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconDismiss}" FontSize="10" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
                                     <TextBlock VerticalAlignment="Center" Text="{ext:Locale Name=CloseWindow}" TextLineBounds="Tight" Style="{StaticResource CaptionTextBlockStyle}" />

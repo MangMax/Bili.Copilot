@@ -110,8 +110,6 @@
   </ItemGroup>
   <ItemGroup>
     <Content Remove="Assets\basic-mpv.conf" />
-    <Content Remove="Assets\bbdown\arm64\BBDown.exe" />
-    <Content Remove="Assets\bbdown\x64\BBDown.exe" />
     <Content Remove="Assets\ffmpeg\arm64\ffmpeg.exe" />
     <Content Remove="Assets\ffmpeg\x64\ffmpeg.exe" />
     <Content Remove="Assets\libmpv\arm64\libmpv-2.dll" />
@@ -417,6 +415,8 @@
 	<PackageReference Include="Richasy.AgentKernel.Connectors.XAI" />
 	<PackageReference Include="Richasy.AgentKernel.Connectors.Youdao" />
 	<PackageReference Include="Richasy.AgentKernel.Connectors.ZhiPu" />
+    <ProjectReference Include="..\..\..\externals\bbdownt\BBDownT.Engine\BBDownT.Engine.csproj" />
+    <Content Include="..\..\..\externals\bbdownt\LICENSE" Link="Licenses\BBDownT.txt" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\..\..\externals\bili-kernel\src\Authorizers\Authorizers.Tv\Authorizers.Tv.csproj" />
     <ProjectReference Include="..\..\..\externals\bili-kernel\src\Resolvers\Resolvers.WinUICookies\Resolvers.WinUICookies.csproj" />
     <ProjectReference Include="..\..\..\externals\bili-kernel\src\Resolvers\Resolvers.WinUIQRCode\Resolvers.WinUIQRCode.csproj" />
@@ -1098,16 +1098,6 @@
           <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       </None>
   </ItemGroup>
-  <ItemGroup Condition="'$(Platform)' == 'x64'">
-    <None Update="Assets\BBDown\x64\BBDown.exe">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-  </ItemGroup>
-  <ItemGroup Condition="'$(Platform)' == 'ARM64'">
-    <None Update="Assets\BBDown\arm64\BBDown.exe">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-  </ItemGroup>
   <ItemGroup>
   	<None Update="Assets\Anime4K\*">
   		<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -1579,7 +1569,7 @@
   <!--
     打包前校验运行时依赖.
     libmpv / ffmpeg 体积大、不进仓库：CI 由 setup-env 下载，本地按 README 放置；
-    BBDown 随仓库提交. 缺这些文件时 MSIX 仍能打出来，但装好后无法播放或无法下载，
+    缺这些文件时 MSIX 仍能打出来，但装好后无法播放或无法下载，
     因此在这里直接中止打包，而不是等用户装上才发现.
 
     这条校验只跟"是否真的要打包"有关，不跟任何分析器开关有关：CI 打包时由
@@ -1605,7 +1595,5 @@
            Text="打包中止：缺少播放器依赖 Assets\libmpv\$(_RuntimeAssetArch)\libmpv-2.dll。请按 README「从源码构建」准备好该文件。" />
     <Error Condition="!Exists('$(MSBuildProjectDirectory)\Assets\ffmpeg\$(_RuntimeAssetArch)\ffmpeg.exe')"
            Text="打包中止：缺少 Assets\ffmpeg\$(_RuntimeAssetArch)\ffmpeg.exe，下载/混流功能会不可用。请按 README「从源码构建」准备好该文件。" />
-    <Error Condition="!Exists('$(MSBuildProjectDirectory)\Assets\bbdown\$(_RuntimeAssetArch)\BBDown.exe')"
-           Text="打包中止：缺少 Assets\bbdown\$(_RuntimeAssetArch)\BBDown.exe。" />
   </Target>
 </Project>

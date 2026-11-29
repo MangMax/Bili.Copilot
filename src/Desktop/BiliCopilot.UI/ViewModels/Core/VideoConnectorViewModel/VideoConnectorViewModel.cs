@@ -1,4 +1,4 @@
-﻿// Copyright (c) Bili Copilot. All rights reserved.
+// Copyright (c) Bili Copilot. All rights reserved.
 
 using BiliCopilot.UI.Models;
 using BiliCopilot.UI.Models.Constants;
@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Richasy.BiliKernel.Bili.Media;
 using Richasy.BiliKernel.Models.Media;
 using Richasy.MpvKernel.Player;
+using Richasy.WinUIKernel.Share.Base;
 using Richasy.WinUIKernel.Share.ViewModels;
 
 namespace BiliCopilot.UI.ViewModels.Core;
@@ -22,6 +23,7 @@ public sealed partial class VideoConnectorViewModel : ViewModelBase, IPlayerConn
         Parent = parent;
         _comments = this.Get<CommentMainViewModel>();
         Downloader = this.Get<DownloadViewModel>();
+        Downloader.NotifyQueued = message => Parent.Window?.ShowTip(message, InfoType.Information);
         AI = this.Get<AIViewModel>();
     }
 
@@ -31,26 +33,34 @@ public sealed partial class VideoConnectorViewModel : ViewModelBase, IPlayerConn
         ClearView();
         IsLoading = true;
         await LoadItemDetailAsync();
-        var prev = FindPrevVideo();
-        var next = FindNextVideo();
-        var prevName = prev is VideoPart part ? part.Identifier.Title : prev is VideoInformation video ? video.Identifier.Title : default;
-        var nextName = next is VideoPart part2 ? part2.Identifier.Title : next is VideoInformation video2 ? video2.Identifier.Title : default;
-        var initArgs = new PlaylistInitializedEventArgs(prev != null, next != null, prevName, nextName);
+        var initArgs = GetPlaylistNavigation(useManagedPlaylist: false);
         PlaylistInitialized?.Invoke(this, initArgs);
         IsLoading = false;
+    }
+
+    internal PlaylistInitializedEventArgs GetPlaylistNavigation(bool useManagedPlaylist)
+    {
+        var prev = FindAdjacentVideo(-1, useManagedPlaylist);
+        var next = FindAdjacentVideo(1, useManagedPlaylist);
+        var prevName = prev is VideoPart part ? part.Identifier.Title : prev is VideoInformation video ? video.Identifier.Title : default;
+        var nextName = next is VideoPart part2 ? part2.Identifier.Title : next is VideoInformation video2 ? video2.Identifier.Title : default;
+        return new PlaylistInitializedEventArgs(prev != null, next != null, prevName, nextName);
     }
 
     public void InitializeDownloader(List<PlayerFormatInformation>? formats)
     {
         Downloader.Clear();
-        if (formats is not { Count: > 0 })
-        {
-            return;
-        }
+        Downloader.VideoId = _view.Information.Identifier.Id;
+        Downloader.PartId = _part.Identifier.Id;
+        var season = _view.Seasons?.FirstOrDefault(item => item.Videos.Any(video => video.Identifier.Id == Downloader.VideoId));
+        Downloader.DownloadGroupKey = season is null ? null : $"ugc:{season.Id}";
 
         Downloader.InitializeMetas(
             GetWebLink(),
-            formats.AsReadOnly(),
+            season?.Title ?? _view.Information.Identifier.Title,
+            _view.Information.Identifier.Cover?.Uri,
+            _view.Information.Publisher.User.Name,
+            formats?.AsReadOnly() ?? Array.AsReadOnly(Array.Empty<PlayerFormatInformation>()),
             _view.Parts?.Count > 1 ? _view.Parts.AsReadOnly() : default,
             _view.Parts.IndexOf(_part) + 1);
     }
@@ -62,7 +72,7 @@ public sealed partial class VideoConnectorViewModel : ViewModelBase, IPlayerConn
             return;
         }
 
-        var next = FindNextVideo();
+        var next = FindAdjacentVideo(1, Parent.HasPlaylist);
         if (next is null)
         {
             return;
@@ -89,7 +99,7 @@ public sealed partial class VideoConnectorViewModel : ViewModelBase, IPlayerConn
             return;
         }
 
-        var next = FindPrevVideo();
+        var next = FindAdjacentVideo(-1, Parent.HasPlaylist);
         if (next is null)
         {
             return;

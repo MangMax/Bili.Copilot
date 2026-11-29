@@ -61,6 +61,7 @@ internal static class GlobalDependencies
             .AddUpdateViewModel()
             .AddSingleton<AppViewModel>()
             .AddSingleton<SettingsPageViewModel>()
+            .AddSingleton<DownloadPageViewModel>()
 
             .AddOpenAIChatService()
             .AddAzureOpenAIChatService()
@@ -109,12 +110,15 @@ internal static class GlobalDependencies
         Share<AppViewModel>(builder);
         Share<AppUpdateViewModel>(builder);
         Share<SettingsPageViewModel>(builder);
+        Share<DownloadPageViewModel>(builder);
         Share<SponsorBlockService>(builder);
         builder.Services.AddSingleton<IBiliTokenResolver>(credentials);
         builder.Services.AddSingleton<IBiliCookiesResolver>(credentials);
         builder.Services.AddSingleton(credentials);
         builder.Services.AddSingleton<TVAuthenticationService>();
         builder.Services.AddSingleton<IAuthenticationService, AccountAuthenticationService>();
+        builder.Services.AddSingleton(_ => new BBDownT.DownloadEngine(
+            Path.Combine(Microsoft.Windows.Storage.ApplicationData.GetDefault().LocalFolder.Path, "Downloads")));
 
         builder.AddWinUIQRCodeResolver(static _ => Task.CompletedTask)
             .AddBiliClient()

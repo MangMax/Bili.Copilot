@@ -1,5 +1,6 @@
-﻿// Copyright (c) Bili Copilot. All rights reserved.
+// Copyright (c) Bili Copilot. All rights reserved.
 
+using BBDownT;
 using BiliCopilot.UI.Models.Constants;
 using BiliCopilot.UI.Toolkits;
 using CommunityToolkit.Mvvm.Input;
@@ -24,12 +25,15 @@ public sealed partial class DownloadViewModel : ViewModelBase
     public DownloadViewModel(
         ILogger<DownloadViewModel> logger,
         IBiliTokenResolver tokenResolver,
-        IBiliCookiesResolver cookiesResolver)
+        IBiliCookiesResolver cookiesResolver,
+        DownloadEngine engine,
+        DownloadPageViewModel downloadPage)
     {
         _logger = logger;
         _tokenResolver = tokenResolver;
         _cookiesResolver = cookiesResolver;
-        _bbdownPath = this.Get<AppViewModel>().BBDownPath;
+        _engine = engine;
+        _downloadPage = downloadPage;
         _ffmpegPath = this.Get<AppViewModel>().FFmpegPath;
         var localDownloadFolder = SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.DownloadFolder, string.Empty);
         _downloadPath = string.IsNullOrEmpty(localDownloadFolder) || !Directory.Exists(localDownloadFolder)
@@ -40,7 +44,6 @@ public sealed partial class DownloadViewModel : ViewModelBase
             Directory.CreateDirectory(_downloadPath);
         }
 
-        _openFolderAfterDownload = SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.OpenFolderAfterDownload, true);
     }
 
     /// <summary>
@@ -48,14 +51,21 @@ public sealed partial class DownloadViewModel : ViewModelBase
     /// </summary>
     public void InitializeMetas(
         string url,
+        string title,
+        Uri? cover,
+        string? author,
         IReadOnlyCollection<PlayerFormatInformation> formats,
         IReadOnlyCollection<VideoPart>? parts = default,
         int currentPart = 1)
     {
+        _currentTitle = title;
+        _cover = cover;
+        _author = author;
         _currentUrl = url;
         _currentPartIndex = currentPart;
         Formats = [.. formats];
         Parts = parts is null ? default : [.. parts];
+        CurrentDownload = _downloadPage.FindActiveDownload(url);
         MetaInitialized?.Invoke(this, EventArgs.Empty);
     }
 
@@ -65,15 +75,22 @@ public sealed partial class DownloadViewModel : ViewModelBase
     public void InitializeMetas(
         string epUrl,
         string ssUrl,
+        string title,
+        Uri? cover,
+        string? author,
         IReadOnlyCollection<PlayerFormatInformation> formats,
         IReadOnlyCollection<EpisodeInformation>? episodes = default,
         int currentEpisode = 1)
     {
+        _currentTitle = title;
+        _cover = cover;
+        _author = author;
         _currentUrl = epUrl;
         _parentUrl = ssUrl;
         _currentPartIndex = currentEpisode;
         Formats = [.. formats];
         Episodes = episodes is null ? default : [.. episodes];
+        CurrentDownload = _downloadPage.FindActiveDownload(epUrl, ssUrl);
         MetaInitialized?.Invoke(this, EventArgs.Empty);
     }
 
@@ -82,155 +99,220 @@ public sealed partial class DownloadViewModel : ViewModelBase
     /// </summary>
     public void Clear()
     {
+        _currentTitle = string.Empty;
+        _cover = null;
+        _author = null;
+        CurrentDownload = null;
         _currentUrl = string.Empty;
         _parentUrl = string.Empty;
         _currentPartIndex = 0;
         Formats = null;
         Parts = null;
         Episodes = null;
+        DownloadGroupKey = null;
+        DownloadPgcType = null;
+        EpisodeIds = null;
+        EpisodeId = null;
+        VideoId = null;
+        PartId = null;
     }
 
-    private static bool UseExternal()
-        => SettingsToolkit.ReadLocalSetting(SettingNames.UseExternalBBDown, false);
-
-    /// <summary>
-    /// 下载视频.
-    /// </summary>
     [RelayCommand]
-    private void DownloadWithFormat(PlayerFormatInformation? format = default)
+    private Task DownloadWithFormatAsync(PlayerFormatInformation format)
+        => DownloadAsync(DownloadKind.Video, _currentUrl, CurrentPage, format);
+
+    [RelayCommand]
+    private Task DownloadCoverAsync()
+        => DownloadAsync(DownloadKind.Cover, _currentUrl, CurrentPage);
+
+    [RelayCommand]
+    private Task DownloadDanmakuAsync()
+        => DownloadAsync(DownloadKind.Danmaku, _currentUrl, CurrentPage);
+
+    [RelayCommand]
+    private Task DownloadAudioOnlyAsync()
+        => DownloadAsync(DownloadKind.Audio, _currentUrl, CurrentPage);
+
+    [RelayCommand]
+    private Task DownloadSubtitleAsync()
+        => DownloadAsync(DownloadKind.Subtitles, _currentUrl, CurrentPage);
+
+    [RelayCommand]
+    private Task BatchDownloadAllPartsAsync()
+        => BatchDownloadSelectedPartsAsync("ALL");
+
+    [RelayCommand]
+    private Task BatchDownloadSelectedPartsAsync(string selection)
+        => DownloadAsync(DownloadKind.Video, IsEpisode ? _parentUrl : _currentUrl, selection);
+
+    internal Task PlayLocalVersionAsync(DownloadPlaybackFile file) => _downloadPage.PlayVersionAsync(file);
+
+    internal IReadOnlyList<DownloadPlaybackFile> GetLocalVersions()
+        => _downloadPage.FindVersions(VideoId, PartId, EpisodeId);
+
+    private bool IsEpisode => _currentUrl.Contains("/ep", StringComparison.Ordinal);
+
+    private string? CurrentPage => IsEpisode
+        ? null
+        : _currentPartIndex.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private Task DownloadAsync(DownloadKind kind, string url, string? pages = null, PlayerFormatInformation? format = null)
     {
-        var basicCommand = GetBasicCommand();
-        if (_currentPartIndex > 1 && !_currentUrl.Contains("/ep"))
+        var preferCodec = SettingsToolkit.ReadLocalSetting(SettingNames.PreferCodec, PreferCodecType.H264);
+        var request = new DownloadRequest(url, _downloadPath, _ffmpegPath)
         {
-            basicCommand += $" --select-page {_currentPartIndex}";
-        }
-
-        var quality = UseExternal() ? format.Description : format.Quality.ToString();
-        var command = $"{basicCommand} -q \"{quality}\" \"{_currentUrl}\"";
-        LaunchDownloadProcess(command);
-    }
-
-    [RelayCommand]
-    private void DownloadCover()
-    {
-        var command = $"{GetBasicCommand(false)} --cover-only \"{_currentUrl}\"";
-        LaunchDownloadProcess(command);
-    }
-
-    [RelayCommand]
-    private void DownloadDanmaku()
-    {
-        var command = $"{GetBasicCommand(false)} --danmaku-only \"{_currentUrl}\"";
-        LaunchDownloadProcess(command);
-    }
-
-    [RelayCommand]
-    private void DownloadAudioOnly()
-    {
-        var command = $"{GetBasicCommand(false)} --audio-only \"{_currentUrl}\"";
-        LaunchDownloadProcess(command);
-    }
-
-    [RelayCommand]
-    private void DownloadSubtitle()
-    {
-        var isAISubtitleFiltered = SettingsToolkit.ReadLocalSetting(SettingNames.FilterAISubtitle, true);
-        var subCommand = isAISubtitleFiltered ? "--sub-only" : "--sub-only --skip-ai False";
-        var command = $"{GetBasicCommand(false)} {subCommand} \"{_currentUrl}\"";
-        LaunchDownloadProcess(command);
-    }
-
-    [RelayCommand]
-    private void BatchDownloadAllParts()
-    {
-        var url = _currentUrl.Contains("/ep") ? _parentUrl : _currentUrl;
-        var basicCommand = GetBasicCommand();
-        basicCommand += " --select-page ALL";
-        var command = $"{basicCommand} \"{url}\"";
-        LaunchDownloadProcess(command);
-    }
-
-    [RelayCommand]
-    private void BatchDownloadSelectedParts(string selection)
-    {
-        var url = _currentUrl.Contains("/ep") ? _parentUrl : _currentUrl;
-        var basicCommand = GetBasicCommand();
-        basicCommand += $" --select-page {selection}";
-        var command = $"{basicCommand} \"{url}\"";
-        LaunchDownloadProcess(command);
-    }
-
-    private string GetBasicCommand(bool danmakuEnabled = true)
-    {
-        var token = _tokenResolver.GetToken().AccessToken;
-        var cookie = _cookiesResolver.GetCookieString();
-        var preferCodec = SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.PreferCodec, PreferCodecType.H264);
-        var codec = preferCodec switch
-        {
-            PreferCodecType.H264 => "avc",
-            PreferCodecType.H265 => "hevc",
-            _ => "av1",
+            UserAgent = VideoUserAgent,
+            Encoding = preferCodec switch
+            {
+                PreferCodecType.H264 => "avc",
+                PreferCodecType.H265 => "hevc",
+                _ => "av1",
+            },
+            RequiredQuality = format?.Quality.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Pages = pages,
+            Kind = kind,
+            IncludeDanmaku = kind == DownloadKind.Video && SettingsToolkit.ReadLocalSetting(SettingNames.DownloadWithDanmaku, false),
+            SkipAiSubtitles = SettingsToolkit.ReadLocalSetting(SettingNames.FilterAISubtitle, true),
         };
 
-        var cmd = $"-e {codec} --work-dir \"{_downloadPath}\" -ua \"{VideoUserAgent}\"";
-        var copyCommandOnly = SettingsToolkit.ReadLocalSetting(SettingNames.OnlyCopyCommandWhenDownload, false);
-        var withoutCredential = SettingsToolkit.ReadLocalSetting(SettingNames.WithoutCredentialWhenGenDownloadCommand, false);
-        if (!UseExternal())
-        {
-            cmd += $" -app --ffmpeg-path \"{_ffmpegPath}\"";
-        }
-
-        if (!(UseExternal() && withoutCredential))
-        {
-            cmd += $" --cookie \"{cookie}\" -token \"{token}\"";
-        }
-
-        if (danmakuEnabled)
-        {
-            var alsoDownDanmaku = SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.DownloadWithDanmaku, false);
-            if (alsoDownDanmaku)
-            {
-                cmd += " -dd";
-            }
-        }
-
-        return cmd;
+        return SettingsToolkit.ReadLocalSetting(SettingNames.UseExternalBBDown, false)
+            ? RunExternalAsync(request, format?.Description)
+            : EnqueueDownloadAsync(request, format?.Description);
     }
 
-    private void LaunchDownloadProcess(string command)
+    private Task EnqueueDownloadAsync(DownloadRequest request, string? quality)
     {
-        var useExternalBBDown = SettingsToolkit.ReadLocalSetting(SettingNames.UseExternalBBDown, false);
-        var copyCommandOnly = SettingsToolkit.ReadLocalSetting(SettingNames.OnlyCopyCommandWhenDownload, false);
-        var fileName = useExternalBBDown ? "BBDown" : _bbdownPath;
-        if (useExternalBBDown && copyCommandOnly)
+        request = request with
         {
-            var cmd = $"{fileName} {command}";
-            var dp = new DataPackage();
-            dp.SetText(cmd);
-            Clipboard.SetContent(dp);
-            this.Get<AppViewModel>().ShowTipCommand.Execute((ResourceToolkit.GetLocalizedString(StringNames.Copied), InfoType.Success));
+            WorkingDirectory = Path.Combine(Path.GetFullPath(request.OutputDirectory), ".bbdownt-work", Guid.NewGuid().ToString("N")),
+        };
+        var engine = _engine;
+        var cookies = _cookiesResolver;
+        var tokens = _tokenResolver;
+        var partControl = new DownloadPartControl(request.WorkingDirectory!);
+        var task = _downloadPage.AddTask(_currentTitle, _cover, _author, request,
+            DownloadGroupKey ?? (VideoId is { } videoId ? $"av:{videoId}" : null),
+            quality, EpisodeIds, DownloadPgcType, (progress, partProgress, cancellationToken) =>
+        {
+            var authenticated = request with
+            {
+                PartProgress = partProgress,
+                PartControl = partControl,
+                Cookie = cookies.GetCookieString(),
+                AccessToken = tokens.GetToken()?.AccessToken ?? string.Empty,
+            };
+            return Task.Run(() => engine.DownloadAsync(authenticated, progress, cancellationToken), cancellationToken);
+        });
+        task.PartControl = partControl;
+        CurrentDownload = task;
+        NotifyQueued?.Invoke(ResourceToolkit.GetLocalizedString(StringNames.DownloadTaskQueued));
+        return task.RunAsync();
+    }
+
+    private DownloadRequest WithCredentials(DownloadRequest request)
+        => request with
+        {
+            Cookie = _cookiesResolver.GetCookieString(),
+            AccessToken = _tokenResolver.GetToken()?.AccessToken ?? string.Empty,
+        };
+
+    private async Task RunExternalAsync(DownloadRequest request, string? quality)
+    {
+        if (!SettingsToolkit.ReadLocalSetting(SettingNames.WithoutCredentialWhenGenDownloadCommand, false))
+        {
+            request = WithCredentials(request);
+        }
+
+        var args = new List<string> { "-e", request.Encoding!, "--work-dir", request.OutputDirectory, "-ua", request.UserAgent };
+        if (!string.IsNullOrEmpty(request.Cookie))
+        {
+            args.Add("--cookie");
+            args.Add(request.Cookie);
+        }
+
+        if (!string.IsNullOrEmpty(request.AccessToken))
+        {
+            args.Add("-token");
+            args.Add(request.AccessToken);
+        }
+
+        if (quality is not null)
+        {
+            args.Add("-q");
+            args.Add(quality);
+        }
+
+        if (request.Pages is not null)
+        {
+            args.Add("--select-page");
+            args.Add(request.Pages);
+        }
+
+        switch (request.Kind)
+        {
+            case DownloadKind.Cover:
+                args.Add("--cover-only");
+                break;
+            case DownloadKind.Danmaku:
+                args.Add("--danmaku-only");
+                break;
+            case DownloadKind.Audio:
+                args.Add("--audio-only");
+                break;
+            case DownloadKind.Subtitles:
+                args.Add("--sub-only");
+                if (!request.SkipAiSubtitles)
+                {
+                    args.Add("--skip-ai");
+                    args.Add("False");
+                }
+
+                break;
+        }
+
+        if (request.IncludeDanmaku)
+        {
+            args.Add("-dd");
+        }
+
+        args.Add(request.Url);
+        if (SettingsToolkit.ReadLocalSetting(SettingNames.OnlyCopyCommandWhenDownload, false))
+        {
+            var command = "BBDown " + string.Join(" ", args.Select(value => value.StartsWith('-') ? value : $"\"{value}\""));
+            var data = new DataPackage();
+            data.SetText(command);
+            Clipboard.SetContent(data);
+            ShowDownloadTip(StringNames.Copied, InfoType.Success);
             return;
         }
 
-        _ = Task.Run(async () =>
+        _downloadPage.ChangeActiveDownloadCount(1);
+        try
         {
-            try
+            var startInfo = new ProcessStartInfo("BBDown");
+            foreach (var arg in args)
             {
-                var process = new Process { StartInfo = new ProcessStartInfo(fileName, command) };
-                var exitCode = await DownloadProcessRunner.RunAsync(process, _openFolderAfterDownload, () =>
-                {
-                    using var explorer = Process.Start("explorer.exe", _downloadPath);
-                }).ConfigureAwait(false);
-                if (exitCode != 0)
-                {
-                    _logger.LogWarning("Download process exited with code {ExitCode}.", exitCode);
-                }
+                startInfo.ArgumentList.Add(arg);
             }
-            catch (Exception ex)
+
+            var exitCode = await DownloadProcessRunner.RunAsync(new Process { StartInfo = startInfo });
+            if (exitCode != 0)
             {
-                // Exception messages may contain the command's credentials. Log only the type.
-                _logger.LogError("Download process failed ({ErrorType}).", ex.GetType().Name);
+                _logger.LogWarning("Download process exited with code {ExitCode}.", exitCode);
+                ShowDownloadTip(StringNames.DownloadFailed, InfoType.Error);
             }
-        });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError("Download process failed ({ErrorType}).", ex.GetType().Name);
+            ShowDownloadTip(StringNames.DownloadFailed, InfoType.Error);
+        }
+        finally
+        {
+            _downloadPage.ChangeActiveDownloadCount(-1);
+        }
     }
+
+    private void ShowDownloadTip(StringNames message, InfoType type)
+        => this.Get<AppViewModel>().ShowTipCommand.Execute((ResourceToolkit.GetLocalizedString(message), type));
 }
