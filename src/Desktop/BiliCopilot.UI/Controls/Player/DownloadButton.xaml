@@ -51,10 +51,10 @@
                 Value="{x:Bind ViewModel.CurrentDownload.Progress, Mode=OneWay, FallbackValue=0}"
                 Visibility="{x:Bind ViewModel.CurrentDownload.IsRunning, Mode=OneWay, FallbackValue=Collapsed}" />
             <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
-                <Button Command="{x:Bind ViewModel.CurrentDownload.PauseCommand, Mode=OneWay, FallbackValue={x:Null}}" Content="{ext:Locale Name=Pause}" Visibility="{x:Bind ViewModel.CurrentDownload.IsRunning, Mode=OneWay, FallbackValue=Collapsed}" />
-                <Button Command="{x:Bind ViewModel.CurrentDownload.RunCommand, Mode=OneWay, FallbackValue={x:Null}}" Content="{ext:Locale Name=DownloadContinue}" Visibility="{x:Bind ViewModel.CurrentDownload.IsPaused, Mode=OneWay, FallbackValue=Collapsed}" />
-                <Button Command="{x:Bind ViewModel.CurrentDownload.RunCommand, Mode=OneWay, FallbackValue={x:Null}}" Content="{ext:Locale Name=RetryDownload}" Visibility="{x:Bind ViewModel.CurrentDownload.CanRetry, Mode=OneWay, FallbackValue=Collapsed}" />
-                <Button Command="{x:Bind ViewModel.CurrentDownload.CancelCommand, Mode=OneWay, FallbackValue={x:Null}}" Content="{ext:Locale Name=Cancel}" Visibility="{x:Bind ViewModel.CurrentDownload.CanCancel, Mode=OneWay, FallbackValue=Collapsed}" />
+                <Button AutomationProperties.AutomationId="PauseCurrentDownload" Command="{x:Bind ViewModel.CurrentDownload.PauseCommand, Mode=OneWay, FallbackValue={x:Null}}" Content="{ext:Locale Name=Pause}" Visibility="{x:Bind ViewModel.CurrentDownload.IsRunning, Mode=OneWay, FallbackValue=Collapsed}" />
+                <Button AutomationProperties.AutomationId="ResumeCurrentDownload" Command="{x:Bind ViewModel.CurrentDownload.RunCommand, Mode=OneWay, FallbackValue={x:Null}}" Content="{ext:Locale Name=DownloadContinue}" Visibility="{x:Bind ViewModel.CurrentDownload.IsPaused, Mode=OneWay, FallbackValue=Collapsed}" />
+                <Button AutomationProperties.AutomationId="RetryCurrentDownload" Command="{x:Bind ViewModel.CurrentDownload.RunCommand, Mode=OneWay, FallbackValue={x:Null}}" Content="{ext:Locale Name=RetryDownload}" Visibility="{x:Bind ViewModel.CurrentDownload.CanRetry, Mode=OneWay, FallbackValue=Collapsed}" />
+                <Button AutomationProperties.AutomationId="CancelCurrentDownload" Command="{x:Bind ViewModel.CurrentDownload.CancelCommand, Mode=OneWay, FallbackValue={x:Null}}" Content="{ext:Locale Name=Cancel}" Visibility="{x:Bind ViewModel.CurrentDownload.CanCancel, Mode=OneWay, FallbackValue=Collapsed}" />
             </StackPanel>
         </StackPanel>
         <TeachingTip
