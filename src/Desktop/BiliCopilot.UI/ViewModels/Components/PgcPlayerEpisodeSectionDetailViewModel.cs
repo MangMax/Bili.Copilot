@@ -2,6 +2,7 @@
 
 using BiliCopilot.UI.Models.Constants;
 using BiliCopilot.UI.Toolkits;
+using BiliCopilot.UI.ViewModels.Core;
 using BiliCopilot.UI.ViewModels.Items;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -31,12 +32,15 @@ public sealed partial class PgcPlayerEpisodeSectionDetailViewModel : ViewModelBa
     /// <param name="extras">附加分区，例如花絮、预告片.</param>
     /// <param name="epid">当前播放的剧集 Id.</param>
     /// <param name="action">选择剧集后的回调.</param>
+    /// <param name="player">共享播放队列设置的播放器.</param>
     public PgcPlayerEpisodeSectionDetailViewModel(
         IList<EpisodeInformation>? episodes,
         Dictionary<string, IList<EpisodeInformation>>? extras,
         string epid,
-        Action<EpisodeInformation> action)
+        Action<EpisodeInformation> action,
+        PlayerViewModel player)
     {
+        Player = player;
         _episodeSelectedAction = action;
         _currentEpisodeId = epid;
 
@@ -70,6 +74,8 @@ public sealed partial class PgcPlayerEpisodeSectionDetailViewModel : ViewModelBa
             ?? groups.FirstOrDefault();
         OnlyIndex = SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.IsPgcPlayerPartsOnlyIndex, false);
     }
+
+    public PlayerViewModel Player { get; }
 
     /// <summary>
     /// 分集分组：正片与各个附加分区.

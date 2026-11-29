@@ -10,6 +10,7 @@ using BiliCopilot.UI.Player;
 using BiliCopilot.UI.Resolvers;
 using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Items;
+using CommunityToolkit.Mvvm.Input;
 using Humanizer;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
@@ -907,6 +908,11 @@ public sealed partial class PlayerViewModel
                         return;
                     }
 
+                    if (IsDownloadedPlayback)
+                    {
+                        await ApplyDownloadedSubtitleAsync();
+                    }
+
                     await ChangeSubtitleFontFamilyCommand.ExecuteAsync(SettingsToolkit.ReadLocalSetting(SettingNames.SubtitleFontFamily, "Segoe UI"));
                     var subtitleFontSize = SettingsToolkit.ReadLocalSetting(SettingNames.SubtitleFontSize, 32d);
                     ChangeSubtitleFontSizeCommand.Execute(Math.Max(1, subtitleFontSize));
@@ -1022,6 +1028,10 @@ public sealed partial class PlayerViewModel
     }
 
     private void OnRequestOpenExtraPanel(object? sender, EventArgs e)
+        => OpenExtraPanel();
+
+    [RelayCommand]
+    internal void OpenExtraPanel()
     {
         if (IsControlsVisible)
         {
@@ -1356,6 +1366,32 @@ public sealed partial class PlayerViewModel
         finally
         {
             _isApplyingSubtitlePreference = false;
+        }
+    }
+
+    private async Task ApplyDownloadedSubtitleAsync()
+    {
+        var client = Client!;
+        var external = _snapshot.LocalSubtitlePath;
+        var hasExternal = external is not null && File.Exists(external);
+        var hasEmbedded = Mp4SubtitleTracks.ContainsSubtitles(_snapshot.LocalPath!);
+        IsSubtitleEmpty = !hasExternal && !hasEmbedded;
+        if (!IsSubtitleEnabled || IsSubtitleEmpty)
+        {
+            await client.SetSubtitleTrackAsync(null);
+        }
+        else if (hasExternal)
+        {
+            await client.SetExternalSubtitleTrackAsync(external!);
+        }
+        else
+        {
+            var tracks = await client.GetTracksAsync();
+            var track = tracks.IsSuccess ? tracks.Value.FirstOrDefault(item => item.Type == MpvTrackType.Subtitle) : null;
+            if (track is not null)
+            {
+                await client.SetSubtitleTrackAsync(track.Id);
+            }
         }
     }
 

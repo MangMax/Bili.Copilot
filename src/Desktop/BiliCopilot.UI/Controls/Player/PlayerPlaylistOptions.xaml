@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<core:PlayerControlBase
+    x:Class="BiliCopilot.UI.Controls.Player.PlayerPlaylistOptions"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:core="using:BiliCopilot.UI.Controls.Core"
+    xmlns:ext="using:BiliCopilot.UI.Extensions">
+
+    <Grid ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition />
+            <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+        <ComboBox
+            HorizontalAlignment="Stretch"
+            AutomationProperties.AutomationId="PlaylistPlaybackMode"
+            AutomationProperties.Name="{ext:Locale Name=PlaylistPlaybackMode}"
+            SelectedIndex="{x:Bind ViewModel.PlaylistModeIndex, Mode=TwoWay}">
+            <ComboBoxItem Content="{ext:Locale Name=PlaylistSequential}" />
+            <ComboBoxItem Content="{ext:Locale Name=PlaylistShuffle}" />
+            <ComboBoxItem Content="{ext:Locale Name=PlaylistRepeatAll}" />
+        </ComboBox>
+        <ComboBox
+            Grid.Column="1"
+            HorizontalAlignment="Stretch"
+            AutomationProperties.AutomationId="PlaylistSort"
+            AutomationProperties.Name="{ext:Locale Name=SelectSortType}"
+            SelectedIndex="{x:Bind ViewModel.PlaylistSortIndex, Mode=TwoWay}">
+            <ComboBoxItem Content="{ext:Locale Name=PlaylistAscending}" />
+            <ComboBoxItem Content="{ext:Locale Name=PlaylistDescending}" />
+            <ComboBoxItem Content="{ext:Locale Name=PlaylistSortByTitle}" />
+        </ComboBox>
+    </Grid>
+</core:PlayerControlBase>

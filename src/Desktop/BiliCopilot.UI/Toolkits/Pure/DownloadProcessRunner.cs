@@ -5,16 +5,15 @@ using System.Diagnostics;
 namespace BiliCopilot.UI.Toolkits;
 
 /// <summary>
-/// Runs a download and opens its folder after successful completion.
+/// Runs an external download and waits for its exit code.
 /// </summary>
 internal static class DownloadProcessRunner
 {
     /// <summary>
     /// Takes ownership of an unstarted process. Disposing it never terminates the child.
     /// </summary>
-    public static async Task<int> RunAsync(Process process, bool openFolderAfterDownload, Action openFolder)
+    public static async Task<int> RunAsync(Process process)
     {
-        int exitCode;
         using (process)
         {
             if (!process.Start())
@@ -24,14 +23,7 @@ internal static class DownloadProcessRunner
 
             // No window-lifetime cancellation: closing the UI must not terminate downloads.
             await process.WaitForExitAsync().ConfigureAwait(false);
-            exitCode = process.ExitCode;
+            return process.ExitCode;
         }
-
-        if (exitCode == 0 && openFolderAfterDownload)
-        {
-            openFolder();
-        }
-
-        return exitCode;
     }
 }

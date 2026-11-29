@@ -292,6 +292,8 @@ public sealed partial class PlayerViewModel
     /// </summary>
     public bool IsLive => LiveModePolicy.IsLive(CurrentMediaType);
 
+    public bool IsDownloadedPlayback => CurrentMediaType == BiliMediaType.Downloaded;
+
     private BiliMediaType CurrentMediaType => _snapshot?.Type ?? BiliMediaType.Video;
 
     /// <summary>

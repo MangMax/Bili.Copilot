@@ -16,6 +16,7 @@ public sealed class NavigationFrameTests
     [InlineData(typeof(CinemaPage))]
     [InlineData(typeof(ArticlePartitionPage))]
     [InlineData(typeof(MessagePage))]
+    [InlineData(typeof(DownloadPage))]
     [InlineData(typeof(SettingsPage))]
     [InlineData(typeof(ArticleReaderPage))]
     [InlineData(typeof(FansPage))]

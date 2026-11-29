@@ -30,6 +30,9 @@ public sealed partial class CardMetaPanel : UserControl
     public static readonly DependencyProperty ShowAuthorProperty = DependencyProperty.Register(
         nameof(ShowAuthor), typeof(bool), typeof(CardMetaPanel), new PropertyMetadata(true, OnShowAuthorChanged));
 
+    public static readonly DependencyProperty InlineMetaProperty = DependencyProperty.Register(
+        nameof(InlineMeta), typeof(bool), typeof(CardMetaPanel), new PropertyMetadata(false, OnShowAuthorChanged));
+
     /// <summary>
     /// Initializes a new instance of the <see cref="CardMetaPanel"/> class.
     /// </summary>
@@ -106,6 +109,12 @@ public sealed partial class CardMetaPanel : UserControl
         set => SetValue(ShowAuthorProperty, value);
     }
 
+    public bool InlineMeta
+    {
+        get => (bool)GetValue(InlineMetaProperty);
+        set => SetValue(InlineMetaProperty, value);
+    }
+
     private static void OnMetaChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => ((CardMetaPanel)d).UpdateMetaMode();
 
@@ -114,11 +123,16 @@ public sealed partial class CardMetaPanel : UserControl
 
     private void UpdateAuthorVisibility()
     {
+        var inline = InlineMeta && ShowAuthor;
         var visibility = ShowAuthor ? Visibility.Visible : Visibility.Collapsed;
         AvatarPresenter.Visibility = visibility;
         AuthorPresenter.Visibility = visibility;
-        AuthorRow.Height = ShowAuthor ? new GridLength(20) : new GridLength(0);
-        MetaRoot.RowSpacing = ShowAuthor ? 4 : 0;
+        AuthorRow.Height = new GridLength(ShowAuthor ? inline ? 22 : 20 : 0);
+        MetaRow.Height = new GridLength(inline ? 0 : 22);
+        MetaRoot.RowSpacing = ShowAuthor && !inline ? 4 : 0;
+        Grid.SetRow(MetaRegion, inline ? 0 : 1);
+        Grid.SetColumn(MetaRegion, inline ? 2 : 1);
+        Grid.SetColumnSpan(MetaRegion, inline ? 1 : 2);
     }
 
     private void UpdateMetaMode()

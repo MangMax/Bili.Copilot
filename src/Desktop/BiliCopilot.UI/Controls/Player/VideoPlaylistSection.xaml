@@ -11,9 +11,17 @@
     xmlns:repeater="using:Richasy.WinUIKernel.Share.Base.Repeater"
     mc:Ignorable="d">
 
-    <Grid>
-        <ScrollView x:Name="View" Padding="12">
-            <repeater:AppRepeater ItemsSource="{x:Bind ViewModel.Items, Mode=OneWay}">
+    <Grid RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+        <local:PlayerPlaylistOptions
+            Margin="12,8,12,0"
+            ViewModel="{x:Bind ViewModel.Page.Parent, Mode=OneWay, FallbackValue={x:Null}}"
+            Visibility="{x:Bind ViewModel.Page.Parent.HasPlaylist, Mode=OneWay, FallbackValue=Collapsed}" />
+        <ScrollView x:Name="View" Grid.Row="1" Padding="12,0,12,12">
+            <repeater:AppRepeater ItemsSource="{x:Bind local:VideoPlaylistSection.GetOrderedVideos(ViewModel.Items, ViewModel.Page.Parent.PlaylistSortIndex), Mode=OneWay}">
                 <repeater:AppRepeater.ItemTemplate>
                     <DataTemplate x:DataType="items:VideoItemViewModel">
                         <components:VideoCardControl Style="{StaticResource PlayerPlaylistVideoCardStyle}" ViewModel="{Binding}" />

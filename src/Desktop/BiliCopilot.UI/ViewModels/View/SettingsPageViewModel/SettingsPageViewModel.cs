@@ -122,7 +122,6 @@ public sealed partial class SettingsPageViewModel : AISettingsViewModelBase
             DefaultDownloadPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Bili Downloads");
         }
 
-        OpenFolderAfterDownload = SettingsToolkit.ReadLocalSetting(SettingNames.OpenFolderAfterDownload, true);
         DownloadWithDanmaku = SettingsToolkit.ReadLocalSetting(SettingNames.DownloadWithDanmaku, false);
         UseWebPlayerWhenLive = SettingsToolkit.ReadLocalSetting(SettingNames.UseWebPlayerWhenLive, false);
         LiveDanmakuHighlightKeywords = SettingsToolkit.ReadLocalSetting(SettingNames.LiveDanmakuHighlightKeywords, string.Empty);
@@ -530,9 +529,6 @@ public sealed partial class SettingsPageViewModel : AISettingsViewModelBase
 
     partial void OnDownloadWithDanmakuChanged(bool value)
         => SettingsToolkit.WriteLocalSetting(SettingNames.DownloadWithDanmaku, value);
-
-    partial void OnOpenFolderAfterDownloadChanged(bool value)
-        => SettingsToolkit.WriteLocalSetting(SettingNames.OpenFolderAfterDownload, value);
 
     partial void OnUseExternalBBDownChanged(bool value)
         => SettingsToolkit.WriteLocalSetting(SettingNames.UseExternalBBDown, value);

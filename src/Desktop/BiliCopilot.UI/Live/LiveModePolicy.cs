@@ -66,6 +66,15 @@ public static class LiveModePolicy
         RunsSponsorBlock: true,
         SupportsDanmakuTimeline: true);
 
+    private static readonly LiveModeCapabilities DownloadedCapabilities = TimelineCapabilities with
+    {
+        SavesHistory = false,
+        ResumesPlayback = false,
+        AutoPlaysNext = false,
+        SupportsChapters = false,
+        RunsSponsorBlock = false,
+    };
+
     /// <summary>
     /// 是否为直播媒体。
     /// </summary>
@@ -79,5 +88,10 @@ public static class LiveModePolicy
     /// <param name="type">媒体类型.</param>
     /// <returns>播放能力集合.</returns>
     public static LiveModeCapabilities For(BiliMediaType type)
-        => type == BiliMediaType.Live ? LiveCapabilities : TimelineCapabilities;
+        => type switch
+        {
+            BiliMediaType.Live => LiveCapabilities,
+            BiliMediaType.Downloaded => DownloadedCapabilities,
+            _ => TimelineCapabilities,
+        };
 }

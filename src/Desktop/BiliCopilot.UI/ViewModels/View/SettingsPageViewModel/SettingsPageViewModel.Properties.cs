@@ -108,9 +108,6 @@ public sealed partial class SettingsPageViewModel
     public partial bool DownloadWithDanmaku { get; set; }
 
     [ObservableProperty]
-    public partial bool OpenFolderAfterDownload { get; set; }
-
-    [ObservableProperty]
     public partial bool UseExternalBBDown { get; set; }
 
     [ObservableProperty]

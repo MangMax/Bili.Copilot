@@ -18,8 +18,7 @@ public sealed partial class SourceItemViewModel : ViewModelBase<PlayerFormatInfo
         Name = info.Description;
         Id = info.Quality.ToString();
         _activeFunc = activeFunc;
-        var userIsVip = this.Get<AccountViewModel>().MyProfile.IsVip ?? false;
-        IsEnabled = !info.NeedVip || (info.NeedVip && userIsVip);
+        IsEnabled = !info.NeedVip || this.Get<AccountViewModel>().MyProfile.IsVip == true;
     }
 
     [ObservableProperty]

@@ -1,6 +1,8 @@
 ﻿// Copyright (c) Bili Copilot. All rights reserved.
 
 using BiliCopilot.UI.ViewModels.Components;
+using BiliCopilot.UI.ViewModels.Core;
+using BiliCopilot.UI.ViewModels.Items;
 using Richasy.WinUIKernel.Share.Base;
 using System.ComponentModel;
 
@@ -44,6 +46,9 @@ public sealed partial class PgcEpisodesSection : PgcEpisodesSectionBase
         InitializeLayoutAsync();
     }
 
+    private static IReadOnlyList<EpisodeItemViewModel> GetOrderedEpisodes(List<EpisodeItemViewModel>? episodes, int sortIndex)
+        => PlayerViewModel.OrderPlaylistItems(episodes, sortIndex, item => item.Data.Identifier.Title);
+
     private async void InitializeLayoutAsync()
     {
         await Task.Delay(100);
@@ -52,14 +57,9 @@ public sealed partial class PgcEpisodesSection : PgcEpisodesSectionBase
             return;
         }
 
-        var selectedItem = episodes.Find(p => p.IsSelected);
-        if (selectedItem is null)
-        {
-            return;
-        }
-
-        var index = episodes.IndexOf(selectedItem);
-        if (index < 0)
+        var ordered = GetOrderedEpisodes(episodes, ViewModel.Player.PlaylistSortIndex);
+        var index = ordered.TakeWhile(item => !item.IsSelected).Count();
+        if (index == ordered.Count)
         {
             return;
         }

@@ -59,13 +59,15 @@ public sealed class NavigationViewModelTests : IDisposable
         Assert.NotNull(_model.MenuItems);
         Assert.Equal(typeof(MomentPage).FullName, Assert.Single(_model.MenuItems, item => item.IsSelected).PageKey);
         Assert.Equal(7, _model.MenuItems.Count);
-        Assert.Equal(2, footer.Count);
+        Assert.Equal(
+            new[] { typeof(MessagePage).FullName, typeof(DownloadPage).FullName, typeof(SettingsPage).FullName },
+            footer.Select(item => item.PageKey));
         Assert.Same(footer, _model.FooterItems);
         Assert.Equal(new[] { "IsTopNavBarShown", "MenuItems" }, changes);
         var menu = _model.MenuItems;
         _model.Initialize(new(), new(), new());
         Assert.Same(menu, _model.MenuItems);
-        Assert.Equal(2, footer.Count);
+        Assert.Equal(3, footer.Count);
         Assert.Equal(2, changes.Count);
     }
 

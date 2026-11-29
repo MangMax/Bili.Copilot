@@ -18,7 +18,7 @@ namespace BiliCopilot.UI.Controls.Components;
 /// <summary>
 /// 视频卡片控件.
 /// </summary>
-public sealed partial class VideoCardControl : LayoutControlBase<VideoItemViewModel>
+public partial class VideoCardControl : LayoutControlBase<VideoItemViewModel>
 {
     public static readonly DependencyProperty ShowDescriptionProperty = DependencyProperty.Register(
         nameof(ShowDescription), typeof(bool), typeof(VideoCardControl), new PropertyMetadata(false));
@@ -60,6 +60,103 @@ public sealed partial class VideoCardControl : LayoutControlBase<VideoItemViewMo
         set => SetValue(ShowUserSpaceEntryProperty, value);
     }
 
+    public static readonly DependencyProperty CardTitleProperty = DependencyProperty.Register(
+        nameof(CardTitle), typeof(string), typeof(VideoCardControl), new PropertyMetadata(null));
+
+    public static readonly DependencyProperty CardAuthorProperty = DependencyProperty.Register(
+        nameof(CardAuthor), typeof(string), typeof(VideoCardControl), new PropertyMetadata(null));
+
+    public static readonly DependencyProperty ArtworkProperty = DependencyProperty.Register(
+        nameof(Artwork), typeof(FrameworkElement), typeof(VideoCardControl), new PropertyMetadata(null));
+
+    public static readonly DependencyProperty FooterProperty = DependencyProperty.Register(
+        nameof(Footer), typeof(FrameworkElement), typeof(VideoCardControl), new PropertyMetadata(null));
+
+    public static readonly DependencyProperty CardMenuProperty = DependencyProperty.Register(
+        nameof(CardMenu), typeof(FlyoutBase), typeof(VideoCardControl), new PropertyMetadata(null));
+
+    public static readonly DependencyProperty ShowMoreProperty = DependencyProperty.Register(
+        nameof(ShowMore), typeof(bool), typeof(VideoCardControl), new PropertyMetadata(true));
+
+    public static readonly DependencyProperty ShowMetadataProperty = DependencyProperty.Register(
+        nameof(ShowMetadata), typeof(bool), typeof(VideoCardControl), new PropertyMetadata(true));
+
+    public static readonly DependencyProperty TitleMaxLinesProperty = DependencyProperty.Register(
+        nameof(TitleMaxLines), typeof(int), typeof(VideoCardControl), new PropertyMetadata(2));
+
+    public int TitleMaxLines
+    {
+        get => (int)GetValue(TitleMaxLinesProperty);
+        set => SetValue(TitleMaxLinesProperty, value);
+    }
+
+    public bool ShowMetadata
+    {
+        get => (bool)GetValue(ShowMetadataProperty);
+        set => SetValue(ShowMetadataProperty, value);
+    }
+
+    public static readonly DependencyProperty CardSelectedProperty = DependencyProperty.Register(
+        nameof(CardSelected), typeof(bool), typeof(VideoCardControl), new PropertyMetadata(false));
+
+    public bool CardSelected
+    {
+        get => (bool)GetValue(CardSelectedProperty);
+        set => SetValue(CardSelectedProperty, value);
+    }
+
+    public static readonly DependencyProperty CardCommandProperty = DependencyProperty.Register(
+        nameof(CardCommand), typeof(System.Windows.Input.ICommand), typeof(VideoCardControl),
+        new PropertyMetadata(null, (sender, _) =>
+        {
+            var card = (VideoCardControl)sender;
+            card.ApplyViewModelCommands(card.ViewModel);
+        }));
+
+    public string? CardTitle
+    {
+        get => (string?)GetValue(CardTitleProperty);
+        set => SetValue(CardTitleProperty, value);
+    }
+
+    public string? CardAuthor
+    {
+        get => (string?)GetValue(CardAuthorProperty);
+        set => SetValue(CardAuthorProperty, value);
+    }
+
+    public FrameworkElement? Artwork
+    {
+        get => (FrameworkElement?)GetValue(ArtworkProperty);
+        set => SetValue(ArtworkProperty, value);
+    }
+
+    public FrameworkElement? Footer
+    {
+        get => (FrameworkElement?)GetValue(FooterProperty);
+        set => SetValue(FooterProperty, value);
+    }
+
+    public FlyoutBase? CardMenu
+    {
+        get => (FlyoutBase?)GetValue(CardMenuProperty);
+        set => SetValue(CardMenuProperty, value);
+    }
+
+    public bool ShowMore
+    {
+        get => (bool)GetValue(ShowMoreProperty);
+        set => SetValue(ShowMoreProperty, value);
+    }
+
+    public System.Windows.Input.ICommand? CardCommand
+    {
+        get => (System.Windows.Input.ICommand?)GetValue(CardCommandProperty);
+        set => SetValue(CardCommandProperty, value);
+    }
+
+    public event RoutedEventHandler? CardClick;
+
     private ButtonBase _rootCard;
     private Button _userButton;
     private Button _authorButton;
@@ -71,9 +168,31 @@ public sealed partial class VideoCardControl : LayoutControlBase<VideoItemViewMo
     /// <summary>
     /// Initializes a new instance of the <see cref="VideoCardControl"/> class.
     /// </summary>
-    public VideoCardControl()
+    public VideoCardControl() : this(useOnlineMetadata: true)
+    {
+    }
+
+    protected VideoCardControl(bool useOnlineMetadata)
     {
         DefaultStyleKey = typeof(VideoCardControl);
+        if (useOnlineMetadata)
+        {
+            SetBinding(CardSelectedProperty, new Microsoft.UI.Xaml.Data.Binding
+            {
+                Source = this,
+                Path = new PropertyPath("ViewModel.IsSelected"),
+            });
+            SetBinding(CardTitleProperty, new Microsoft.UI.Xaml.Data.Binding
+            {
+                Source = this,
+                Path = new PropertyPath("ViewModel.Title"),
+            });
+            SetBinding(CardAuthorProperty, new Microsoft.UI.Xaml.Data.Binding
+            {
+                Source = this,
+                Path = new PropertyPath("ViewModel.AuthorDisplayName"),
+            });
+        }
         // CardControl is a ButtonBase and marks pointer events as handled, so a
         // plain subscription on it never fires for the template's content.
         AddHandler(PointerEnteredEvent, new PointerEventHandler(OnPopularPointerEntered), true);
@@ -90,7 +209,9 @@ public sealed partial class VideoCardControl : LayoutControlBase<VideoItemViewMo
         if (_authorButton is not null) _authorButton.Click -= OnUserSpaceClick;
         _moreButton = GetTemplateChild("MoreButton") as Button;
         if (_moreButton is not null) _moreButton.Click += OnMoreClick;
+        if (_rootCard is not null) _rootCard.Click -= OnCardClick;
         _rootCard = GetTemplateChild("RootCard") as ButtonBase;
+        if (_rootCard is not null) _rootCard.Click += OnCardClick;
         _userButton = GetTemplateChild("UserButton") as Button;
         _authorButton = GetTemplateChild("AuthorButton") as Button;
         _avatarCover = GetTemplateChild("AvatarCover") is RecommendationCoverImage avatar ? avatar : null;
@@ -98,6 +219,14 @@ public sealed partial class VideoCardControl : LayoutControlBase<VideoItemViewMo
         if (_authorButton is not null) _authorButton.Click += OnUserSpaceClick;
         if (IsLoaded) RefreshPopularCardData();
         ApplyViewModelCommands(ViewModel);
+    }
+
+    private void OnCardClick(object sender, RoutedEventArgs args)
+    {
+        if (ReferenceEquals(args.OriginalSource, _rootCard))
+        {
+            CardClick?.Invoke(this, args);
+        }
     }
 
     private void OnUserSpaceClick(object sender, RoutedEventArgs args)
@@ -216,7 +345,7 @@ public sealed partial class VideoCardControl : LayoutControlBase<VideoItemViewMo
     {
         if (_rootCard is not null)
         {
-            _rootCard.Command = viewModel?.PlayCommand;
+            _rootCard.Command = CardCommand ?? viewModel?.PlayCommand;
         }
 
         // 作者入口改由 Click 处理：先准备头像串联再执行导航命令。
@@ -230,7 +359,10 @@ public sealed partial class VideoCardControl : LayoutControlBase<VideoItemViewMo
         if (_authorButton is not null)
         {
             _authorButton.Command = null;
-            _authorButton.IsEnabled = viewModel?.CanOpenUserSpace == true;
+            var isOffline = Artwork is not null;
+            _authorButton.IsEnabled = isOffline || viewModel?.CanOpenUserSpace == true;
+            _authorButton.IsHitTestVisible = !isOffline;
+            _authorButton.IsTabStop = !isOffline;
         }
     }
 
@@ -311,6 +443,12 @@ public sealed partial class VideoCardControl : LayoutControlBase<VideoItemViewMo
 
     private void OnMoreClick(object sender, RoutedEventArgs args)
     {
+        if (CardMenu is { } menu)
+        {
+            menu.ShowAt((FrameworkElement)sender);
+            return;
+        }
+
         if (ViewModel is null) return;
         CreateContextFlyout();
         RelocateCommands();
@@ -319,6 +457,18 @@ public sealed partial class VideoCardControl : LayoutControlBase<VideoItemViewMo
 
     private void OnContextRequested(UIElement sender, ContextRequestedEventArgs args)
     {
+        if (ViewModel is null)
+        {
+            if (ShowMore && CardMenu is { } menu)
+            {
+                args.TryGetPosition(this, out var position);
+                menu.ShowAt(this, new FlyoutShowOptions { Position = position });
+                args.Handled = true;
+            }
+
+            return;
+        }
+
         if (ContextFlyout is null)
         {
             CreateContextFlyout();

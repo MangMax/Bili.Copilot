@@ -33,8 +33,8 @@ public sealed partial class PgcConnectorViewModel
 
         SeasonId = view.Information.Identifier.Id;
         var snapshotSeason = _snapshot.Season;
-        IsFollow = (snapshotSeason is not null && snapshotSeason.Identifier.Id == SeasonId ? snapshotSeason.IsTracking : null)
-            ?? view.Information.IsTracking
+        IsFollow = view.Information.IsTracking
+            ?? (snapshotSeason is not null && snapshotSeason.Identifier.Id == SeasonId ? snapshotSeason.IsTracking : null)
             ?? false;
         PlayCount = view.Information.CommunityInformation.PlayCount ?? 0;
         DanmakuCount = view.Information.CommunityInformation.DanmakuCount ?? 0;
@@ -82,7 +82,7 @@ public sealed partial class PgcConnectorViewModel
         if (_view.Episodes?.Count > 0 || _view.Extras?.Count > 0)
         {
             // 正片与附加分区（花絮、预告…）放进同一个选集控件，用下拉框切换.
-            sections.Add(new PgcPlayerEpisodeSectionDetailViewModel(_view.Episodes, _view.Extras, _episode.Identifier.Id, ChangeEpisode));
+            sections.Add(new PgcPlayerEpisodeSectionDetailViewModel(_view.Episodes, _view.Extras, _episode.Identifier.Id, ChangeEpisode, Parent));
         }
 
         if (_view.Seasons?.Count > 1)

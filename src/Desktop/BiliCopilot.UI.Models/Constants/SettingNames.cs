@@ -77,7 +77,6 @@ public enum SettingNames
     IsGalleryWindowMaximized,
     DownloadWithDanmaku,
     DownloadFolder,
-    OpenFolderAfterDownload,
     UseExternalBBDown,
     OnlyCopyCommandWhenDownload,
     WithoutCredentialWhenGenDownloadCommand,

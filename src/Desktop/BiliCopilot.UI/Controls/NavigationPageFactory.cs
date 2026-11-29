@@ -57,6 +57,11 @@ internal static class NavigationPageFactory
                 return new MessagePage();
             }
 
+            if (pageType == typeof(DownloadPage))
+            {
+                return new DownloadPage();
+            }
+
             if (pageType == typeof(SettingsPage))
             {
                 return new SettingsPage();

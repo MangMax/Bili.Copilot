@@ -9,4 +9,6 @@ public enum BiliMediaType
     Pgc,
 
     Live,
+
+    Downloaded,
 }

@@ -17,6 +17,9 @@ namespace BiliCopilot.UI.Controls.Core;
 
 public sealed partial class PlayerOverlay : PlayerControlBase
 {
+    public static readonly DependencyProperty ShowsIdleMiniProgressProperty =
+        DependencyProperty.Register(nameof(ShowsIdleMiniProgress), typeof(bool), typeof(PlayerOverlay), new PropertyMetadata(true));
+
     private const int HeaderBarHeight = 70;
     private readonly DispatcherQueueTimer _controlTimer;
     private readonly DispatcherQueueTimer _cursorTimer;
@@ -59,8 +62,11 @@ public sealed partial class PlayerOverlay : PlayerControlBase
         });
     }
 
-    internal static Visibility IsTopMostButtonVisible(bool isFullScreen, bool isAot)
-        => (isFullScreen || isAot) ? Visibility.Collapsed : Visibility.Visible;
+    public bool ShowsIdleMiniProgress
+    {
+        get => (bool)GetValue(ShowsIdleMiniProgressProperty);
+        private set => SetValue(ShowsIdleMiniProgressProperty, value);
+    }
 
     internal static float GetTopMostIconRotation(bool isTopMost)
         => isTopMost ? 35f : 0f;
@@ -74,8 +80,8 @@ public sealed partial class PlayerOverlay : PlayerControlBase
     protected override void OnControlLoaded()
     {
         AttachTitleBar();
-        _splitterHideToken = DetailsSidebarToggle.RegisterPropertyChangedCallback(VisibilityToggleButton.IsHideProperty, OnDetailsSplitterPropertyChanged);
-        _splitterWidthToken = DetailsSplitter.RegisterPropertyChangedCallback(PropertySizer.BindingProperty, OnDetailsSplitterPropertyChanged);
+        _splitterHideToken = DetailsSidebarToggle.RegisterPropertyChangedCallback(VisibilityToggleButton.IsHideProperty, OnSidebarPreferenceChanged);
+        _splitterWidthToken = DetailsSplitter.RegisterPropertyChangedCallback(PropertySizer.BindingProperty, OnSidebarPreferenceChanged);
         UpdatePlaybackLayout();
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         ViewModel.WarningOccurred += OnWarningOccurred;
@@ -180,9 +186,10 @@ public sealed partial class PlayerOverlay : PlayerControlBase
         }
         else if (e.PropertyName == nameof(ViewModel.IsExtraPanelVisible))
         {
-            UpdateTitleBarRegions();
+            UpdateFloatingPanelState();
         }
-        else if (e.PropertyName == nameof(ViewModel.Connector))
+        else if (e.PropertyName is nameof(ViewModel.Connector) or nameof(ViewModel.IsDownloadedPlayback)
+            or nameof(ViewModel.HasPlaylist) or nameof(ViewModel.IsDanmakuControlVisible))
         {
             UpdatePlaybackLayout();
         }
@@ -195,6 +202,9 @@ public sealed partial class PlayerOverlay : PlayerControlBase
 
     private void OnLayoutToggleRequested(object? sender, EventArgs e)
     {
+        if (!_presentation.CanToggleLayout)
+            return;
+
         _useDefaultLayout = !_useDefaultLayout;
         // 记住用户手动选择的布局，供“记忆上次”初始布局偏好读取.
         SettingsToolkit.WriteLocalSetting(Models.Constants.SettingNames.LastPlayerUseDefaultLayout, _useDefaultLayout);
@@ -204,25 +214,50 @@ public sealed partial class PlayerOverlay : PlayerControlBase
 
     private void UpdatePlaybackLayout()
     {
-        UpdatePresentation();
+        _presentation = ResolvePresentation();
+        TransportControls.ApplyPresentation(_presentation);
         var detailsVisibility = _presentation.UsesDefaultLayout ? Visibility.Visible : Visibility.Collapsed;
         DetailsBackground.Visibility = DetailsLeftGutter.Visibility = DetailsRightGutter.Visibility = detailsVisibility;
-        DetailsDanmakuBar.Visibility = detailsVisibility;
+        DetailsFooter.Visibility = ToVisibility(_presentation.Footer != OverlayFooter.None);
+        DetailsDanmakuControls.Visibility = ToVisibility(_presentation.Footer == OverlayFooter.DanmakuComposer);
+        DetailsDanmakuSettingsButton.Visibility = DetailsDanmakuInput.Visibility = DetailsDanmakuSendButton.Visibility =
+            ToVisibility(_presentation.Footer == OverlayFooter.DanmakuComposer);
         VideoViewportFrame.CornerRadius = new CornerRadius(_presentation.UsesDefaultLayout ? 8 : 0);
         VideoCornerMask.Visibility = detailsVisibility;
         VideoCornerMask.Margin = VideoViewportFrame.Margin = _presentation.UsesDefaultLayout ? new Thickness(16, 54, 16, 0) : new Thickness(0);
-        OverlayTitle.Visibility = PlaybackWidget.Visibility = _presentation.UsesDefaultLayout ? Visibility.Collapsed : Visibility.Visible;
-        UpdateDetailsSidebar();
-        HeaderQuality.Visibility = _presentation.UsesDefaultLayout ? Visibility.Collapsed : Visibility.Visible;
+        OverlayTitle.Visibility = ToVisibility(!_presentation.UsesDefaultLayout);
+        var floatingSidebar = _presentation.FloatingSidebarContent;
+        PlaybackWidget.Visibility = ToVisibility(floatingSidebar is OverlaySidebarContent.OnlineDetails or OverlaySidebarContent.LiveChat);
+        OfflinePlaylistButton.Visibility = ToVisibility(floatingSidebar == OverlaySidebarContent.OfflinePlaylist);
+        ExtraPanelHost.Visibility = ToVisibility(_presentation.HasFloatingPanel);
+        ApplySidebarContent(ExtraPanelContent, floatingSidebar);
+        ApplyDockedSidebar();
+        HeaderSourceExtras.Visibility = ToVisibility(!_presentation.UsesDefaultLayout);
+        HeaderButtonGroup.IsGrouped = _presentation.UsesDefaultLayout;
+        RefreshPlaybackButton.Style = HeaderTopMostButton.Style = (Style)Resources[
+            _presentation.UsesDefaultLayout ? "GroupedHeaderButtonStyle" : "IndependentHeaderButtonStyle"];
         DetailsCompactButton.Visibility = detailsVisibility;
         DetailsWindowTitle.Visibility = detailsVisibility;
+        HeaderBackHost.Visibility = ToVisibility(!_presentation.IsCompact);
+        ExitCompactOverlayButton.Visibility = ToVisibility(_presentation.IsCompact);
+        FullScreenCloseButton.Visibility = ToVisibility(_presentation.IsFullScreen);
+        ShowsIdleMiniProgress = _presentation.UsesWindowedChrome;
+        HeaderTopMostButton.Visibility = ToVisibility(_presentation.UsesWindowedChrome);
         HeaderGradient.Visibility = _presentation.UsesDefaultLayout ? Visibility.Collapsed : Visibility.Visible;
         UpdateHeaderVisibility();
-        UpdateTitleBarRegions();
+        UpdateFloatingPanelState();
         UpdateVideoViewport();
     }
 
-    private void UpdatePresentation()
+    private void UpdateFloatingPanelState()
+    {
+        if (ViewModel.IsExtraPanelVisible && !_presentation.HasFloatingPanel)
+            ViewModel.IsExtraPanelVisible = false;
+
+        UpdateTitleBarRegions();
+    }
+
+    private OverlayPresentation ResolvePresentation()
     {
         var window = ViewModel?.Window?.GetWindow().Presenter.Kind switch
         {
@@ -231,32 +266,54 @@ public sealed partial class PlayerOverlay : PlayerControlBase
             AppWindowPresenterKind.Overlapped => OverlayWindowMode.Overlapped,
             _ => OverlayWindowMode.Other,
         };
-        _presentation = OverlayControlLayout.Resolve(window,
-            ViewModel?.Connector is VideoConnectorViewModel or PgcConnectorViewModel,
-            _useDefaultLayout, RootGrid.ActualWidth, RootGrid.ActualHeight);
-        TransportControls.ApplyPresentation(_presentation);
+        var media = ViewModel switch
+        {
+            { IsDownloadedPlayback: true, HasPlaylist: true } => OverlayMediaKind.OfflineCollection,
+            { IsDownloadedPlayback: true } => OverlayMediaKind.OfflineVideo,
+            { Connector: VideoConnectorViewModel or PgcConnectorViewModel } => OverlayMediaKind.OnlineVideo,
+            { Connector: LiveConnectorViewModel } => OverlayMediaKind.Live,
+            _ => OverlayMediaKind.None,
+        };
+        return OverlayControlLayout.Resolve(new(window, media, _useDefaultLayout, RootGrid.ActualWidth, RootGrid.ActualHeight,
+            ViewModel?.IsDanmakuControlVisible == true, DetailsSidebarToggle.IsHide, DetailsSplitter.Minimum, DetailsSplitter.Binding));
     }
 
     private void OnPlayerRootSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        UpdatePresentation();
-        UpdateDetailsSidebar();
+        if (IsLoaded)
+            UpdatePlaybackLayout();
     }
 
-    private void OnDetailsSplitterPropertyChanged(DependencyObject sender, DependencyProperty property)
-        => UpdateDetailsSidebar();
+    private void OnSidebarPreferenceChanged(DependencyObject sender, DependencyProperty property)
+        => UpdatePlaybackLayout();
 
-    private void UpdateDetailsSidebar()
+    private void ApplyDockedSidebar()
     {
-        var width = OverlayControlLayout.GetSidebarWidth(_presentation, RootGrid.ActualWidth, RootGrid.ActualHeight,
-            DetailsSplitter.Minimum, DetailsSplitter.Binding);
-        var canShowSidebar = width > 0;
-        var showSidebar = canShowSidebar && !DetailsSidebarToggle.IsHide;
-        DetailsSidebarToggleHost.Visibility = canShowSidebar ? Visibility.Visible : Visibility.Collapsed;
+        var content = _presentation.SidebarContent;
+        DetailsSidebarToggleHost.Visibility = ToVisibility(_presentation.CanShowSidebar);
         DetailsSplitter.Visibility = DetailsSidebarSurface.Visibility = DetailsSidebar.Visibility =
-            showSidebar ? Visibility.Visible : Visibility.Collapsed;
-        DetailsColumn.Width = new GridLength(showSidebar ? width : 0);
-        DockedSidebarContent.Content = showSidebar ? ViewModel?.Connector : null;
+            ToVisibility(content != OverlaySidebarContent.None);
+        DetailsColumn.Width = new GridLength(_presentation.SidebarWidth);
+        ApplySidebarContent(DockedSidebarContent, content);
+    }
+
+    private static Visibility ToVisibility(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+
+    private void ApplySidebarContent(ContentControl host, OverlaySidebarContent content)
+    {
+        var template = content == OverlaySidebarContent.OfflinePlaylist ? (DataTemplate)Resources["OfflinePlaylistTemplate"] : null;
+        if (host.ContentTemplate != template)
+        {
+            host.Content = null;
+            host.ContentTemplate = template;
+        }
+
+        host.Content = content switch
+        {
+            OverlaySidebarContent.OnlineDetails or OverlaySidebarContent.LiveChat => ViewModel?.Connector,
+            OverlaySidebarContent.OfflinePlaylist => ViewModel,
+            _ => null,
+        };
     }
 
     private void UpdateHeaderVisibility()
@@ -416,15 +473,8 @@ public sealed partial class PlayerOverlay : PlayerControlBase
         return !isControlVisible && isVolumeChanging ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    internal static Visibility IsBottomProgressShouldDisplay(bool isAot, bool isFullScreen, bool isLoading, MpvPlayerState state)
-    {
-        if ((isAot || isFullScreen) && !IsLoading(state, isLoading))
-        {
-            return Visibility.Collapsed;
-        }
-
-        return Visibility.Visible;
-    }
+    internal static Visibility IsBottomProgressShouldDisplay(bool showsIdleMiniProgress, bool isLoading, MpvPlayerState state)
+        => ToVisibility(showsIdleMiniProgress || IsLoading(state, isLoading));
 
     private void OnSourceFlyoutOpened(object sender, object e) => ViewModel.IsPopupVisible = true;
 

@@ -103,6 +103,7 @@ namespace BiliCopilot.UI.Pages
     public sealed class CinemaPage : NavigationTestPage { }
     public sealed class ArticlePartitionPage : NavigationTestPage { }
     public sealed class MessagePage : NavigationTestPage { }
+    public sealed class DownloadPage : NavigationTestPage { }
     public sealed class SettingsPage : NavigationTestPage
     {
         public int BackNavigationCount { get; private set; }

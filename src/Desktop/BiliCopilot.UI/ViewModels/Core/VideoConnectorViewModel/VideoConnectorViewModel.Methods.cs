@@ -132,93 +132,42 @@ public sealed partial class VideoConnectorViewModel
         Sections?.Clear();
     }
 
-    private object? FindPrevVideo()
+    private object? FindAdjacentVideo(int offset, bool useManagedPlaylist)
     {
-        // 1. 先检查分P列表中是否有下一个视频.
-        if (Sections.OfType<VideoPlayerPartSectionDetailViewModel>().FirstOrDefault() is VideoPlayerPartSectionDetailViewModel partSection)
+        if (Sections.OfType<VideoPlayerPartSectionDetailViewModel>().FirstOrDefault() is { } parts)
         {
-            var index = partSection.Parts.ToList().IndexOf(_part);
-            if (index > 0)
-            {
-                return partSection.Parts[index - 1];
-            }
+            var index = parts.Parts.ToList().IndexOf(_part) + offset;
+            if (index >= 0 && index < parts.Parts.Count)
+                return parts.Parts[index];
         }
 
-        // 2. 检查播放列表中是否有下一个视频.
-        if (_snapshot.Playlist is not null)
+        if (useManagedPlaylist)
         {
-            var index = _snapshot.Playlist.Select(p => p.Video).ToList().IndexOf(_snapshot.Video);
-            if (index > 0)
-            {
-                return _snapshot.Playlist[index - 1].Video;
-            }
-
-            if (SettingsToolkit.ReadLocalSetting(SettingNames.EndWithPlaylist, true))
-            {
-                return default;
-            }
+            if (Parent.GetAdjacentPlaylistItem(offset)?.Snapshot.Video is { } queuedVideo)
+                return queuedVideo;
+        }
+        else if (_snapshot.Playlist is { } playlist)
+        {
+            var index = playlist.FindIndex(item => Equals(item.Video, _snapshot.Video)) + offset;
+            if (index >= 0 && index < playlist.Count)
+                return playlist[index].Video;
         }
 
-        // 3. 检查合集中是否有上一个视频.
-        if (Sections.OfType<VideoPlayerSeasonSectionDetailViewModel>().FirstOrDefault() is VideoPlayerSeasonSectionDetailViewModel seasonSection)
+        if (_snapshot.Playlist is not null && SettingsToolkit.ReadLocalSetting(SettingNames.EndWithPlaylist, true))
+            return null;
+
+        if ((!useManagedPlaylist || _snapshot.Playlist is not null)
+            && Sections.OfType<VideoPlayerSeasonSectionDetailViewModel>().FirstOrDefault() is { } season)
         {
-            var selectedItem = seasonSection.Items.Find(p => p.IsSelected);
-            var index = seasonSection.Items.ToList().IndexOf(selectedItem);
-            if (index > 0)
-            {
-                return seasonSection.Items[index - 1].Data;
-            }
+            var index = season.Items.FindIndex(item => item.IsSelected) + offset;
+            if (index >= 0 && index < season.Items.Count)
+                return season.Items[index].Data;
         }
 
-        return default;
-    }
+        if (offset > 0 && SettingsToolkit.ReadLocalSetting(SettingNames.AutoPlayNextRecommendVideo, false))
+            return Sections.OfType<VideoPlayerRecommendSectionDetailViewModel>().FirstOrDefault()?.Items.FirstOrDefault()?.Data;
 
-    private object? FindNextVideo()
-    {
-        // 1. 先检查分P列表中是否有下一个视频.
-        if (Sections.OfType<VideoPlayerPartSectionDetailViewModel>().FirstOrDefault() is VideoPlayerPartSectionDetailViewModel partSection)
-        {
-            var index = partSection.Parts.ToList().IndexOf(_part);
-            if (index < partSection.Parts.Count - 1)
-            {
-                return partSection.Parts[index + 1];
-            }
-        }
-
-        // 2. 检查播放列表中是否有下一个视频.
-        if (_snapshot.Playlist is not null)
-        {
-            var index = _snapshot.Playlist.ConvertAll(p => p.Video).IndexOf(_snapshot.Video);
-            if (index < _snapshot.Playlist.Count - 1)
-            {
-                return _snapshot.Playlist[index + 1].Video;
-            }
-
-            if (SettingsToolkit.ReadLocalSetting(SettingNames.EndWithPlaylist, true))
-            {
-                return default;
-            }
-        }
-
-        // 3. 检查合集中是否有下一个视频.
-        if (Sections.OfType<VideoPlayerSeasonSectionDetailViewModel>().FirstOrDefault() is VideoPlayerSeasonSectionDetailViewModel seasonSection)
-        {
-            var selectedItem = seasonSection.Items.Find(p => p.IsSelected);
-            var index = seasonSection.Items.ToList().IndexOf(selectedItem);
-            if (index < seasonSection.Items.Count - 1)
-            {
-                return seasonSection.Items[index + 1].Data;
-            }
-        }
-
-        // 4. 检查推荐视频中是否有下一个视频.
-        var isAutoPlayRecommendVideo = SettingsToolkit.ReadLocalSetting(SettingNames.AutoPlayNextRecommendVideo, false);
-        if (isAutoPlayRecommendVideo && Sections.OfType<VideoPlayerRecommendSectionDetailViewModel>().FirstOrDefault() is VideoPlayerRecommendSectionDetailViewModel recommendSection)
-        {
-            return recommendSection.Items.FirstOrDefault()?.Data;
-        }
-
-        return default;
+        return null;
     }
 
     private string GetWebLink()

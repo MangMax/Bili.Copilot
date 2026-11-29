@@ -1,4 +1,4 @@
-﻿// Copyright (c) Bili Copilot. All rights reserved.
+// Copyright (c) Bili Copilot. All rights reserved.
 
 using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Core;
@@ -50,6 +50,20 @@ public sealed partial class DownloadButton : DownloadButtonBase
         if (ViewModel is null || ViewModel.Formats is null)
         {
             return;
+        }
+
+        var localVersions = ViewModel.GetLocalVersions();
+        if (localVersions.Count > 0)
+        {
+            var localMenu = new MenuFlyoutSubItem { Text = ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DownloadedVersions) };
+            foreach (var version in localVersions)
+            {
+                var item = new MenuFlyoutItem { Text = version.Title };
+                item.Click += async (_, _) => await ViewModel.PlayLocalVersionAsync(version);
+                localMenu.Items.Add(item);
+            }
+
+            DownloadFlyout.Items.Add(localMenu);
         }
 
         var formatHeader = MenuFlyoutItemHeader.LoadContent() as MenuFlyoutSeparator;
@@ -116,17 +130,12 @@ public sealed partial class DownloadButton : DownloadButtonBase
         DownloadFlyout.Items.Add(downloadDanmakuItem);
         DownloadFlyout.Items.Add(downloadAudioItem);
 
-        if (ViewModel.HasAvailableSubtitle)
+        DownloadFlyout.Items.Add(new MenuFlyoutItem
         {
-            var downloadSubtitleItem = new MenuFlyoutItem
-            {
-                MinWidth = this.ActualWidth,
-                Text = ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DownloadSubtitle),
-                Command = ViewModel.DownloadSubtitleCommand,
-            };
-
-            DownloadFlyout.Items.Add(downloadSubtitleItem);
-        }
+            MinWidth = this.ActualWidth,
+            Text = ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DownloadSubtitle),
+            Command = ViewModel.DownloadSubtitleCommand,
+        });
     }
 
     private void ShowPartsSelectionTip()
@@ -150,10 +159,8 @@ public sealed partial class DownloadButton : DownloadButtonBase
 
     private void OnBtnClick(object sender, RoutedEventArgs e)
     {
-        if (DownloadFlyout.Items.Count == 0)
-        {
-            InitializeDownloadFlyout();
-        }
+        DownloadFlyout.Items.Clear();
+        InitializeDownloadFlyout();
     }
 }
 

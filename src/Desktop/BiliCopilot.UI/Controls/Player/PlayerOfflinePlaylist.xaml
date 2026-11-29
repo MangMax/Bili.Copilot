@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<local:PlayerControlBase
+    x:Class="BiliCopilot.UI.Controls.Player.PlayerOfflinePlaylist"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:components="using:BiliCopilot.UI.Controls.Components"
+    xmlns:controls="using:BiliCopilot.UI.Controls"
+    xmlns:core="using:BiliCopilot.UI.ViewModels.Core"
+    xmlns:player="using:BiliCopilot.UI.Controls.Player"
+    xmlns:local="using:BiliCopilot.UI.Controls.Core"
+    xmlns:repeater="using:Richasy.WinUIKernel.Share.Base.Repeater">
+
+    <Grid Padding="0,16,0,0" RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+        <components:SlidingTabBar x:Name="PlaylistMediaTabs" Margin="8,0" HorizontalAlignment="Center"
+            AutomationProperties.AutomationId="PlaylistMediaTabs" />
+        <Border Grid.Row="1" Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+        <player:PlayerPlaylistOptions Grid.Row="2" Margin="12,0" ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
+        <Grid x:Name="PlaylistBody" Grid.Row="3">
+            <ScrollView x:Name="PlaylistScroll" Padding="12,0">
+                <repeater:AppRepeater Margin="0,0,0,12"
+                    ItemsSource="{x:Bind ViewModel.VisiblePlaylistItems, Mode=OneWay}">
+                    <repeater:AppRepeater.Layout>
+                        <StackLayout Spacing="8" />
+                    </repeater:AppRepeater.Layout>
+                    <repeater:AppRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="core:PlayerPlaylistItem">
+                            <components:OfflineVideoCardControl
+                                Style="{StaticResource PlayerPlaylistVideoCardStyle}"
+                                CardTitle="{x:Bind Title, Mode=OneTime}"
+                                CardAuthor="{x:Bind FileName, Mode=OneTime}"
+                                CardSelected="{x:Bind IsCurrent, Mode=OneTime}"
+                                ShowMetadata="False"
+                                CardClick="OnPlaylistItemClick"
+                                Tag="{x:Bind Mode=OneTime}">
+                                <components:OfflineVideoCardControl.Artwork>
+                                    <Grid>
+                                        <Border Background="{ThemeResource ControlFillColorSecondaryBrush}" CornerRadius="{StaticResource ControlCornerRadius}">
+                                            <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="20"
+                                                Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="{x:Bind PlaceholderGlyph, Mode=OneTime}" />
+                                        </Border>
+                                        <controls:RecommendationCoverImage CornerRadius="{StaticResource ControlCornerRadius}" Source="{x:Bind Cover, Mode=OneTime}" />
+                                    </Grid>
+                                </components:OfflineVideoCardControl.Artwork>
+                            </components:OfflineVideoCardControl>
+                        </DataTemplate>
+                    </repeater:AppRepeater.ItemTemplate>
+                </repeater:AppRepeater>
+            </ScrollView>
+        </Grid>
+    </Grid>
+</local:PlayerControlBase>

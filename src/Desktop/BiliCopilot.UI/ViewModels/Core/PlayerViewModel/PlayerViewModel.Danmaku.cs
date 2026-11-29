@@ -46,6 +46,26 @@ public sealed partial class PlayerViewModel
 
         try
         {
+            if (_snapshot.Type == Models.Constants.BiliMediaType.Downloaded)
+            {
+                var version = _danmakuPlaybackVersion;
+                var path = _snapshot.LocalPath!;
+                var danmakuPath = _snapshot.LocalDanmakuPath;
+                var items = await Task.Run(() => DownloadedDanmaku.Load(path, danmakuPath));
+                if (version != _danmakuPlaybackVersion || _isDanmakuClosed || Window.IsClosed)
+                {
+                    return;
+                }
+
+                IsDanmakuControlVisible = items.Count > 0;
+                Danmaku.Title = Title;
+                Danmaku.Initialize(items);
+                Danmaku.DanmakuCountText = items.Count > 0
+                    ? string.Format(ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DanmakuCountTemplate), items.Count.ToString("N0"))
+                    : ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DanmakuEmpty);
+                return;
+            }
+
             string aid;
             string cid;
             double duration;

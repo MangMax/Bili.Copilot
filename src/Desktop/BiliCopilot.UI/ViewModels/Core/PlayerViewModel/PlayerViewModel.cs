@@ -15,6 +15,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
+using Richasy.BiliKernel.Models.Media;
 using Richasy.WinUIKernel.Share.Base;
 using Richasy.WinUIKernel.Share.ViewModels;
 using System.Diagnostics.CodeAnalysis;
@@ -330,6 +331,11 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
         _danmakuPlaybackVersion++;
         _danmakuLoadSession?.Cancel();
         _snapshot = snapshot;
+        if (snapshot.Type == BiliMediaType.Downloaded)
+        {
+            _continuePosition = snapshot.StartPosition;
+        }
+
         NotifyLiveModeChanged();
         ErrorMessage = default;
         ErrorActionText = default;
@@ -393,23 +399,29 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
             }
         }
 
+        if (Window.IsClosed)
+            return;
+
+        LoadPlaylist(snapshot);
         Title = Connector switch
         {
             VideoConnectorViewModel videoVM => videoVM.Title,
             PgcConnectorViewModel pgcVM => pgcVM.Title,
             LiveConnectorViewModel liveVM => liveVM.Title,
-            _ => string.Empty
+            _ => snapshot.LocalTitle ?? string.Empty,
         };
 
-        if (IsLive && Window?.GetWindow() is { } liveWindow)
+        if ((IsLive || snapshot.Type == BiliMediaType.Downloaded) && Window?.GetWindow() is { } liveWindow)
         {
             // 直播标题同时驱动自绘标题栏与系统窗口标题。
             liveWindow.Title = Title ?? string.Empty;
         }
 
-        // TODO: 创建源处理器
         switch (_snapshot.Type)
         {
+            case BiliMediaType.Downloaded:
+                _sourceResolver = new DownloadedMediaSourceResolver(snapshot.LocalPath!, Title);
+                break;
             case BiliMediaType.Video:
                 {
                     var resolver = this.Get<VideoMediaSourceResolver>();
@@ -504,7 +516,7 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
 
         OnPropertyChanged(nameof(IsPlaybackRefreshAvailable));
         RefreshPlaybackCommand.NotifyCanExecuteChanged();
-        _sourceResolver.WindowHandle = Connector is VideoConnectorViewModel or PgcConnectorViewModel
+        _sourceResolver.WindowHandle = !IsLive
             ? Window!.VideoHandle
             : Window!.Handle;
         _sourceResolver.PublishDisplayDimensionsAsync = _mediaDisplaySource?.CreateMetadataPublisher();
@@ -533,12 +545,9 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
                     _historyResolver = resolver;
                 }
                 break;
+            case BiliMediaType.Downloaded:
             case BiliMediaType.Live:
-                {
-                    // 直播不写历史也不续播：用空实现满足播放器的调用契约。
-                    _historyResolver = this.Get<LiveMediaHistoryResolver>();
-                }
-
+                _historyResolver = this.Get<LiveMediaHistoryResolver>();
                 break;
             default:
                 break;
@@ -609,8 +618,16 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
             ProgressChanged?.Invoke(this, 0);
         }
 
-        await LoadSourcesAsync();
-        await LoadSubtitlesAsync();
+        if (snapshot.Type == BiliMediaType.Downloaded)
+        {
+            LoadDownloadedSources(snapshot);
+        }
+        else
+        {
+            await LoadSourcesAsync();
+            await LoadSubtitlesAsync();
+        }
+
         if (Window.IsClosed)
         {
             return;
@@ -740,6 +757,53 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
         CheckBlackBackgroundVisible();
     }
 
+    private void LoadDownloadedSources(MediaSnapshot snapshot)
+    {
+        Sources.Clear();
+        SelectedSource = null;
+        var versions = snapshot.LocalVersions
+            ?? new[] { new DownloadedPlaybackVersion(snapshot.LocalPath!, snapshot.LocalTitle!, snapshot.LocalTitle!,
+                snapshot.LocalDanmakuPath, snapshot.LocalSubtitlePath) };
+        foreach (var version in versions.Where(version => File.Exists(version.Path)))
+        {
+            var item = new SourceItemViewModel(
+                new PlayerFormatInformation(Sources.Count, version.Label, false, false),
+                _ => SelectDownloadedSourceAsync(snapshot, version))
+            {
+                IsSelected = string.Equals(version.Path, snapshot.LocalPath, StringComparison.OrdinalIgnoreCase),
+            };
+            Sources.Add(item);
+        }
+
+        SelectedSource = Sources.FirstOrDefault(item => item.IsSelected);
+        IsSourceSelectable = SelectedSource is not null;
+    }
+
+    private Task SelectDownloadedSourceAsync(MediaSnapshot snapshot, DownloadedPlaybackVersion version)
+    {
+        if (!ReferenceEquals(_snapshot, snapshot) || string.Equals(snapshot.LocalPath, version.Path, StringComparison.OrdinalIgnoreCase))
+        {
+            return Task.CompletedTask;
+        }
+
+        if (!File.Exists(version.Path))
+        {
+            LoadDownloadedSources(snapshot);
+            Window?.ShowTip(ResourceToolkit.GetLocalizedString(StringNames.DownloadFileMissing), InfoType.Warning);
+            return Task.CompletedTask;
+        }
+
+        return InitializeAsync(new MediaSnapshot(version.Path, version.Title)
+        {
+            LocalDanmakuPath = version.DanmakuPath,
+            LocalSubtitlePath = version.SubtitlePath,
+            LocalVersions = snapshot.LocalVersions,
+            LocalCover = snapshot.LocalCover,
+            Playlist = snapshot.Playlist,
+            StartPosition = Player?.Position,
+        });
+    }
+
     private async Task SelectSourceAsync(SourceItemViewModel source)
     {
         if (source is null || !await PreparePlaybackIntentAsync())
@@ -782,6 +846,7 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
     private void NotifyLiveModeChanged()
     {
         OnPropertyChanged(nameof(IsLive));
+        OnPropertyChanged(nameof(IsDownloadedPlayback));
         OnPropertyChanged(nameof(LiveCapabilities));
         OnPropertyChanged(nameof(IsProgressBarVisible));
         OnPropertyChanged(nameof(IsTimelineProgressVisible));
