@@ -48,7 +48,8 @@ public sealed partial class DownloadPage : Page, IInitializePage, ICancelPageVie
         };
         Tabs.SetItems(new[] { _completedTab, pending }, ViewModel.ShowCompleted ? _completedTab.Tag : pending.Tag);
         Tabs.SelectionChanged += OnTabChanged;
-        DetailsCategories.ItemsSource = new[]
+        // CLR 数组在 NativeAOT 下无法封送到 WinRT ItemsSource（E_INVALIDARG），必须用 ObservableCollection。
+        DetailsCategories.ItemsSource = new ObservableCollection<DownloadFileCategory>
         {
             CreateCategory(DownloadOutputKind.Video, StringNames.Video, "IconFilmstripPlay"),
             CreateCategory(DownloadOutputKind.Audio, StringNames.Audio, "IconSpeaker2"),
@@ -312,7 +313,8 @@ public sealed partial class DownloadPage : Page, IInitializePage, ICancelPageVie
         }
 
         var kind = category.Kind;
-        var files = GetScopedOutputs(task, kind).Select(path => CreateFileRow(task, path, kind)).ToArray();
+        // CLR 数组在 NativeAOT 下无法封送到 WinRT ItemsSource（E_INVALIDARG），必须用 ObservableCollection。
+        var files = new ObservableCollection<DownloadFileRow>(GetScopedOutputs(task, kind).Select(path => CreateFileRow(task, path, kind)));
         var useCards = kind is DownloadOutputKind.Video or DownloadOutputKind.Cover;
         var template = (DataTemplate)Resources[kind switch
         {
@@ -327,7 +329,7 @@ public sealed partial class DownloadPage : Page, IInitializePage, ICancelPageVie
             ItemTemplate = template,
             ItemsSource = files,
         };
-        DetailsEmpty.Visibility = files.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        DetailsEmpty.Visibility = files.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         DetailsDanmakuActions.Visibility = kind == DownloadOutputKind.Danmaku && GetScopedOutputs(task, DownloadOutputKind.Video).Any()
             ? Visibility.Visible : Visibility.Collapsed;
     }
