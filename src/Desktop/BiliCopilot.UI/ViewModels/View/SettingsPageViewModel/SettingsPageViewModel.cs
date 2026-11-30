@@ -63,8 +63,8 @@ public sealed partial class SettingsPageViewModel : AISettingsViewModelBase
         PreferDecodeCollection = Enum.GetValues<PreferDecodeType>().ToList();
         AutoCompactOverlayRatio = SettingsToolkit.CompactOverlayRatio.Enabled;
         PlayerWindowModeIndex = HideMainWindowOnPlay ? 0 : 1;
-        PlayerLayoutPreferenceIndex = SettingsToolkit.ReadLocalSetting(SettingNames.PlayerLayoutPreference, (int)PlayerLayoutPreference.Remember);
-        StartupPresenterIndex = SettingsToolkit.ReadLocalSetting(SettingNames.PlayerPresenterModePreference, (int)PlayerPresenterModePreference.Remember);
+        PlayerLayoutPreferenceIndex = SettingsToolkit.ReadLocalInt32(SettingNames.PlayerLayoutPreference, (int)PlayerLayoutPreference.Remember);
+        StartupPresenterIndex = SettingsToolkit.ReadLocalInt32(SettingNames.PlayerPresenterModePreference, (int)PlayerPresenterModePreference.Remember);
         if (!Enum.IsDefined((PlayerLayoutPreference)PlayerLayoutPreferenceIndex))
         {
             PlayerLayoutPreferenceIndex = (int)PlayerLayoutPreference.Remember;
@@ -434,7 +434,7 @@ public sealed partial class SettingsPageViewModel : AISettingsViewModelBase
     {
         if (Enum.IsDefined((PlayerLayoutPreference)value))
         {
-            SettingsToolkit.WriteLocalSetting(SettingNames.PlayerLayoutPreference, value);
+            SettingsToolkit.WriteLocalInt32(SettingNames.PlayerLayoutPreference, value);
         }
     }
 
@@ -442,7 +442,7 @@ public sealed partial class SettingsPageViewModel : AISettingsViewModelBase
     {
         if (Enum.IsDefined((PlayerPresenterModePreference)value))
         {
-            SettingsToolkit.WriteLocalSetting(SettingNames.PlayerPresenterModePreference, value);
+            SettingsToolkit.WriteLocalInt32(SettingNames.PlayerPresenterModePreference, value);
         }
     }
 

@@ -6,7 +6,6 @@ using BiliCopilot.UI.Pages.Overlay;
 using BiliCopilot.UI.ViewModels.Components;
 using BiliCopilot.UI.ViewModels.Core;
 using BiliCopilot.UI.ViewModels.View;
-using Microsoft.UI.Xaml.Data;
 using Richasy.WinUIKernel.Share.Base;
 using Richasy.WinUIKernel.Share.ViewModels;
 
@@ -94,18 +93,27 @@ public sealed partial class RootLayout : RootLayoutBase
 
         var downloads = this.Get<DownloadPageViewModel>();
         var badge = new InfoBadge();
-        badge.SetBinding(InfoBadge.ValueProperty, new Binding
+        // NativeAOT 下 legacy Binding 访问 CLR 视图模型需要 ICustomPropertyProvider，
+        // 即使生成也难以保证跨 CCW 可用，这里改用事件驱动的命令式更新.
+        void Apply()
         {
-            Source = downloads,
-            Path = new PropertyPath(nameof(DownloadPageViewModel.ActiveDownloadCount)),
-        });
-        badge.SetBinding(VisibilityProperty, new Binding
+            badge.Value = downloads.ActiveDownloadCount;
+            badge.Visibility = downloads.HasActiveDownloads ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        void OnDownloadsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            Source = downloads,
-            Path = new PropertyPath(nameof(DownloadPageViewModel.HasActiveDownloads)),
-            Converter = (IValueConverter)Application.Current.Resources["BoolToVisibilityConverter"],
-        });
+            if (e.PropertyName is nameof(DownloadPageViewModel.ActiveDownloadCount)
+                or nameof(DownloadPageViewModel.HasActiveDownloads) or null or "")
+            {
+                Apply();
+            }
+        }
+
+        downloads.PropertyChanged += OnDownloadsChanged;
+        badge.Unloaded += (_, _) => downloads.PropertyChanged -= OnDownloadsChanged;
         item.InfoBadge = badge;
+        Apply();
     }
 
     private void OnNavViewItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)

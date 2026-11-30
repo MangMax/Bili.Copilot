@@ -38,6 +38,49 @@ internal sealed class SettingsToolkit : SharedSettingsToolkit
         => GlobalDependencies.Kernel.GetRequiredService<ISettingsToolkit>().WriteLocalSetting(settingName.ToString(), value);
 
     /// <summary>
+    /// Read an integer local setting stored as text.
+    /// </summary>
+    /// <remarks>
+    /// NativeAOT 打包下把 int 装箱写入/读出 ApplicationData 属性存储会在 ABI 边界崩溃（E_NOINTERFACE），
+    /// 见 issue #248。整数型设置统一按字符串存取；存量为属性存储 int 的值读取时先做数值解析兼容.
+    /// </remarks>
+    /// <param name="settingName">Setting name.</param>
+    /// <param name="defaultValue">Default value provided when the setting does not exist.</param>
+    /// <returns>Setting value obtained.</returns>
+    public static int ReadLocalInt32(SettingNames settingName, int defaultValue)
+    {
+        if (IsSettingKeyExist(settingName))
+        {
+            try
+            {
+                var raw = GlobalDependencies.Kernel.GetRequiredService<ISettingsToolkit>().ReadLocalSetting(settingName.ToString(), string.Empty);
+                if (int.TryParse(raw, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+                {
+                    return parsed;
+                }
+            }
+            catch (Exception ex)
+            {
+                // 读出的存量值若已损坏，按默认值继续，不阻断初始化.
+                System.Diagnostics.Debug.WriteLine(ex);
+            }
+
+            return defaultValue;
+        }
+
+        WriteLocalInt32(settingName, defaultValue);
+        return defaultValue;
+    }
+
+    /// <summary>
+    /// Write an integer local setting as text.
+    /// </summary>
+    /// <param name="settingName">Setting name.</param>
+    /// <param name="value">Setting value.</param>
+    public static void WriteLocalInt32(SettingNames settingName, int value)
+        => WriteLocalSetting(settingName, value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>
     /// Delete local setting.
     /// </summary>
     /// <param name="settingName">Setting name.</param>
