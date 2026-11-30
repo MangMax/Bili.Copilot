@@ -90,11 +90,11 @@
                         <Flyout
                             FlyoutPresenterStyle="{StaticResource DropDownFlyoutStyle}"
                             Placement="Bottom">
-                            <ItemsRepeater
+                            <ItemsControl
                                 MaxWidth="360"
                                 HorizontalAlignment="Left"
                                 ItemsSource="{x:Bind Qualities, Mode=OneWay}">
-                                <ItemsRepeater.ItemTemplate>
+                                <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:LiveQualityOption">
                                         <Button
                                             HorizontalAlignment="Left"
@@ -122,11 +122,13 @@
                                             </Grid>
                                         </Button>
                                     </DataTemplate>
-                                </ItemsRepeater.ItemTemplate>
-                                <ItemsRepeater.Layout>
-                                    <StackLayout Spacing="4" />
-                                </ItemsRepeater.Layout>
-                            </ItemsRepeater>
+                                </ItemsControl.ItemTemplate>
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="4" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
                         </Flyout>
                     </DropDownButton.Flyout>
                 </DropDownButton>
@@ -151,11 +153,11 @@
                         <Flyout
                             FlyoutPresenterStyle="{StaticResource DropDownFlyoutStyle}"
                             Placement="Bottom">
-                            <ItemsRepeater
+                            <ItemsControl
                                 MaxWidth="360"
                                 HorizontalAlignment="Left"
                                 ItemsSource="{x:Bind Lines, Mode=OneWay}">
-                                <ItemsRepeater.ItemTemplate>
+                                <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:LiveLineOption">
                                         <Button
                                             HorizontalAlignment="Left"
@@ -183,11 +185,13 @@
                                             </Grid>
                                         </Button>
                                     </DataTemplate>
-                                </ItemsRepeater.ItemTemplate>
-                                <ItemsRepeater.Layout>
-                                    <StackLayout Spacing="4" />
-                                </ItemsRepeater.Layout>
-                            </ItemsRepeater>
+                                </ItemsControl.ItemTemplate>
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="4" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
                         </Flyout>
                     </DropDownButton.Flyout>
                 </DropDownButton>
@@ -877,11 +881,11 @@
                                         Opened="OnSourceFlyoutOpened"
                                         FlyoutPresenterStyle="{StaticResource DropDownFlyoutStyle}"
                                         Placement="Bottom">
-                                        <ItemsRepeater
+                                        <ItemsControl
                                             x:Name="SourceListView"
                                             MaxWidth="360"
                                             ItemsSource="{x:Bind ViewModel.Sources, Mode=OneWay}">
-                                            <ItemsRepeater.ItemTemplate>
+                                            <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="items:SourceItemViewModel">
                                                     <Button
                                                         AutomationProperties.AutomationId="{x:Bind Id, Mode=OneTime}"
@@ -921,11 +925,13 @@
                                                         </Grid>
                                                     </Button>
                                                 </DataTemplate>
-                                            </ItemsRepeater.ItemTemplate>
-                                            <ItemsRepeater.Layout>
-                                                <StackLayout Spacing="4" />
-                                            </ItemsRepeater.Layout>
-                                        </ItemsRepeater>
+                                            </ItemsControl.ItemTemplate>
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <StackPanel Spacing="4" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                        </ItemsControl>
                                     </Flyout>
                                 </DropDownButton.Flyout>
                             </DropDownButton>
