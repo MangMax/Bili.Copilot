@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.Web.WebView2.Core;
+using System.Collections.ObjectModel;
 using System.Text.Json;
 using static BiliCopilot.UI.Toolkits.NativeSignInClient;
 
@@ -19,6 +20,7 @@ public sealed partial class StartupPage
     private const string PasswordLoginMethod = "password";
     private const string SmsLoginMethod = "sms";
 
+    private readonly ObservableCollection<PhoneRegion> _phoneRegions = [new PhoneRegion("86", "中国大陆")];
     private NativeSignInClient? _nativeSignIn;
     private CancellationTokenSource? _nativeSignInLifetime;
     private (string DialingCode, string Phone, string Key, DateTimeOffset SentAt)? _sentCode;
@@ -29,7 +31,8 @@ public sealed partial class StartupPage
     {
         _nativeSignIn ??= new NativeSignInClient();
         _nativeSignInLifetime ??= new CancellationTokenSource();
-        PhoneRegion.ItemsSource ??= new[] { new PhoneRegion("86", "中国大陆") };
+        // CLR 数组在 NativeAOT 下无法封送到 WinRT ItemsSource（E_INVALIDARG），必须用 ObservableCollection。
+        PhoneRegion.ItemsSource ??= _phoneRegions;
         PhoneRegion.SelectedIndex = 0;
         LoginMethods.SetItems(
             new[]
@@ -101,8 +104,13 @@ public sealed partial class StartupPage
             {
                 var regions = await client.GetRegionsAsync(token);
                 token.ThrowIfCancellationRequested();
-                PhoneRegion.ItemsSource = regions;
-                PhoneRegion.SelectedItem = regions.FirstOrDefault(region => region.DialingCode == "86") ?? regions.FirstOrDefault();
+                _phoneRegions.Clear();
+                foreach (var region in regions)
+                {
+                    _phoneRegions.Add(region);
+                }
+
+                PhoneRegion.SelectedItem = _phoneRegions.FirstOrDefault(region => region.DialingCode == "86") ?? _phoneRegions.FirstOrDefault();
                 _regionsLoaded = true;
             });
         }

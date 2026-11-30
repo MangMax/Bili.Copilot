@@ -133,7 +133,8 @@ public sealed partial class DownloadPageViewModel : ObservableObject
         task.PgcType = pgcType;
         task.SourceUrl = request.Url;
         task.WorkingDirectory = request.WorkingDirectory;
-        task.TypeLabels = new[] { kind };
+        // 数组在 NativeAOT 下无法封送到 ItemsSource，必须用 List。
+        task.TypeLabels = new List<string> { kind };
         task.DisplayQuality = quality;
         task.IsSelectionVisible = IsSelecting;
         _pendingTasks.Insert(0, task);
@@ -917,7 +918,7 @@ public sealed partial class DownloadTaskViewModel : ObservableObject
     public partial bool HasVideoOutput { get; set; }
 
     [ObservableProperty]
-    public partial IReadOnlyList<string> TypeLabels { get; set; } = Array.Empty<string>();
+    public partial IReadOnlyList<string> TypeLabels { get; set; } = new List<string>();
 
     [ObservableProperty]
     public partial string? DisplayQuality { get; set; }
