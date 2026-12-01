@@ -15,6 +15,21 @@ namespace BiliCopilot.UI.Tests;
 public sealed class PlaybackRoutingResolverTests
 {
     [Theory]
+    [InlineData("", false)]
+    [InlineData("   ", false)]
+    [InlineData("SESSDATA=test", true)]
+    public void PlaybackHeadersKeepRefererAndOnlySendNonemptyCookies(string cookies, bool hasCookie)
+    {
+        var headers = BiliCopilot.UI.Extensions.InternalHttpExtensions.CreateVideoPlaybackHeaders(cookies);
+        Assert.Equal("https://www.bilibili.com", headers["Referer"]);
+        Assert.Equal(hasCookie, headers.TryGetValue("Cookie", out var sentCookie));
+        if (hasCookie)
+        {
+            Assert.Equal(cookies, sentCookie);
+        }
+    }
+
+    [Theory]
     [InlineData(false, 0, false)]
     [InlineData(true, 0, false)]
     [InlineData(false, 1, false)]
