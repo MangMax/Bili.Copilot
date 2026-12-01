@@ -50,6 +50,8 @@ public sealed partial class PlayerWindow
 
         public bool IsMaximized => PInvoke.IsZoomed(new(owner.Handle));
 
+        public bool IsMinimized => PInvoke.IsIconic(new(owner.Handle));
+
         public WindowPresentationMode PresenterMode => owner._rootWindow.Presenter.Kind switch
         {
             AppWindowPresenterKind.CompactOverlay => WindowPresentationMode.CompactOverlay,
@@ -62,7 +64,8 @@ public sealed partial class PlayerWindow
             var display = DisplayArea.GetFromPoint(new PointInt32(point.X, point.Y), DisplayAreaFallback.Nearest)
                 ?? DisplayArea.Primary;
             var area = display.WorkArea;
-            return new WindowRect(area.X, area.Y, area.Width, area.Height);
+            var displayBounds = display.OuterBounds;
+            return new WindowRect(displayBounds.X + area.X, displayBounds.Y + area.Y, area.Width, area.Height);
         }
 
         public void SetPresenter(WindowPresentationMode mode)
@@ -307,16 +310,46 @@ public sealed partial class PlayerWindow
             }
         }
 
-        public WindowPoint? ReadCompactPosition()
+        public WindowPoint? ReadCompactPosition(bool portrait)
         {
-            // One scalar setting keeps the coordinate pair atomic and permits (0, 0).
-            // No ordinary-window setting is consulted on first use.
-            var value = SettingsToolkit.ReadLocalSetting(SettingNames.CompactOverlayPosition, string.Empty);
-            return WindowPoint.ParseSetting(value);
+            MigrateCompactPosition();
+            return ReadCompactPosition(CompactPositionSetting(portrait));
         }
 
-        public void WriteCompactPosition(WindowPoint point)
-            => SettingsToolkit.WriteLocalSetting(SettingNames.CompactOverlayPosition, point.ToSetting());
+        public void WriteCompactPosition(bool portrait, WindowPoint point)
+            => SettingsToolkit.WriteLocalSetting(CompactPositionSetting(portrait), point.ToSetting());
+
+        private static SettingNames CompactPositionSetting(bool portrait)
+            => portrait ? SettingNames.CompactOverlayPortraitPosition : SettingNames.CompactOverlayLandscapePosition;
+
+        private static void MigrateCompactPosition()
+        {
+            const SettingNames legacy = SettingNames.CompactOverlayPosition;
+            if (!SettingsToolkit.IsSettingKeyExist(legacy))
+            {
+                return;
+            }
+
+            if (ReadCompactPosition(legacy) is { } position)
+            {
+                foreach (var setting in new[] { SettingNames.CompactOverlayLandscapePosition, SettingNames.CompactOverlayPortraitPosition })
+                {
+                    if (ReadCompactPosition(setting) is null)
+                    {
+                        SettingsToolkit.WriteLocalSetting(setting, position.ToSetting());
+                    }
+                }
+            }
+
+            SettingsToolkit.DeleteLocalSetting(legacy);
+        }
+
+        private static WindowPoint? ReadCompactPosition(SettingNames setting)
+        {
+            // One scalar setting keeps the coordinate pair atomic and permits (0, 0).
+            var value = SettingsToolkit.ReadLocalSetting(setting, string.Empty);
+            return WindowPoint.ParseSetting(value);
+        }
 
         private double Scale
             => owner.XamlRoot?.RasterizationScale

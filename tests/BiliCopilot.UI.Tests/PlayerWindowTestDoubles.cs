@@ -24,6 +24,8 @@ internal sealed class FakeWindowSurface : IPlayerWindowSurface
 
     public bool IsMaximized => Maximized;
 
+    public bool IsMinimized { get; set; }
+
     public WindowPresentationMode Presenter { get; set; } = WindowPresentationMode.Ordinary;
 
     public WindowPresentationMode PresenterMode => Presenter;
@@ -40,6 +42,8 @@ internal sealed class FakeWindowSurface : IPlayerWindowSurface
     public WindowLayoutSample Sample => new(Presenter, Bounds, Maximized);
 
     public Func<WindowPresentationMode, WindowRect?>? PresenterBounds { get; set; }
+
+    public Action? BoundsApplied { get; set; }
 
     public Func<WindowLayoutTarget, TimeSpan, CancellationToken, Task<WindowLayoutResult>>? WaitForLayout { get; set; }
 
@@ -73,6 +77,7 @@ internal sealed class FakeWindowSurface : IPlayerWindowSurface
         }
 
         SetBounds(bounds);
+        BoundsApplied?.Invoke();
     }
 
     public void SetMaximized(bool maximized)
@@ -164,6 +169,8 @@ internal sealed class FakeWindowStateStore : IPlayerWindowStateStore
 
     public WindowPoint? Compact { get; set; }
 
+    public WindowPoint? PortraitCompact { get; set; }
+
     public List<string> Writes { get; } = [];
 
     public WindowRect? ReadOrdinaryBounds() => Ordinary;
@@ -181,10 +188,17 @@ internal sealed class FakeWindowStateStore : IPlayerWindowStateStore
         Maximized = maximized;
     }
 
-    public WindowPoint? ReadCompactPosition() => Compact;
+    public WindowPoint? ReadCompactPosition(bool portrait) => portrait ? PortraitCompact : Compact;
 
-    public void WriteCompactPosition(WindowPoint point)
+    public void WriteCompactPosition(bool portrait, WindowPoint point)
     {
+        if (portrait)
+        {
+            Writes.Add("portrait:" + point.ToSetting());
+            PortraitCompact = point;
+            return;
+        }
+
         Writes.Add("compact:" + point.ToSetting());
         Compact = point;
     }

@@ -19,6 +19,8 @@ internal interface IPlayerWindowSurface
 
     bool IsMaximized { get; }
 
+    bool IsMinimized { get; }
+
     WindowPresentationMode PresenterMode { get; }
 
     WindowRect GetWorkArea(WindowPoint point);
@@ -82,7 +84,7 @@ internal readonly record struct WindowTransitionResult(WindowTransitionOutcome O
     public static WindowTransitionResult Cancelled { get; } = new(WindowTransitionOutcome.Cancelled);
 }
 
-/// <summary>Persisted ordinary geometry and compact origin; values only, no window access.</summary>
+/// <summary>Persisted ordinary geometry and compact origins; values only, no window access.</summary>
 internal interface IPlayerWindowStateStore
 {
     WindowRect? ReadOrdinaryBounds();
@@ -91,9 +93,9 @@ internal interface IPlayerWindowStateStore
 
     void WriteOrdinaryBounds(WindowRect bounds, bool maximized);
 
-    WindowPoint? ReadCompactPosition();
+    WindowPoint? ReadCompactPosition(bool portrait);
 
-    void WriteCompactPosition(WindowPoint point);
+    void WriteCompactPosition(bool portrait, WindowPoint point);
 }
 
 /// <summary>
@@ -125,6 +127,9 @@ internal sealed class PlayerWindowPresentation
     private WindowPresentationMode _targetMode = WindowPresentationMode.Ordinary;
     private WindowRect? _ordinaryBounds;
     private bool _ordinaryMaximized;
+    private bool _compactPortrait;
+    private bool _applyingCompactBounds;
+    private WindowPoint _lastCompactPosition;
     private long _generation;
     private CancellationTokenSource? _transitionCancellation;
     private Task<WindowTransitionResult> _transition = Task.FromResult(WindowTransitionResult.Completed());
@@ -223,7 +228,7 @@ internal sealed class PlayerWindowPresentation
     /// <summary>Reports a stable position/size/presenter change for persistence.</summary>
     public void GeometryChanged()
     {
-        if (_closed || _transitioning || _stableMode is null)
+        if (_closed || _transitioning || _applyingCompactBounds || _stableMode is null)
         {
             return;
         }
@@ -231,11 +236,7 @@ internal sealed class PlayerWindowPresentation
         var presenter = _surface.PresenterMode;
         if (presenter == WindowPresentationMode.CompactOverlay && _stableMode == WindowPresentationMode.CompactOverlay)
         {
-            var bounds = _surface.Bounds;
-            if (IsUsableBounds(bounds))
-            {
-                _state.WriteCompactPosition(new WindowPoint(bounds.X, bounds.Y));
-            }
+            CaptureCompactPosition();
         }
         else if (presenter == WindowPresentationMode.Ordinary && _stableMode == WindowPresentationMode.Ordinary)
         {
@@ -331,11 +332,15 @@ internal sealed class PlayerWindowPresentation
                 }
 
                 var actual = baseline.Sample.Bounds;
+                bool portrait;
                 while (true)
                 {
                     // The latest media form owns the target: a change during a wait is
                     // picked up from the confirmed frame, so no input is lost.
-                    var target = ComputeCompactTarget(actual);
+                    var form = CompactForm;
+                    portrait = form == 0 ? IsPortraitClient() : form == CompactOverlayLayout.PortraitRatio;
+                    var anchor = _state.ReadCompactPosition(portrait) ?? new WindowPoint(actual.X, actual.Y);
+                    var target = ComputeCompactTarget(actual, anchor, form);
                     if (WindowLayoutSettler.SameFrame(target, actual))
                     {
                         break;
@@ -355,13 +360,14 @@ internal sealed class PlayerWindowPresentation
 
                     diagnostic = Append(diagnostic, settled.Diagnostic);
                     actual = settled.Sample.Bounds;
-                    if (settled.Outcome == WindowLayoutOutcome.Constrained)
+                    if (settled.Outcome == WindowLayoutOutcome.Constrained && form == CompactForm)
                     {
                         break;
                     }
                 }
 
-                _state.WriteCompactPosition(new WindowPoint(actual.X, actual.Y));
+                _compactPortrait = portrait;
+                SaveCompactPosition(actual);
             }
             else if (mode == WindowPresentationMode.Ordinary)
             {
@@ -589,15 +595,14 @@ internal sealed class PlayerWindowPresentation
         return _surface.WaitForLayoutAsync(target, budget, token);
     }
 
-    private WindowRect ComputeCompactTarget(WindowRect baseline)
+    private double CompactForm => _ratio.Enabled ? _ratio.Form : 0;
+
+    private WindowRect ComputeCompactTarget(WindowRect baseline, WindowPoint anchor, double form)
     {
-        var stored = _state.ReadCompactPosition();
-        var anchor = stored ?? new WindowPoint(baseline.X, baseline.Y);
         var area = _surface.GetWorkArea(anchor);
-        if (_ratio.Enabled && _ratio.Form > 0)
+        if (form > 0)
         {
-            return CompactOverlayLayout.Fit(anchor, baseline, FrameWidth(baseline), FrameHeight(baseline), area,
-                _ratio.Form);
+            return CompactOverlayLayout.Fit(anchor, baseline, FrameWidth(baseline), FrameHeight(baseline), area, form);
         }
 
         var bounds = new WindowRect(anchor.X, anchor.Y, baseline.Width, baseline.Height);
@@ -618,8 +623,10 @@ internal sealed class PlayerWindowPresentation
 
         if (_stableMode == WindowPresentationMode.CompactOverlay)
         {
-            var bounds = _surface.Bounds;
-            _state.WriteCompactPosition(new WindowPoint(bounds.X, bounds.Y));
+            if (_surface.PresenterMode == WindowPresentationMode.CompactOverlay)
+            {
+                CaptureCompactPosition();
+            }
         }
         else if (_stableMode == WindowPresentationMode.Ordinary)
         {
@@ -659,23 +666,84 @@ internal sealed class PlayerWindowPresentation
             return;
         }
 
+        var form = CompactForm;
         if (_stableMode != WindowPresentationMode.CompactOverlay
             || _surface.PresenterMode != WindowPresentationMode.CompactOverlay
-            || !_ratio.Enabled || _ratio.Form <= 0)
+            || form == 0)
         {
             return;
         }
 
         var bounds = _surface.Bounds;
-        var target = CompactOverlayLayout.Fit(new WindowPoint(bounds.X, bounds.Y), bounds,
-            FrameWidth(bounds), FrameHeight(bounds), WorkArea(bounds), _ratio.Form);
-        if (target == bounds)
+        var portrait = form == CompactOverlayLayout.PortraitRatio;
+        var orientationChanged = portrait != _compactPortrait;
+        var anchor = new WindowPoint(bounds.X, bounds.Y);
+        if (orientationChanged)
+        {
+            CaptureCompactPosition();
+            anchor = _state.ReadCompactPosition(portrait) ?? anchor;
+        }
+
+        var target = ComputeCompactTarget(bounds, anchor, form);
+        if (target == bounds && !orientationChanged)
         {
             return;
         }
 
-        _surface.ApplyBounds(target);
-        _state.WriteCompactPosition(new WindowPoint(target.X, target.Y));
+        if (target != bounds)
+        {
+            // A geometry callback during MoveAndResize must not save an intermediate frame.
+            _applyingCompactBounds = true;
+            try
+            {
+                _surface.ApplyBounds(target);
+            }
+            finally
+            {
+                _applyingCompactBounds = false;
+            }
+        }
+
+        _compactPortrait = portrait;
+        if (orientationChanged)
+        {
+            SaveCompactPosition(_surface.Bounds);
+        }
+        else
+        {
+            CaptureCompactPosition();
+        }
+    }
+
+    private void CaptureCompactPosition()
+    {
+        if (_surface.IsMinimized)
+        {
+            return;
+        }
+
+        // Auto-fit keeps the applied orientation while the next video's dimensions are pending.
+        if (!_ratio.Enabled)
+        {
+            _compactPortrait = IsPortraitClient();
+        }
+
+        var bounds = _surface.Bounds;
+        if (new WindowPoint(bounds.X, bounds.Y) != _lastCompactPosition)
+        {
+            SaveCompactPosition(bounds);
+        }
+    }
+
+    private void SaveCompactPosition(WindowRect bounds)
+    {
+        if (_surface.IsMinimized)
+        {
+            return;
+        }
+
+        _lastCompactPosition = new WindowPoint(bounds.X, bounds.Y);
+        _state.WriteCompactPosition(_compactPortrait, _lastCompactPosition);
     }
 
     private bool IsCurrent(long generation) => !_closed && generation == _generation;
@@ -700,5 +768,9 @@ internal sealed class PlayerWindowPresentation
 
     private int FrameHeight(WindowRect bounds) => Math.Max(0, bounds.Height - _surface.ClientBounds.Height);
 
-    private WindowRect WorkArea(WindowRect bounds) => _surface.GetWorkArea(new WindowPoint(bounds.X, bounds.Y));
+    private bool IsPortraitClient()
+    {
+        var client = _surface.ClientBounds;
+        return client.Height > client.Width;
+    }
 }
