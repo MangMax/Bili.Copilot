@@ -65,59 +65,28 @@ public sealed partial class VideoConnectorViewModel : ViewModelBase, IPlayerConn
             _view.Parts.IndexOf(_part) + 1);
     }
 
-    public async Task PlayNextAsync()
+    public MediaSnapshot? GetAdjacentMedia(int direction)
     {
         if (IsLoading)
         {
-            return;
+            return null;
         }
 
-        var next = FindAdjacentVideo(1, Parent.HasPlaylist);
-        if (next is null)
-        {
-            return;
-        }
-
-        if (next is VideoPart part)
+        var media = FindAdjacentVideo(direction, Parent.HasPlaylist);
+        if (media is VideoPart part)
         {
             _snapshot.PreferPart = part;
-            Parent.InitializeCommand.Execute(_snapshot);
-            return;
-        }
-        else if (next is VideoInformation video)
-        {
-            Parent.InitializeCommand.Execute(new MediaSnapshot(video, IsPrivatePlay) { Playlist = _snapshot.Playlist, Type = BiliMediaType.Video });
+            if (direction < 0)
+            {
+                _snapshot.StartPosition = 0;
+            }
+
+            return _snapshot;
         }
 
-        await Task.CompletedTask;
-    }
-
-    public async Task PlayPreviousAsync()
-    {
-        if (IsLoading)
-        {
-            return;
-        }
-
-        var next = FindAdjacentVideo(-1, Parent.HasPlaylist);
-        if (next is null)
-        {
-            return;
-        }
-
-        if (next is VideoPart part)
-        {
-            _snapshot.PreferPart = part;
-            _snapshot.StartPosition = 0;
-            Parent.InitializeCommand.Execute(_snapshot);
-            return;
-        }
-        else if (next is VideoInformation video)
-        {
-            Parent.InitializeCommand.Execute(new MediaSnapshot(video, IsPrivatePlay) { Playlist = _snapshot.Playlist, Type = BiliMediaType.Video });
-        }
-
-        await Task.CompletedTask;
+        return media is VideoInformation video
+            ? new MediaSnapshot(video, IsPrivatePlay) { Playlist = _snapshot.Playlist, Type = BiliMediaType.Video }
+            : null;
     }
 
     [RelayCommand]

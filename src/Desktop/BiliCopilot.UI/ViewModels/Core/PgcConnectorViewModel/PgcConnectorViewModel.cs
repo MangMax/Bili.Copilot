@@ -61,30 +61,16 @@ public sealed partial class PgcConnectorViewModel : ViewModelBase, IPlayerConnec
             _view.Episodes.IndexOf(_episode));
     }
 
-    public async Task PlayNextAsync()
+    public MediaSnapshot? GetAdjacentMedia(int direction)
     {
-        var next = FindNextEpisode();
-        if (next is null)
+        var episode = direction > 0 ? FindNextEpisode() : FindPreviousEpisode();
+        if (episode is null)
         {
-            return;
+            return null;
         }
 
-        _snapshot.Episode = next;
-        Parent.InitializeCommand.Execute(_snapshot);
-        await Task.CompletedTask;
-    }
-
-    public async Task PlayPreviousAsync()
-    {
-        var prev = FindPreviousEpisode();
-        if (prev is null)
-        {
-            return;
-        }
-
-        _snapshot.Episode = prev;
-        Parent.InitializeCommand.Execute(_snapshot);
-        await Task.CompletedTask;
+        _snapshot.Episode = episode;
+        return _snapshot;
     }
 
     [RelayCommand]

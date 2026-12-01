@@ -103,10 +103,7 @@ public sealed partial class LiveConnectorViewModel : ViewModelBase, IPlayerConne
     }
 
     /// <inheritdoc/>
-    public Task PlayNextAsync() => Task.CompletedTask;
-
-    /// <inheritdoc/>
-    public Task PlayPreviousAsync() => Task.CompletedTask;
+    public MediaSnapshot? GetAdjacentMedia(int direction) => null;
 
     /// <summary>
     /// 取消仍在进行的房间详情请求并停止弹幕连接；关闭播放器时调用。

@@ -35,3 +35,9 @@ SetForegroundWindow
 SetFocus
 GetWindowLong
 IsIconic
+RegisterWindowMessage
+WM_COMMAND
+THBN_CLICKED
+THUMBBUTTON
+LoadImage
+DestroyIcon

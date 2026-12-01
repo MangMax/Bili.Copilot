@@ -12,9 +12,7 @@ public interface IPlayerConnectorViewModel
 {
     public Task InitializeAsync(MediaSnapshot snapshot, IMpvMediaSourceResolver sourceResolver);
 
-    public Task PlayNextAsync();
-
-    public Task PlayPreviousAsync();
+    public MediaSnapshot? GetAdjacentMedia(int direction);
 
     public event EventHandler<PlaylistInitializedEventArgs> PlaylistInitialized;
 

@@ -1525,6 +1525,10 @@
   <data name="PlayNow" xml:space="preserve">
     <value>立即播放</value>
   </data>
+  <data name="PlayPrevious" xml:space="preserve"><value>播放上一个</value></data>
+  <data name="PlayNext" xml:space="preserve"><value>播放下一个</value></data>
+  <data name="TaskbarSeekBackward" xml:space="preserve"><value>快退</value></data>
+  <data name="TaskbarSeekForward" xml:space="preserve"><value>快进</value></data>
   <data name="PlayPause" xml:space="preserve">
     <value>播放/暂停</value>
   </data>

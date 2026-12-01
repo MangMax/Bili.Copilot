@@ -223,13 +223,16 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
 
     [RelayCommand]
     internal Task InitializeAsync(MediaSnapshot snapshot)
+        => InitializePlaybackAsync(snapshot, keepMinimized: false);
+
+    private Task InitializePlaybackAsync(MediaSnapshot snapshot, bool keepMinimized)
     {
         if (this.Get<AppViewModel>().IsClosed)
         {
             return Task.CompletedTask;
         }
 
-        return ObserveInitializationAsync(Session.InitializeAsync(() => InitializeCoreAsync(snapshot)));
+        return ObserveInitializationAsync(Session.InitializeAsync(() => InitializeCoreAsync(snapshot, keepMinimized)));
 
         async Task ObserveInitializationAsync(Task initialization)
         {
@@ -319,7 +322,7 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
             _ => "unknown",
         };
 
-    private async Task InitializeCoreAsync(MediaSnapshot snapshot)
+    private async Task InitializeCoreAsync(MediaSnapshot snapshot, bool keepMinimized)
     {
         _mediaDisplaySource?.Suspend();
         StopLiveRecoveryMonitor();
@@ -344,7 +347,7 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
         IsVideoPreview = false;
         IsVideoPreviewEnded = false;
         CacheSpeedText = default;
-        await ShowPlayerWindowAsync();
+        await ShowPlayerWindowAsync(keepMinimized);
         IsConnecting = true;
         IsSourceSelectable = false;
         IsDanmakuEnabled = false;
@@ -658,11 +661,12 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
         }
     }
 
-    private async Task ShowPlayerWindowAsync()
+    private async Task ShowPlayerWindowAsync(bool keepMinimized)
     {
         if (Window?.IsDisposed != false)
         {
             Window = new PlayerWindow();
+            Window.InitializeTaskbarPlayback(OnTaskbarPlaybackRequested);
             Window.SetActiveAction(isActive => queue.TryEnqueue(DispatcherQueuePriority.Low, () => IsWindowDeactivated = !isActive));
             Window.GetWindow().Closing += OnWindowClosing;
             Window.SizeChanged += OnWindowSizeChanged;
@@ -744,8 +748,8 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
         }
 
         var playerWindow = window.GetWindow();
-        if ((!playerWindow.IsVisible || isFirstLoad
-             || playerWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized })
+        var isMinimized = playerWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
+        if (!(keepMinimized && isMinimized) && (!playerWindow.IsVisible || isFirstLoad || isMinimized)
             && window.Show(Player == null && !hideMainWindowOnPlay))
         {
             mainWindowToHide?.Hide();
@@ -852,6 +856,7 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
         OnPropertyChanged(nameof(IsTimelineProgressVisible));
         OnPropertyChanged(nameof(IsProgressPanelVisible));
         OnPropertyChanged(nameof(IsSeekAvailable));
+        UpdateTaskbarPlayback();
         CheckBottomProgressBarVisible();
     }
 

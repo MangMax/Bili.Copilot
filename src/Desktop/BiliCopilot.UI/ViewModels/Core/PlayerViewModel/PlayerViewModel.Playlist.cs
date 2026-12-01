@@ -143,6 +143,9 @@ public sealed partial class PlayerViewModel
 
     [RelayCommand]
     private Task PlayPlaylistItemAsync(PlayerPlaylistItem? item)
+        => PlayPlaylistItemAsync(item, keepMinimized: false);
+
+    private Task PlayPlaylistItemAsync(PlayerPlaylistItem? item, bool keepMinimized)
     {
         if (item is null || IsConnecting)
             return Task.CompletedTask;
@@ -156,7 +159,7 @@ public sealed partial class PlayerViewModel
         if (_snapshot.Type == BiliMediaType.Downloaded || _snapshot.Playlist is not null)
             item.Snapshot.Playlist = _snapshot.Playlist;
 
-        return InitializeAsync(item.Snapshot);
+        return InitializePlaybackAsync(item.Snapshot, keepMinimized);
     }
 }
 
