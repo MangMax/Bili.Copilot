@@ -293,37 +293,18 @@ public sealed partial class PlayerViewModel
         => SettingsToolkit.WriteLocalSetting(SettingNames.LastPlayerPresenterMode, mode);
 
     [RelayCommand]
-    private async Task PlayNextAsync()
-    {
-        if (HasPlaylist && Connector is not VideoConnectorViewModel)
-        {
-            await PlayPlaylistItemAsync(GetAdjacentPlaylistItem(1));
-            return;
-        }
-
-        if (Connector is not { } connector || !await PreparePlaybackIntentAsync())
-        {
-            return;
-        }
-
-        await Client!.PauseAsync();
-        await Client!.StopAsync();
-        await Task.Delay(500);
-        if (IsConnecting || (DateTimeOffset.Now - _lastPlayNextOrPrevTime) < TimeSpan.FromSeconds(1))
-        {
-            return;
-        }
-
-        _lastPlayNextOrPrevTime = DateTimeOffset.Now;
-        await connector.PlayNextAsync();
-    }
+    private Task PlayNextAsync(bool? keepMinimized)
+        => PlayAdjacentAsync(1, keepMinimized == true);
 
     [RelayCommand]
-    private async Task PlayPreviousAsync()
+    private Task PlayPreviousAsync(bool? keepMinimized)
+        => PlayAdjacentAsync(-1, keepMinimized == true);
+
+    private async Task PlayAdjacentAsync(int direction, bool keepMinimized)
     {
         if (HasPlaylist && Connector is not VideoConnectorViewModel)
         {
-            await PlayPlaylistItemAsync(GetAdjacentPlaylistItem(-1));
+            await PlayPlaylistItemAsync(GetAdjacentPlaylistItem(direction), keepMinimized);
             return;
         }
 
@@ -341,7 +322,17 @@ public sealed partial class PlayerViewModel
         }
 
         _lastPlayNextOrPrevTime = DateTimeOffset.Now;
-        await connector.PlayPreviousAsync();
+        if (connector.GetAdjacentMedia(direction) is { } snapshot)
+        {
+            if (keepMinimized)
+            {
+                _ = InitializePlaybackAsync(snapshot, keepMinimized: true);
+            }
+            else
+            {
+                InitializeCommand.Execute(snapshot);
+            }
+        }
     }
 
     [RelayCommand]

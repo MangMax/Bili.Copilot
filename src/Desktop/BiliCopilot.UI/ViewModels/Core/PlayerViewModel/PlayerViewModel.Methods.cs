@@ -384,6 +384,11 @@ public sealed partial class PlayerViewModel
         // 这里统一回 UI 线程，避免从后台线程写绑定状态。
         queue.TryEnqueue(() =>
         {
+            if (!IsConnecting)
+            {
+                UpdateTaskbarPlayback();
+            }
+
             IsConnecting = false;
             // 错误操作按钮走「重新加载」：与标题栏刷新共用 #228 的完整重建入口。
             _playbackUnavailableAction = PlaybackUnavailableAction.ReloadCore;
@@ -752,6 +757,7 @@ public sealed partial class PlayerViewModel
 
         if (e.PropertyName == nameof(Player.IsPlaybackInitialized))
         {
+            UpdateTaskbarPlayback();
             OnPropertyChanged(nameof(IsPlaybackRefreshAvailable));
             RefreshPlaybackCommand.NotifyCanExecuteChanged();
         }
@@ -857,6 +863,7 @@ public sealed partial class PlayerViewModel
                 return;
             }
 
+            UpdateTaskbarPlayback();
             DurationText = TimeSpan.FromSeconds(Player.Duration).ToString(@"hh\:mm\:ss");
             ChapterInitialized?.Invoke(this, EventArgs.Empty);
         }
@@ -984,6 +991,7 @@ public sealed partial class PlayerViewModel
 
             // 长暂停断流：进入 Paused 启动可取消计时，任何其他状态取消。
             HandleLongPauseStateChange();
+            UpdateTaskbarPlayback();
 
             _smtc?.PlaybackStatus = Player.PlaybackState switch
             {
@@ -1020,6 +1028,7 @@ public sealed partial class PlayerViewModel
         PrevButtonToolTip = string.Format(ResourceToolkit.GetLocalizedString(StringNames.PrevVideoTemplate), e.PrevTitle);
         NextButtonToolTip = string.Format(ResourceToolkit.GetLocalizedString(StringNames.NextVideoTemplate), e.NextTitle);
         IsVideoNavigationAvailable = e.CanPrev || e.CanNext;
+        UpdateTaskbarPlayback();
         if (_smtc != null)
         {
             _smtc.IsNextEnabled = IsNextButtonEnabled;

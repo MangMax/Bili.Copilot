@@ -24,6 +24,7 @@ public sealed partial class PlayerWindow : IAsyncDisposable
     private readonly CursorGrid _rootGrid;
     private readonly PlayerWindowPresentation _presentation;
     private readonly ILogger<PlayerWindow> _logger;
+    private PlayerTaskbarToolbar? _taskbarToolbar;
     private HWND _videoHost;
     private Rect? _videoViewportPixels;
     private bool _captionControlsVisible = true;
@@ -87,6 +88,12 @@ public sealed partial class PlayerWindow : IAsyncDisposable
     /// 窗口句柄.
     /// </summary>
     public IntPtr Handle => Win32Interop.GetWindowFromWindowId(_rootWindow.Id);
+
+    internal void InitializeTaskbarPlayback(Action<PlayerTaskbarToolbar.PlaybackAction> onClick)
+        => _taskbarToolbar = new(new(Handle), onClick);
+
+    internal void UpdateTaskbarPlayback(PlayerTaskbarToolbar.PlaybackState state)
+        => _taskbarToolbar?.Update(state);
 
     internal IntPtr VideoHandle
     {
@@ -166,6 +173,7 @@ public sealed partial class PlayerWindow : IAsyncDisposable
         _presentation.Close();
         _ratio.Dispose();
         IsDisposed = true;
+        DisposeTaskbarPlayback();
 
         // Close the island while its HWND still exists: destroying the window first and
         // disposing the island afterwards faults inside CoreMessagingXP (stowed E_POINTER
@@ -510,6 +518,7 @@ public sealed partial class PlayerWindow : IAsyncDisposable
     {
         _presentation.Close();
         IsClosed = true;
+        DisposeTaskbarPlayback();
         _inputActivationListener.InputActivationChanged -= OnInputActivationChanged;
         _rootWindow.Destroying -= OnWindowDestroying;
         _rootWindow.Changed -= OnWindowChanged;
@@ -518,6 +527,12 @@ public sealed partial class PlayerWindow : IAsyncDisposable
         // An OS-initiated close reaches here before the HWND is gone; the island must not
         // outlive it or the next input dispatch faults in CoreMessagingXP.
         DisposeXamlSource();
+    }
+
+    private void DisposeTaskbarPlayback()
+    {
+        _taskbarToolbar?.Dispose();
+        _taskbarToolbar = null;
     }
 
     internal void SetTopMost(bool isTopMost)
