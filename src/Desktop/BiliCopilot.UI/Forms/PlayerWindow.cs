@@ -192,6 +192,11 @@ public sealed partial class PlayerWindow : IAsyncDisposable
         }
 
         _xamlSourceDisposed = true;
+        if (_rootGrid?.Children.FirstOrDefault() is PlayerOverlay overlay)
+        {
+            overlay.StopInputTimers();
+        }
+
         // Detach the XAML tree before closing the island so no dispatcher callback reaches
         // content that is already being torn down.
         _xamlSource.Content = null;
@@ -279,6 +284,11 @@ public sealed partial class PlayerWindow : IAsyncDisposable
 
     private void UpdateCaptionButtonForeground()
     {
+        if (IsClosed || IsDisposed || _xamlSourceDisposed)
+        {
+            return;
+        }
+
         var useLightForeground = _videoViewportPixels.HasValue
             ? _rootGrid.ActualTheme == ElementTheme.Dark
             : _captionControlsVisible;
