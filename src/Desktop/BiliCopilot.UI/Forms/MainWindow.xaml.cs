@@ -25,6 +25,8 @@ public sealed partial class MainWindow : WindowBase, ITipWindow
     private const int WindowMinHeight = 480;
     private bool _isFirstActivated = true;
     private bool _forceClose;
+    private readonly InputNonClientPointerSource _moveSizeSource;
+    private bool _inMoveSizeLoop;
     private InputKeyboardSource? _keyboardSource;
     private RootLayout RootLayout { get; set; }
 
@@ -34,6 +36,7 @@ public sealed partial class MainWindow : WindowBase, ITipWindow
     public MainWindow()
     {
         InitializeComponent();
+        _moveSizeSource = InputNonClientPointerSource.GetForWindowId(AppWindow.Id);
         RootLayout = new RootLayout();
         AccountLayoutHost.Children.Add(RootLayout);
         SetTitleBar(RootLayout.GetMainTitleBar());
@@ -111,6 +114,8 @@ public sealed partial class MainWindow : WindowBase, ITipWindow
         var localTheme = SettingsToolkit.ReadLocalSetting(SettingNames.AppTheme, ElementTheme.Default);
         this.Get<AppViewModel>().ChangeThemeCommand.Execute(localTheme);
         AppWindow.Changed += OnWindowChanged;
+        _moveSizeSource.EnteredMoveSize += OnEnteredMoveSize;
+        _moveSizeSource.ExitedMoveSize += OnExitedMoveSize;
         _isFirstActivated = false;
     }
 
@@ -119,6 +124,8 @@ public sealed partial class MainWindow : WindowBase, ITipWindow
         Activated -= OnActivated;
         Closed -= OnClosed;
         AppWindow.Changed -= OnWindowChanged;
+        _moveSizeSource.EnteredMoveSize -= OnEnteredMoveSize;
+        _moveSizeSource.ExitedMoveSize -= OnExitedMoveSize;
         if (_keyboardSource is not null)
         {
             _keyboardSource.KeyUp -= OnWindowKeyUp;
@@ -291,9 +298,18 @@ public sealed partial class MainWindow : WindowBase, ITipWindow
         }
     }
 
+    private void OnEnteredMoveSize(InputNonClientPointerSource sender, EnteredMoveSizeEventArgs args)
+        => _inMoveSizeLoop = true;
+
+    private void OnExitedMoveSize(InputNonClientPointerSource sender, ExitedMoveSizeEventArgs args)
+    {
+        _inMoveSizeLoop = false;
+        SaveCurrentWindowStats();
+    }
+
     private void OnWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
     {
-        if (args.DidSizeChange || args.DidPositionChange)
+        if (!_inMoveSizeLoop && (args.DidSizeChange || args.DidPositionChange))
         {
             SaveCurrentWindowStats();
         }
