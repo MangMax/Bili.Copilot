@@ -388,6 +388,35 @@ public sealed class PlaybackRefreshTests
         Assert.Empty(vm.RefreshErrors);
     }
 
+    [Fact]
+    public async Task LineClicksReuseDisplayedTargetsAndLastQueuedClickWins()
+    {
+        var (resolver, service) = await CreateLiveResolverAsync();
+        service.Information = new LiveMediaInformation(
+            "123", [new PlayerFormatInformation(400, "蓝光", false, false)],
+            [new LiveLineInformation("avc", 400, [400],
+                [new LivePlayUrl("http_hls", "https://first.example", "/live.m3u8", ""),
+                 new LivePlayUrl("http_hls", "https://second.example", "/live.m3u8", ""),
+                 new LivePlayUrl("http_hls", "https://third.example", "/live.m3u8", "")])]);
+        await resolver.RefreshSourceAsync(CancellationToken.None);
+        var calls = service.PlayCalls;
+        var vm = new PlayerViewModel { IsLive = true };
+        vm.SetRefreshResolver(resolver);
+        vm.Client!.CompleteLoads = false;
+
+        var first = vm.ChangeLiveLineAsync("second.example");
+        var superseded = vm.ChangeLiveLineAsync("first.example");
+        var last = vm.ChangeLiveLineAsync("third.example");
+        vm.Client.CompleteLoads = true;
+        vm.Client.CompleteLoad();
+        await Task.WhenAll(first, superseded, last).WaitAsync(TimeSpan.FromSeconds(2));
+
+        Assert.Equal(new[] { "second.example", "third.example" }, vm.Client.Loads.Select(source => new Uri(source.Url).Host));
+        Assert.Equal("third.example", resolver.CurrentHost);
+        Assert.Equal(calls, service.PlayCalls);
+        Assert.Empty(vm.RefreshErrors);
+    }
+
     private static async Task<(LiveMediaSourceResolver Resolver, LiveMediaSourceResolverTests.LivePlayerService Service)> CreateLiveResolverAsync()
     {
         NavigationTestServices.Settings.Value = new();

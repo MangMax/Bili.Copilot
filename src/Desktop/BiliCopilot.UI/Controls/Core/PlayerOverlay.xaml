@@ -25,7 +25,7 @@
             <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
         </Style>
         <Style x:Key="PlaybackLoadingTextBorderStyle" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource CardOverlayBadgeBackground}" />
+            <Setter Property="Background" Value="#99000000" />
             <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
             <Setter Property="Padding" Value="12,4" />
         </Style>
@@ -99,7 +99,6 @@
                                         <Button
                                             HorizontalAlignment="Left"
                                             Click="OnLiveQualityItemClick"
-                                            DataContext="{x:Bind}"
                                             Style="{StaticResource ItemButtonStyle}">
                                             <Grid Margin="0,8">
                                                 <Grid.ColumnDefinitions>
@@ -162,7 +161,6 @@
                                         <Button
                                             HorizontalAlignment="Left"
                                             Click="OnLiveLineItemClick"
-                                            DataContext="{x:Bind}"
                                             Style="{StaticResource ItemButtonStyle}">
                                             <Grid Margin="0,8">
                                                 <Grid.ColumnDefinitions>
@@ -890,7 +888,6 @@
                                                     <Button
                                                         AutomationProperties.AutomationId="{x:Bind Id, Mode=OneTime}"
                                                         Click="OnSourceItemClick"
-                                                        DataContext="{x:Bind}"
                                                         Style="{StaticResource ItemButtonStyle}">
                                                         <Grid>
                                                             <Rectangle

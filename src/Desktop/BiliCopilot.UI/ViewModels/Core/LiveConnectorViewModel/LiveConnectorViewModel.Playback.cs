@@ -13,7 +13,6 @@ namespace BiliCopilot.UI.ViewModels.Core;
 public sealed partial class LiveConnectorViewModel
 {
     private bool _isSyncingPlayback;
-    private string? _lineRoomId;
 
     /// <summary>
     /// 用解析器的最新播放信息回填画质与线路列表；刷新后调用，保证界面不回到默认值。
@@ -48,29 +47,21 @@ public sealed partial class LiveConnectorViewModel
                 ?? Qualities.FirstOrDefault();
 
             // 候选是“格式 × 线路”的笛卡尔积；界面按域名去重。
-            // 线路列表按会话保持稳定：刷新取址只补新域名，不重建已有项，
-            // 否则切一次线路编号和条目都会变（首页的取址结果每次都可能不同）。
-            if (!string.Equals(_lineRoomId, Session.RoomId, StringComparison.Ordinal))
-            {
-                _lineRoomId = Session.RoomId;
-                Lines.Clear();
-            }
-
             var orderedHosts = resolver.Candidates
                 .SelectMany(candidate => candidate.Targets.Select(target => target.Host))
                 .OfType<string>()
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
-            foreach (var host in orderedHosts)
+            if (!Lines.Select(option => option.Key).SequenceEqual(orderedHosts, StringComparer.OrdinalIgnoreCase))
             {
-                if (!Lines.Any(option => string.Equals(option.Key, host, StringComparison.OrdinalIgnoreCase)))
+                Lines.Clear();
+                foreach (var host in orderedHosts)
                 {
                     Lines.Add(new LiveLineOption(host, $"线路{ToLineNumber(Lines.Count + 1)}"));
                 }
             }
 
-            SelectedLine = Lines.FirstOrDefault(option => string.Equals(option.Key, resolver.CurrentHost, StringComparison.OrdinalIgnoreCase))
-                ?? Lines.FirstOrDefault();
+            SelectedLine = Lines.FirstOrDefault(option => string.Equals(option.Key, resolver.CurrentHost, StringComparison.OrdinalIgnoreCase));
 
             QualityText = SelectedQuality?.Name;
             LineText = SelectedLine?.Name;

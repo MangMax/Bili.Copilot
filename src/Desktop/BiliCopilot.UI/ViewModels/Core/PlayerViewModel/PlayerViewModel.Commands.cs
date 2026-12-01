@@ -24,8 +24,15 @@ public sealed partial class PlayerViewModel
     [RelayCommand]
     private void Back()
     {
-        UseIntegrationOperation = false;
-        Close();
+        // Let the pointer/click handler finish before hiding its button or destroying its window.
+        queue.TryEnqueue(() =>
+        {
+            if (IsSessionCurrent())
+            {
+                UseIntegrationOperation = false;
+                Close();
+            }
+        });
     }
 
     [RelayCommand]

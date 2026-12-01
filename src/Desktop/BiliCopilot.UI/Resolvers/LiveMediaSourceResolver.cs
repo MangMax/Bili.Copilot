@@ -167,6 +167,20 @@ internal sealed partial class LiveMediaSourceResolver(
     /// <param name="key">候选的稳定标识.</param>
     internal void SelectLine(string? key) => _preferredLineKey = key;
 
+    internal Task<MpvMediaSource> GetLineSourceAsync(string key, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var target = FindTarget(key);
+        if (target.Candidate < 0)
+        {
+            throw new InvalidOperationException("所选直播线路已不可用，请重新选择。");
+        }
+
+        SelectLine(key);
+        (_candidateIndex, _urlIndex) = target;
+        return GetSourceAsync();
+    }
+
     /// <inheritdoc/>
     public override async Task<MpvMediaSource> GetSourceAsync()
     {
@@ -499,19 +513,20 @@ internal sealed partial class LiveMediaSourceResolver(
         }
 
         _candidates = LivePlayUrlSelector.OrderCandidates(_playbackInfo.Lines);
-        (_candidateIndex, _urlIndex) = FindPreferredTarget();
+        var preferred = FindTarget(_preferredLineKey);
+        (_candidateIndex, _urlIndex) = preferred.Candidate >= 0 || _candidates.Count == 0 ? preferred : (0, 0);
     }
 
-    private (int Candidate, int Url) FindPreferredTarget()
+    private (int Candidate, int Url) FindTarget(string? key)
     {
-        if (!string.IsNullOrEmpty(_preferredLineKey))
+        if (!string.IsNullOrEmpty(key))
         {
             for (var i = 0; i < _candidates.Count; i++)
             {
                 var targets = _candidates[i].Targets;
                 for (var j = 0; j < targets.Count; j++)
                 {
-                    if (string.Equals(targets[j].Host, _preferredLineKey, StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(targets[j].Host, key, StringComparison.OrdinalIgnoreCase))
                     {
                         return (i, j);
                     }
@@ -519,7 +534,7 @@ internal sealed partial class LiveMediaSourceResolver(
             }
         }
 
-        return _candidates.Count == 0 ? (-1, -1) : (0, 0);
+        return (-1, -1);
     }
 
     private LivePlaybackTarget? GetCurrentTarget()

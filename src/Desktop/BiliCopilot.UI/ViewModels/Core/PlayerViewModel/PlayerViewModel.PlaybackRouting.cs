@@ -148,8 +148,9 @@ public sealed partial class PlayerViewModel
     /// 只有取址方式不同——手动一定重新请求 playurl，自动恢复先换候选。
     /// 关闭/换房由 <paramref name="isCurrent"/> 与代际判断拦住迟到的结果。
     /// </summary>
-    private async Task RefreshLivePlaybackAsync(LiveMediaSourceResolver resolver, bool automatic, Func<bool> isCurrent)
+    private async Task RefreshLivePlaybackAsync(LiveMediaSourceResolver resolver, bool automatic, Func<bool> isCurrent, string? lineKey = null)
     {
+        var lineRequestVersion = _lineRequestVersion;
         if (!automatic)
         {
             _liveWatchdog.ResetFailures();
@@ -160,6 +161,11 @@ public sealed partial class PlayerViewModel
             Func<CancellationToken, Task<MpvMediaSource>> fetch = automatic
                 ? resolver.GetRecoverySourceAsync
                 : resolver.RefreshSourceAsync;
+            if (lineKey is not null)
+            {
+                fetch = token => resolver.GetLineSourceAsync(lineKey, token);
+            }
+
             var failureRecorded = false;
             async Task<MpvMediaSource> FetchAsync(CancellationToken token)
             {
@@ -188,6 +194,11 @@ public sealed partial class PlayerViewModel
                 },
                 retry: exception =>
                 {
+                    if (lineKey is not null)
+                    {
+                        return false;
+                    }
+
                     failureRecorded = true;
                     var canRetry = _liveWatchdog.RecordFailure();
                     var kind = exception is LivePlaybackUnavailableException unavailable
@@ -199,7 +210,7 @@ public sealed partial class PlayerViewModel
         }
         finally
         {
-            if (IsSessionCurrent() && ReferenceEquals(resolver, _sourceResolver) && Connector is LiveConnectorViewModel liveConnector)
+            if (lineRequestVersion == _lineRequestVersion && IsSessionCurrent() && ReferenceEquals(resolver, _sourceResolver) && Connector is LiveConnectorViewModel liveConnector)
             {
                 liveConnector.ApplyPlaybackInfo(resolver);
             }
@@ -400,19 +411,28 @@ public sealed partial class PlayerViewModel
         return RefreshLiveAsyncAfterPreferenceChangeAsync(resolver);
     }
 
-    /// <summary>
-    /// 切换直播线路：线路偏好只在内存里跨刷新保留，随后重新取址并原位重开。
-    /// </summary>
-    internal Task ChangeLiveLineAsync(string? key)
+    private int _lineRequestVersion;
+
+    internal async Task ChangeLiveLineAsync(string? key)
     {
-        if (_sourceResolver is not LiveMediaSourceResolver resolver || !IsSessionCurrent())
+        if (string.IsNullOrEmpty(key) || _sourceResolver is not LiveMediaSourceResolver resolver)
         {
-            return Task.CompletedTask;
+            return;
         }
 
-        _liveWatchdog.ResetFailures();
-        resolver.SelectLine(key);
-        return RefreshLiveAsyncAfterPreferenceChangeAsync(resolver);
+        var version = ++_lineRequestVersion;
+        var isCurrent = CapturePlaybackValidity();
+        while (_playbackRefresh.IsRefreshing)
+        {
+#pragma warning disable VSTHRD003 // UI-owned refresh completion runs continuations asynchronously and does not await queued clicks.
+            await _playbackRefresh.Completion;
+#pragma warning restore VSTHRD003
+        }
+
+        if (version == _lineRequestVersion && isCurrent() && ReferenceEquals(resolver, _sourceResolver))
+        {
+            await RefreshLivePlaybackAsync(resolver, automatic: false, isCurrent, key);
+        }
     }
 
     private async Task RefreshLiveAsyncAfterPreferenceChangeAsync(LiveMediaSourceResolver resolver)

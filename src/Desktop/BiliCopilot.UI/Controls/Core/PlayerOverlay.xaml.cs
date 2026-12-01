@@ -105,9 +105,12 @@ public sealed partial class PlayerOverlay : PlayerControlBase
 
         // 卸载后不再有事件驱动提示，主动收起以停掉它的计时器.
         SponsorBlockTip?.Hide();
-        _controlTimer.Tick -= OnControlTimerTick;
+        StopInputTimers();
+    }
+
+    internal void StopInputTimers()
+    {
         _controlTimer.Stop();
-        _cursorTimer.Tick -= OnCursorTimerTick;
         _cursorTimer.Stop();
     }
 
@@ -382,7 +385,7 @@ public sealed partial class PlayerOverlay : PlayerControlBase
 
     private void OnControlTimerTick(DispatcherQueueTimer sender, object args)
     {
-        if (_isTouch)
+        if (ViewModel?.Window is not { IsClosed: false, IsDisposed: false } || _isTouch)
         {
             return;
         }
@@ -394,6 +397,12 @@ public sealed partial class PlayerOverlay : PlayerControlBase
 
     private void OnCursorTimerTick(DispatcherQueueTimer sender, object args)
     {
+        if (ViewModel?.Window is not { IsClosed: false, IsDisposed: false })
+        {
+            sender.Stop();
+            return;
+        }
+
         // 弹出面板本身是独立 popup，指针进入它时已不在主窗口矩形内，
         // 但此时不能把控件收起，否则面板会跟着关闭.
         if (!IsCursorInWindow() && !_isTouch && !ViewModel.IsPopupVisible)
