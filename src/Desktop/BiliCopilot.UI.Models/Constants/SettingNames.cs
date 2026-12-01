@@ -214,4 +214,7 @@ public enum SettingNames
     /// 记忆的上一次播放窗口模式（对应 PlayerPresenterMode，供“记忆上次”播放模式使用）.
     /// </summary>
     LastPlayerPresenterMode,
+
+    CompactOverlayLandscapePosition,
+    CompactOverlayPortraitPosition,
 }
