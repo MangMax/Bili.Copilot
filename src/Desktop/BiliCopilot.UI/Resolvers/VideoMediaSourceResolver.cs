@@ -125,20 +125,14 @@ internal sealed partial class VideoMediaSourceResolver(IPlayerService playerServ
         var volume = SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.PlayerVolume, 100d);
         var speed = SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.PlayerSpeed, 1d);
         var cookies = cookiesResolver.GetCookieString();
-        const string referer = InternalHttpExtensions.VideoReferer;
-        const string userAgent = InternalHttpExtensions.VideoUserAgent;
-        var headers = new Dictionary<string, string>
-        {
-            { "Cookie", cookies },
-            { "Referer", referer },
-        };
+
         var options = new MpvPlayOptions
         {
             WindowHandle = WindowHandle,
             InitialVolume = volume,
             InitialSpeed = speed,
-            UserAgent = userAgent,
-            HttpHeaders = headers,
+            UserAgent = InternalHttpExtensions.VideoUserAgent,
+            HttpHeaders = InternalHttpExtensions.CreateVideoPlaybackHeaders(cookies),
             EnableCookies = true,
             MediaName = _snapshot.Video.Identifier.Title,
         };

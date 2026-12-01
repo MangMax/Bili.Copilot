@@ -131,13 +131,7 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
         var volume = SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.PlayerVolume, 100d);
         var speed = SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.PlayerSpeed, 1d);
         var cookies = cookiesResolver.GetCookieString();
-        const string referer = InternalHttpExtensions.VideoReferer;
-        const string userAgent = InternalHttpExtensions.VideoUserAgent;
-        var headers = new Dictionary<string, string>
-        {
-            { "Cookie", cookies },
-            { "Referer", referer },
-        };
+
 
         var id = _snapshot.Episode?.Identifier.Id ?? _snapshot.Season?.Identifier.Id;
         var title = _snapshot.Episode?.Identifier.Title ?? _snapshot.Season?.Identifier.Title;
@@ -146,8 +140,8 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
             WindowHandle = WindowHandle,
             InitialVolume = volume,
             InitialSpeed = speed,
-            UserAgent = userAgent,
-            HttpHeaders = headers,
+            UserAgent = InternalHttpExtensions.VideoUserAgent,
+            HttpHeaders = InternalHttpExtensions.CreateVideoPlaybackHeaders(cookies),
             EnableCookies = true,
             MediaName = title,
         };

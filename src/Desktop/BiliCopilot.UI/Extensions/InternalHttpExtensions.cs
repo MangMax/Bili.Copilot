@@ -28,6 +28,17 @@ internal static partial class InternalHttpExtensions
 
     public static readonly HttpClient ImageClient = GetImageClient();
 
+    internal static Dictionary<string, string> CreateVideoPlaybackHeaders(string? cookies)
+    {
+        var headers = new Dictionary<string, string> { ["Referer"] = VideoReferer };
+        if (!string.IsNullOrWhiteSpace(cookies))
+        {
+            headers["Cookie"] = cookies;
+        }
+
+        return headers;
+    }
+
     /// <summary>
     /// 获取图片下载客户端.
     /// </summary>
