@@ -1,0 +1,43 @@
+<UserControl
+    x:Class="BiliCopilot.UI.Controls.Core.TimelineHoverPreview"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsHitTestVisible="False">
+    <StackPanel HorizontalAlignment="Center" Spacing="4">
+        <Grid HorizontalAlignment="Center" Background="#EE171717" CornerRadius="4">
+            <Grid x:Name="Picture" Width="160" Height="90" Visibility="Collapsed">
+                <Grid.Background>
+                    <ImageBrush x:Name="FrameBrush" Stretch="UniformToFill" />
+                </Grid.Background>
+                <Rectangle>
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Offset="0.45" Color="#00000000" />
+                            <GradientStop Offset="1" Color="#DB000000" />
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+            </Grid>
+            <TextBlock x:Name="TimeLabel" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                Margin="10,4" Foreground="{StaticResource SegmentBarPopupTimeBrush}"
+                FontSize="15" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
+        </Grid>
+        <Border x:Name="Details" HorizontalAlignment="Center" MaxWidth="160" Padding="8,3"
+            Background="#EE171717" CornerRadius="4" Visibility="Collapsed">
+            <StackPanel Spacing="2">
+                <Grid x:Name="MarkerRow" ColumnSpacing="5" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Ellipse x:Name="MarkerDot" Width="6" Height="6" VerticalAlignment="Center" />
+                    <TextBlock x:Name="MarkerLabel" Grid.Column="1" Foreground="{StaticResource SegmentBarPopupTimeBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                </Grid>
+                <TextBlock x:Name="ChapterLabel" Visibility="Collapsed" Foreground="{StaticResource SegmentBarPopupTitleBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}" TextAlignment="Center"
+                    TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="2" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

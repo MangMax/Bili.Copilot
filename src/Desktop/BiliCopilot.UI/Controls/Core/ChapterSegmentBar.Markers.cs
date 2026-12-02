@@ -100,8 +100,7 @@ public sealed partial class ChapterSegmentBar
 
         // 列表变化后旧标记的下标可能失效，先收起悬浮态与挂起的点击，下一次移动会重新判定.
         // 高亮元素随后会在下面的循环里统一回到默认不透明度.
-        _hoveredMarker = null;
-        _hoveredMarkerVisual = null;
+        SetHoveredMarker(null);
         _pendingMarker = null;
         _lastPopupTime = double.NaN;
         _lastPopupX = double.NaN;
@@ -144,8 +143,7 @@ public sealed partial class ChapterSegmentBar
         }
 
         _markers = [];
-        _hoveredMarker = null;
-        _hoveredMarkerVisual = null;
+        SetHoveredMarker(null);
         _pendingMarker = null;
         _lastPopupTime = double.NaN;
         _lastPopupX = double.NaN;
@@ -339,22 +337,16 @@ public sealed partial class ChapterSegmentBar
         // 只切换两个元素的不透明度：先还原上一个，再抬高当前这一个.
         ApplyMarkerHighlight(marker);
 
-        // 强制下一次更新重新计算浮层文本与位置.
-        _lastPopupTime = double.NaN;
-        _lastPopupX = double.NaN;
-
-        if (marker is not SponsorBlockMarker value
-            || !TryGetSponsorSegment(value.SegmentIndex, out var segment))
+        if (marker is SponsorBlockMarker value && TryGetSponsorSegment(value.SegmentIndex, out var segment))
         {
-            return;
+            var label = string.Format(ResourceToolkit.GetLocalizedString(StringNames.SponsorBlockMarkerSkipTo),
+                SponsorBlockCategoryHelper.GetDisplayName(value.Category), FormatTime(Math.Min(segment.End, Duration)));
+            _hoverPopup.SetMarker(label, ResolveMarkerBrush(value.Category));
         }
-
-        _hoverTitle.Text = SponsorBlockCategoryHelper.GetDisplayName(value.Category);
-        _hoverTitle.Visibility = Visibility.Visible;
-        _hoverTime.Text = string.Format(
-            ResourceToolkit.GetLocalizedString(StringNames.SponsorBlockMarkerTimeRange),
-            FormatTime(segment.Start),
-            FormatTime(segment.End));
+        else
+        {
+            _hoverPopup.SetMarker(null, null);
+        }
     }
 
     /// <summary>
