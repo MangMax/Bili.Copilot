@@ -1266,7 +1266,6 @@
     <SolidColorBrush x:Key="SegmentBarCacheBrush" Color="#66FFFFFF" />
 
     <!--  悬浮预览层：深色半透明，与播放器控件区一致的深色语境  -->
-    <SolidColorBrush x:Key="SegmentBarPopupBackgroundBrush" Color="#F0202020" />
     <SolidColorBrush x:Key="SegmentBarPopupTimeBrush" Color="#FFFFFFFF" />
     <SolidColorBrush x:Key="SegmentBarPopupTitleBrush" Color="#CCFFFFFF" />
 

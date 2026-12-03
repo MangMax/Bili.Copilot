@@ -3389,8 +3389,8 @@
   <data name="SponsorBlockPromptTemplate" xml:space="preserve">
     <value>检测到{0}，点击跳过</value>
   </data>
-  <data name="SponsorBlockMarkerTimeRange" xml:space="preserve">
-    <value>{0} – {1}</value>
+  <data name="SponsorBlockMarkerSkipTo" xml:space="preserve">
+    <value>{0} · 点击跳至 {1}</value>
   </data>
   <data name="SponsorBlockColor" xml:space="preserve">
     <value>标记颜色</value>

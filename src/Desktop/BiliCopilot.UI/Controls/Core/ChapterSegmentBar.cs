@@ -103,11 +103,6 @@ public sealed partial class ChapterSegmentBar : PlayerControlBase
     private const double HitAreaHeight = BarHeight;
 
     /// <summary>
-    /// 浮层圆角，对应系统 OverlayCornerRadius（4）.
-    /// </summary>
-    private const double OverlayCornerRadiusValue = 4d;
-
-    /// <summary>
     /// 透明但可命中的画刷：用于分段容器，使整条热区都能接收指针.
     /// </summary>
     private static readonly Brush HitAreaBackgroundBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(0x01, 0, 0, 0));
@@ -120,9 +115,6 @@ public sealed partial class ChapterSegmentBar : PlayerControlBase
     private static readonly Brush FallbackCacheBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF));
     private static readonly Brush FallbackThumbOuterBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0x2B, 0x2B, 0x2B));
     private static readonly Brush FallbackThumbBorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
-    private static readonly Brush FallbackPopupBackgroundBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(0xF0, 0x20, 0x20, 0x20));
-    private static readonly Brush FallbackPopupTimeBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF));
-    private static readonly Brush FallbackPopupTitleBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF));
 
     private readonly Canvas _canvas = new()
     {
@@ -168,18 +160,7 @@ public sealed partial class ChapterSegmentBar : PlayerControlBase
         Visibility = Visibility.Collapsed,
     };
 
-    private readonly Border _hoverPopup = new()
-    {
-        // 初始必须隐藏，否则控件加载时会出现一个空白悬浮层.
-        Visibility = Visibility.Collapsed,
-        CornerRadius = new CornerRadius(OverlayCornerRadiusValue),
-        Padding = new Thickness(8, 4, 8, 4),
-        IsHitTestVisible = false,
-    };
-
-    private readonly StackPanel _hoverStack = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
-    private readonly TextBlock _hoverTime = new() { Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"] };
-    private readonly TextBlock _hoverTitle = new() { Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"] };
+    private readonly TimelineHoverPreview _hoverPopup = new() { Visibility = Visibility.Collapsed };
 
     /// <summary>
     /// <see cref="ShowThumb"/> 的依赖属性：底部迷你进度条不需要圆点.
@@ -210,8 +191,8 @@ public sealed partial class ChapterSegmentBar : PlayerControlBase
     private Brush? _trackBrush;
     private Brush? _cacheBrush;
     private double _lastPopupX = double.NaN;
+    private string? _lastPopupChapter;
     private double _lastPopupTime = double.NaN;
-    private double _hoverPopupHeight;
     private long _lastSeekTicks;
     private bool _seekInFlight;
 
@@ -306,10 +287,7 @@ public sealed partial class ChapterSegmentBar : PlayerControlBase
         _canvas.Clip = null;
         Content = _canvas;
 
-        _hoverTime.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
-        _hoverStack.Children.Add(_hoverTime);
-        _hoverStack.Children.Add(_hoverTitle);
-        _hoverPopup.Child = _hoverStack;
+        _hoverPopup.SizeChanged += (_, _) => PositionHoverPopup();
 
         _thumb.Child = _thumbInner;
 
@@ -320,12 +298,15 @@ public sealed partial class ChapterSegmentBar : PlayerControlBase
         _canvas.Children.Add(_hoverPopup);
 
         Loaded += OnLoadedHandler;
-        Unloaded += (_, _) =>
-        {
-            HideHoverPopup();
-            UnsubscribeColorSettings();
-        };
+        Unloaded += OnUnloadedHandler;
         SizeChanged += (_, _) => Rebuild();
+        IsEnabledChanged += (_, _) =>
+        {
+            if (!IsEnabled)
+            {
+                HideHoverPopup();
+            }
+        };
 
         PointerPressed += OnPointerPressed;
         PointerMoved += OnPointerMoved;
@@ -392,7 +373,8 @@ public sealed partial class ChapterSegmentBar : PlayerControlBase
         _trackBrush = TrackResolvedBrush;
         _cacheBrush = CacheResolvedBrush;
         ApplyThumbBrushes();
-        AttachPlayer();
+        SetEventOwner(ViewModel);
+
         SubscribeColorSettings();
 
         // 在加载时订阅而不是构造函数里：Unloaded 会退订，重新挂载时必须再订回来.
@@ -436,6 +418,12 @@ public sealed partial class ChapterSegmentBar : PlayerControlBase
     /// </summary>
     private void OnRendering(object? sender, object e)
     {
+        if (_thumbnailSession?.Invoke() == false)
+        {
+            ResetThumbnailSession();
+            UpdateCache();
+        }
+
         var duration = Duration;
         var width = _canvas.ActualWidth;
         if (width <= 0)
@@ -505,77 +493,85 @@ public sealed partial class ChapterSegmentBar : PlayerControlBase
     }
 
     /// <inheritdoc/>
-    protected override void OnControlLoaded()
-    {
-        AttachPlayer();
-        Rebuild();
-    }
-
-    /// <inheritdoc/>
     protected override void OnViewModelChanged(PlayerViewModel? oldValue, PlayerViewModel? newValue)
     {
-        if (oldValue is not null)
+        ResetThumbnailSession();
+        HideHoverPopup();
+        if (IsLoaded)
         {
-            oldValue.ChapterInitialized -= OnChapterInitialized;
-            oldValue.CacheStateChanged -= OnCacheStateChanged;
-            oldValue.SponsorBlockSegmentsChanged -= OnSponsorBlockSegmentsChanged;
-            oldValue.PropertyChanged -= OnViewModelPropertyChanged;
-            if (oldValue.Player is not null)
-            {
-                oldValue.Player.PropertyChanged -= OnPlayerPropertyChanged;
-            }
-        }
-
-        if (newValue is not null)
-        {
-            newValue.ChapterInitialized += OnChapterInitialized;
-            newValue.CacheStateChanged += OnCacheStateChanged;
-            newValue.SponsorBlockSegmentsChanged += OnSponsorBlockSegmentsChanged;
-            newValue.PropertyChanged += OnViewModelPropertyChanged;
-            if (newValue.Player is not null)
-            {
-                newValue.Player.PropertyChanged += OnPlayerPropertyChanged;
-            }
-
+            SetEventOwner(newValue);
             Rebuild();
         }
     }
 
-    /// <inheritdoc/>
-    protected override void OnControlUnloaded()
+    private void OnUnloadedHandler(object sender, RoutedEventArgs e)
     {
         StopRenderLoop();
+        SetEventOwner(null);
+        ResetThumbnailSession();
+        HideHoverPopup();
         UnsubscribeColorSettings();
         ActualThemeChanged -= OnActualThemeChanged;
-
-        if (ViewModel is not null)
-        {
-            ViewModel.ChapterInitialized -= OnChapterInitialized;
-            ViewModel.CacheStateChanged -= OnCacheStateChanged;
-            ViewModel.SponsorBlockSegmentsChanged -= OnSponsorBlockSegmentsChanged;
-            ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
-            if (ViewModel.Player is not null)
-            {
-                ViewModel.Player.PropertyChanged -= OnPlayerPropertyChanged;
-            }
-        }
-    }
-
-    private void AttachPlayer()
-    {
-        if (ViewModel?.Player is not null)
-        {
-            ViewModel.Player.PropertyChanged -= OnPlayerPropertyChanged;
-            ViewModel.Player.PropertyChanged += OnPlayerPropertyChanged;
-        }
     }
 
     private void OnChapterInitialized(object? sender, EventArgs e) => Rebuild();
 
+    private PlayerViewModel? _eventOwner;
+
+    private void SetEventOwner(PlayerViewModel? owner)
+    {
+        if (ReferenceEquals(_eventOwner, owner))
+        {
+            return;
+        }
+
+        if (_eventOwner is { } previous)
+        {
+            previous.CacheStateChanged -= OnCacheStateChanged;
+            previous.ChapterInitialized -= OnChapterInitialized;
+            previous.SponsorBlockSegmentsChanged -= OnSponsorBlockSegmentsChanged;
+            previous.PropertyChanged -= OnViewModelPropertyChanged;
+            if (previous.Player is { } player)
+            {
+                player.PropertyChanged -= OnPlayerPropertyChanged;
+            }
+        }
+
+        _eventOwner = owner;
+        if (owner is not null)
+        {
+            owner.CacheStateChanged += OnCacheStateChanged;
+            owner.ChapterInitialized += OnChapterInitialized;
+            owner.SponsorBlockSegmentsChanged += OnSponsorBlockSegmentsChanged;
+            owner.PropertyChanged += OnViewModelPropertyChanged;
+            if (owner.Player is { } player)
+            {
+                player.PropertyChanged += OnPlayerPropertyChanged;
+            }
+        }
+    }
+
     private void OnCacheStateChanged(object? sender, Richasy.MpvKernel.Core.Models.MpvCacheStateEventArgs e)
     {
+        if (sender is not PlayerViewModel owner)
+        {
+            return;
+        }
+
+        var valid = owner.CapturePlaybackValidity();
         DispatcherQueue.TryEnqueue(() =>
         {
+            if (!IsLoaded || !ReferenceEquals(owner, ViewModel) || !valid())
+            {
+                return;
+            }
+
+            if (_thumbnailSession?.Invoke() != true)
+            {
+                ResetThumbnailSession();
+                _thumbnailSession = valid;
+            }
+
             _cachedRanges.Clear();
             foreach (var range in e.SeekableRanges)
             {
@@ -584,6 +580,7 @@ public sealed partial class ChapterSegmentBar : PlayerControlBase
 
             // 缓冲范围变化才需要重算缓存宽度.
             UpdateCache();
+            RefreshHoverThumbnail();
         });
     }
 
@@ -689,9 +686,6 @@ public sealed partial class ChapterSegmentBar : PlayerControlBase
         _thumbInner.Fill = ResolveResource("SegmentBarThumbBrush", PlayedBrush);
         _thumb.Background = ResolveResource("SegmentBarThumbOuterBrush", FallbackThumbOuterBrush);
         _thumb.BorderBrush = ResolveResource("SegmentBarThumbBorderBrush", FallbackThumbBorderBrush);
-        _hoverPopup.Background = ResolveResource("SegmentBarPopupBackgroundBrush", FallbackPopupBackgroundBrush);
-        _hoverTime.Foreground = ResolveResource("SegmentBarPopupTimeBrush", FallbackPopupTimeBrush);
-        _hoverTitle.Foreground = ResolveResource("SegmentBarPopupTitleBrush", FallbackPopupTitleBrush);
     }
 
     private static Brush ResolveResource(string key, Brush fallback)

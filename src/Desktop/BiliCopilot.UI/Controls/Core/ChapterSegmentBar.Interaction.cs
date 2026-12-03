@@ -22,6 +22,8 @@ public sealed partial class ChapterSegmentBar
         var x = point.Position.X;
         var y = point.Position.Y;
 
+        _mouseHover = false;
+        ClearHoverThumbnail();
         var segment = HitTest(x);
         if (segment is null)
         {
@@ -89,11 +91,13 @@ public sealed partial class ChapterSegmentBar
         var x = point.Position.X;
         var y = point.Position.Y;
 
+        _mouseHover = e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse && _pressed is null;
         if (_pressed is not null)
         {
             if (!_isDragging && Math.Abs(x - _pressX) >= DragThreshold)
             {
                 _isDragging = true;
+                SetHoveredMarker(null);
 
                 // 超过拖动阈值即为拖动，取消挂起的标记点击，交由普通拖动路径处理.
                 _pendingMarker = null;
@@ -263,34 +267,15 @@ public sealed partial class ChapterSegmentBar
         }
 
         // 先写入文本再显示，否则可见瞬间内容为空，会出现空白浮层.
-        // 悬浮在空降标记上时文本已在 SetHoveredMarker 中写入，此处不覆盖.
-        if (_hoveredMarker is null)
+        UpdatePopupText(x, duration, width);
+
+        _hoverX = x;
+        RefreshHoverThumbnail();
+        if (double.IsNaN(_lastPopupX) || Math.Abs(x - _lastPopupX) >= PopupMoveThreshold)
         {
-            UpdatePopupText(x, duration, width);
+            _lastPopupX = x;
+            PositionHoverPopup();
         }
-
-        if (_hoverPopup.Visibility == Visibility.Visible && Math.Abs(x - _lastPopupX) < PopupMoveThreshold)
-        {
-            return;
-        }
-
-        _lastPopupX = x;
-
-        const double EstimatedPopupWidth = 150d;
-        var popupWidth = _hoverPopup.ActualWidth > 1 ? _hoverPopup.ActualWidth : EstimatedPopupWidth;
-        Canvas.SetLeft(_hoverPopup, Math.Clamp(x - (popupWidth / 2), 0, Math.Max(width - popupWidth, 0)));
-
-        // 浮层画在轨道正上方。控件高度只够放轨道，故用负的 Top 越出上边界；
-        // Canvas 默认不裁剪子元素，因此既不遮挡轨道，也不改变布局与对齐.
-        if (_hoverPopupHeight <= 0)
-        {
-            _hoverPopup.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-            var measured = _hoverPopup.DesiredSize.Height;
-            _hoverPopupHeight = measured > 1 ? measured : 26d;
-        }
-
-        var trackTop = (LayoutHeight - TrackHeight) / 2d;
-        Canvas.SetTop(_hoverPopup, trackTop - _hoverPopupHeight - 6d);
 
         if (_hoverPopup.Visibility != Visibility.Visible)
         {
@@ -323,21 +308,33 @@ public sealed partial class ChapterSegmentBar
     {
         var target = Math.Clamp(x / width, 0, 1) * duration;
 
-        // 时间精确到秒才重设文本；NaN 表示无有效缓存，必须重设.
-        if (!double.IsNaN(_lastPopupTime) && Math.Abs(target - _lastPopupTime) < 1d)
+        var second = Math.Floor(target);
+        var chapter = HitTest(x)?.Title;
+        if (_lastPopupTime != second || _lastPopupChapter != chapter)
+        {
+            _lastPopupTime = second;
+            _lastPopupChapter = chapter;
+            _hoverPopup.SetCaption(FormatTime(second), chapter);
+        }
+    }
+
+    private void PositionHoverPopup()
+    {
+        if (!double.IsFinite(_lastPopupX))
         {
             return;
         }
 
-        _lastPopupTime = target;
-        var segment = HitTest(x);
-        _hoverTime.Text = FormatTime(target);
-        _hoverTitle.Text = segment?.Title ?? string.Empty;
-        _hoverTitle.Visibility = string.IsNullOrEmpty(segment?.Title) ? Visibility.Collapsed : Visibility.Visible;
+        var width = _canvas.ActualWidth;
+        _hoverPopup.MaxWidth = width;
+        Canvas.SetLeft(_hoverPopup, Math.Clamp(_lastPopupX - _hoverPopup.ActualWidth / 2, 0, Math.Max(0, width - _hoverPopup.ActualWidth)));
+        Canvas.SetTop(_hoverPopup, (LayoutHeight - ThumbOuterSize) / 2 - _hoverPopup.ActualHeight - 8);
     }
 
     private void HideHoverPopup()
     {
+        _mouseHover = false;
+        ClearHoverThumbnail();
         if (_hoverPopup.Visibility != Visibility.Collapsed)
         {
             _hoverPopup.Visibility = Visibility.Collapsed;
@@ -347,8 +344,7 @@ public sealed partial class ChapterSegmentBar
         _lastPopupTime = double.NaN;
 
         // 直接清空悬浮标记时也要把高亮的标记视觉还原，否则它会停留在不透明状态.
-        _hoveredMarker = null;
-        ApplyMarkerHighlight(null);
+        SetHoveredMarker(null);
     }
 
     private void SetHovered(SegmentVisual? segment)

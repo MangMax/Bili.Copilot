@@ -9,6 +9,7 @@ using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Items;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Dispatching;
+using Richasy.BiliKernel.Models.Media;
 using Richasy.MpvKernel.Core;
 using Richasy.MpvKernel.Core.Models;
 using Richasy.MpvKernel.Player;
@@ -337,4 +338,28 @@ public sealed partial class PlayerViewModel
     public ObservableCollection<ChapterItemViewModel> Chapters { get; } = [];
 
     public ObservableCollection<SystemFont> Fonts { get; } = [];
+
+    internal string? GetTimelineThumbnailSource()
+    {
+        const string endpoint = "https://api.bilibili.com/x/player/videoshot?index=1";
+        if (IsDownloadedPlayback)
+        {
+            var path = _snapshot.LocalPath;
+            return string.Equals(Path.GetExtension(path), ".mp4", StringComparison.OrdinalIgnoreCase) ? path : null;
+        }
+
+        if (Connector is VideoConnectorViewModel { BvId: { Length: > 0 } bvid, CurrentPartId: { Length: > 0 } cid })
+        {
+            return $"{endpoint}&bvid={Uri.EscapeDataString(bvid)}&cid={Uri.EscapeDataString(cid)}";
+        }
+
+        if (Connector is PgcConnectorViewModel { _episode: { } episode })
+        {
+            var aid = episode.GetExtensionIfNotNull<long>(EpisodeExtensionDataId.Aid);
+            var part = episode.GetExtensionIfNotNull<long>(EpisodeExtensionDataId.Cid);
+            return aid > 0 && part > 0 ? $"{endpoint}&aid={aid}&cid={part}" : null;
+        }
+
+        return null;
+    }
 }
