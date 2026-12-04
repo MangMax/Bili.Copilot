@@ -2,6 +2,7 @@
 
 using BiliCopilot.UI.Toolkits;
 using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Media;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using Windows.UI.ViewManagement;
@@ -61,6 +62,11 @@ public static class PageTransition
     /// <summary>
     /// 真正滑动的内容元素；宿主本身只负责淡入并保持外框不动，和动态页的分区切换一致.
     /// </summary>
+    /// <remarks>
+    /// 应指向宿主内部的一个子元素。不设置时自动回落到宿主的全部直接可视子元素（它们同步平移，
+    /// 与整帧滑动效果一致）。宿主自身绝不参与滑动——裁切（Clip）随宿主一起平移会完全失效，
+    /// 内容会溢出宿主边界（侧栏、列表等场景尤为明显）.
+    /// </remarks>
     public static readonly DependencyProperty ContentProperty = DependencyProperty.RegisterAttached(
         "Content",
         typeof(FrameworkElement),
@@ -184,34 +190,37 @@ public static class PageTransition
             ElementCompositionPreview.SetIsTranslationEnabled(element, true);
             visual.Clip ??= compositor.CreateInsetClip();
 
-            // 参考动态页的分区切换：外框保持不动，只让新内容在固定的裁切范围内滑入.
-            var translationTarget = resolvedKind == PageTransitionKind.Page
-                ? element
-                : (GetContent(element) ?? element);
-            var targetVisual = ReferenceEquals(translationTarget, element)
-                ? visual
-                : ElementCompositionPreview.GetElementVisual(translationTarget);
-            ElementCompositionPreview.SetIsTranslationEnabled(translationTarget, true);
+            // 参考动态页的分区切换：外框保持不动，只让新内容在固定的裁切范围内滑入。
+            // 没显式指定 Content 时滑动宿主的全部直接子元素：它们同步平移与整帧滑动效果一致，
+            // 但宿主与裁切保持固定，滑出部分会被裁掉，不会溢出宿主边界。
+            // 绝不能滑动宿主自身——裁切随宿主一起平移会完全失效，内容溢出侧栏边界.
+            var slideTargets = ResolveSlideTargets(element, visual, resolvedKind).ToArray();
 
             // 先停下上一段动画并立即落到本段动画的起点，再启动时间线。
             // 不能先把元素复位到终点再启动动画：那样已加载的内容会先以终态闪现一帧，
             // 看上去像被移走后再重新进入，只有首次（内容还没渲染）才显得自然.
             visual.StopAnimation("Opacity");
-            visual.StopAnimation("Translation");
-            if (!ReferenceEquals(targetVisual, visual))
+            foreach (var targetVisual in slideTargets)
             {
                 targetVisual.StopAnimation("Translation");
-                visual.Properties.InsertVector3("Translation", Vector3.Zero);
             }
 
             if (!animationsEnabled)
             {
-                targetVisual.Properties.InsertVector3("Translation", Vector3.Zero);
+                foreach (var targetVisual in slideTargets)
+                {
+                    targetVisual.Properties.InsertVector3("Translation", Vector3.Zero);
+                }
+
                 visual.Opacity = 1f;
                 return;
             }
 
-            targetVisual.Properties.InsertVector3("Translation", new Vector3(x, y, 0f));
+            foreach (var targetVisual in slideTargets)
+            {
+                targetVisual.Properties.InsertVector3("Translation", new Vector3(x, y, 0f));
+            }
+
             visual.Opacity = PageTransitionPolicy.GetStartOpacity(resolvedKind);
 
             var (easeX1, easeY1, easeX2, easeY2) = PageTransitionPolicy.GetEasing(resolvedKind);
@@ -225,11 +234,18 @@ public static class PageTransition
             fade.InsertKeyFrame(1f, 1f);
             visual.StartAnimation("Opacity", fade);
 
-            var slide = compositor.CreateVector3KeyFrameAnimation();
-            slide.Duration = PageTransitionPolicy.GetSlideDuration(resolvedKind);
-            slide.InsertKeyFrame(0f, new Vector3(x, y, 0f));
-            slide.InsertKeyFrame(1f, Vector3.Zero, easing);
-            targetVisual.StartAnimation("Translation", slide);
+            if (slideTargets.Length > 0)
+            {
+                var slide = compositor.CreateVector3KeyFrameAnimation();
+                slide.Duration = PageTransitionPolicy.GetSlideDuration(resolvedKind);
+                slide.InsertKeyFrame(0f, new Vector3(x, y, 0f));
+                slide.InsertKeyFrame(1f, Vector3.Zero, easing);
+                foreach (var targetVisual in slideTargets)
+                {
+                    // 多个目标共用同一个动画对象，由合成器保证帧级同步.
+                    targetVisual.StartAnimation("Translation", slide);
+                }
+            }
         }
         catch (Exception ex)
         {
@@ -262,6 +278,39 @@ public static class PageTransition
         }
 
         Play(element);
+    }
+
+    /// <summary>
+    /// 解析本次过渡真正平移的组合视觉：页面滑动宿主自身；显式声明了内容元素时滑动它；
+    /// 未声明时回落到宿主的全部直接可视子元素（含模板展开的容器），宿主与裁切始终固定.
+    /// </summary>
+    private static IEnumerable<Microsoft.UI.Composition.Visual> ResolveSlideTargets(
+        FrameworkElement host,
+        Microsoft.UI.Composition.Visual hostVisual,
+        PageTransitionKind kind)
+    {
+        if (kind == PageTransitionKind.Page)
+        {
+            yield return hostVisual;
+            yield break;
+        }
+
+        if (GetContent(host) is FrameworkElement content)
+        {
+            ElementCompositionPreview.SetIsTranslationEnabled(content, true);
+            yield return ElementCompositionPreview.GetElementVisual(content);
+            yield break;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(host);
+        for (var i = 0; i < count; i++)
+        {
+            if (VisualTreeHelper.GetChild(host, i) is UIElement child)
+            {
+                ElementCompositionPreview.SetIsTranslationEnabled(child, true);
+                yield return ElementCompositionPreview.GetElementVisual(child);
+            }
+        }
     }
 
     private static void OnAnimateOnShowChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
