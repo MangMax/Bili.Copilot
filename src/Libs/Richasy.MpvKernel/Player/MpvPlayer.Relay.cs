@@ -164,6 +164,20 @@ public sealed partial class MpvPlayer
         return updated;
     }
 
+    /// <summary>
+    /// What <see cref="InitializeAsync"/> or <see cref="ReplayAsync"/> would hand to mpv for the
+    /// source: the URLs of the relay when it can serve the streams, with the headers the relay
+    /// now injects upstream removed. The caller loads the file itself, outside the player's own
+    /// load paths, when the loadfile of a playback refresh must keep the relay: mpv reads the
+    /// streams through it, so their addresses can still change without loading the media again.
+    /// The source itself is never rewritten.
+    /// </summary>
+    public (string Url, MpvPlayOptions Options) PrepareRelayedLoad(MpvMediaSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return PrepareLoad(source);
+    }
+
     // What to hand to mpv for the source: the URLs of the relay when it can serve the streams,
     // otherwise the URL and the options of the source itself.
     private (string Url, MpvPlayOptions Options) PrepareLoad(MpvMediaSource source)
