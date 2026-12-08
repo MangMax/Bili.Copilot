@@ -496,8 +496,11 @@ public sealed partial class VideoDanmakuPanel : DanmakuControlBase
 
         if (ViewModel.Renderer == DanmakuRendererType.Mpv)
         {
+            // Engine switches converge here: any XAML renderer must be released
+            // (including its RootGrid cleanup) or both engines draw stacked.
             // The ASS pipeline parses in the background and debounces its own
             // rebuild tiers; the queued XAML redraw session does not apply.
+            ReloadRenderer();
             RedrawMpv();
             return;
         }
@@ -671,9 +674,12 @@ public sealed partial class VideoDanmakuPanel : DanmakuControlBase
             vm.DanmakuOpacity,
             vm.OutlineSize,
             vm.DanmakuArea,
-            // Win2D folds its 5x speed unit multiplier and the playback-rate compensation
-            // into the final speed; the ASS builder carries the same product over 100 DIPs/s.
-            vm.DanmakuSpeed * 5 * vm.ExtraSpeed,
+            // The raw user speed: ASS event timestamps live in the video clock domain,
+            // so libass scrolls faster with the video at playback rates above 1x and
+            // the wall-clock rate automatically equals Win2D's userSpeed x rate x 100
+            // DIPs/s. Win2D's 5x unit conversion and rate compensation cancel out here
+            // and must not be applied again.
+            vm.DanmakuSpeed,
             vm.IsRollingEnabled,
             vm.IsTopEnabled,
             vm.IsBottomEnabled,

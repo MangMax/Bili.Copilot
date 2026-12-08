@@ -10,7 +10,16 @@ namespace Microsoft.UI.Xaml
     public enum Visibility { Visible, Collapsed }
     public sealed class XamlRoot { public bool IsHostVisible => true; public double RasterizationScale => 1; }
 }
-namespace Microsoft.UI.Xaml.Media { public static class VisualTreeHelper { public static object? GetParent(object child) => null; } }
+namespace Microsoft.UI.Xaml.Media
+{
+    public static class VisualTreeHelper
+    {
+        // Tests opt into a fake overlay parent; the default null walk matches production
+        // panels that never reach an overlay (no mpv host).
+        public static Func<object, object?>? ParentProvider;
+        public static object? GetParent(object child) => ParentProvider?.Invoke(child);
+    }
+}
 namespace Microsoft.UI { public static class Colors { public static object Gray => "gray"; public static object White => "white"; } }
 namespace Windows.UI { public record struct Color(string Value) { public byte A, R, G, B; public static Color FromArgb(byte a, byte r, byte g, byte b) => new($"#{a:x2}{r:x2}{g:x2}{b:x2}") { A = a, R = r, G = g, B = b }; } }
 namespace Microsoft.UI.Dispatching
@@ -88,11 +97,12 @@ namespace BiliCopilot.UI.ViewModels.Core
     {
         public event EventHandler? MpvDanmakuHostReady;
         public event EventHandler? MpvDanmakuHostStateChanged;
+        internal Func<Controls.Danmaku.IMpvDanmakuRenderer?>? RendererFactory { get; set; }
         public long MpvDanmakuClientVersion => 1;
         public bool MpvDanmakuWindowVisible => true;
         public double MpvDanmakuPosition => 0;
         public bool IsDanmakuEnabled => true;
-        internal Controls.Danmaku.IMpvDanmakuRenderer? CreateMpvDanmakuRenderer() => null;
+        internal Controls.Danmaku.IMpvDanmakuRenderer? CreateMpvDanmakuRenderer() => RendererFactory?.Invoke();
         public void RaiseHostReady() => MpvDanmakuHostReady?.Invoke(this, EventArgs.Empty);
         public void RaiseHostState() => MpvDanmakuHostStateChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -100,7 +110,8 @@ namespace BiliCopilot.UI.ViewModels.Core
     public sealed class DanmakuRenderViewModel : INotifyPropertyChanged
     {
         public event PropertyChangedEventHandler? PropertyChanged;
-        public Models.Constants.DanmakuRendererType Renderer { get; set; } = Models.Constants.DanmakuRendererType.Win2D;
+        Models.Constants.DanmakuRendererType renderer = Models.Constants.DanmakuRendererType.Win2D;
+        public Models.Constants.DanmakuRendererType Renderer { get => renderer; set { if (renderer == value) return; renderer = value; PropertyChanged?.Invoke(this, new(nameof(Renderer))); } }
         bool visible = true; public bool IsShowDanmaku { get => visible; set { visible = value; PropertyChanged?.Invoke(this, new(nameof(IsShowDanmaku))); if (value) Redraw(); } }
         public bool IsPaused, IsDanmakuBold, IsRollingEnabled, IsTopEnabled, IsBottomEnabled, IsDanmakuLimit = true; public double DanmakuOpacity, DanmakuArea, DanmakuFontSize, OutlineSize, DanmakuSpeed, ExtraSpeed; public string DanmakuFontFamily = "test"; public int Position; public List<int> GetCachedDanmakus() => [];
         public event EventHandler? RequestClearDanmaku, PauseDanmaku, ResumeDanmaku, RequestResetStyle, ExtraSpeedChanged, RequestRedrawDanmaku;
@@ -108,6 +119,7 @@ namespace BiliCopilot.UI.ViewModels.Core
         public void Progress(int p) { Position = p; ProgressChanged?.Invoke(this, p); }
         public void Seek(int p) { Position = p; SeekRequested?.Invoke(this, p); }
         public void Redraw() => RequestRedrawDanmaku?.Invoke(this, EventArgs.Empty);
+        public void RaiseExtraSpeedChanged() => ExtraSpeedChanged?.Invoke(this, EventArgs.Empty);
         public void OtherInputs() { PauseDanmaku?.Invoke(this, EventArgs.Empty); ResumeDanmaku?.Invoke(this, EventArgs.Empty); RequestResetStyle?.Invoke(this, EventArgs.Empty); ExtraSpeedChanged?.Invoke(this, EventArgs.Empty); RequestAddSingleDanmaku?.Invoke(this, ("text", null)); RequestClearDanmaku?.Invoke(this, EventArgs.Empty); }
     }
 }
