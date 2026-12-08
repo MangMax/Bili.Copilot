@@ -50,6 +50,13 @@ namespace Richasy.MpvKernel.Core
         public event EventHandler? ReachFileLoading;
         public event EventHandler? ReachFileLoaded;
         public event EventHandler? ReachFileEnd;
+        public MpvError GetProperty(string name, out long value)
+        {
+            Handle.Reading?.Invoke(name);
+            var found = Handle.Properties.TryGetValue(name, out var integer);
+            value = integer;
+            return found ? MpvError.Success : MpvError.Unavailable;
+        }
         public void Loading() => ReachFileLoading?.Invoke(this, EventArgs.Empty);
         public void Loaded() => ReachFileLoaded?.Invoke(this, EventArgs.Empty);
         public void End() => ReachFileEnd?.Invoke(this, EventArgs.Empty);
