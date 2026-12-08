@@ -3260,6 +3260,9 @@
   <data name="SendDanmaku" xml:space="preserve">
     <value>发送弹幕</value>
   </data>
+  <data name="DanmakuRendererMpv" xml:space="preserve">
+    <value>mpv 内嵌（省电）</value>
+  </data>
   <data name="DanmakuRenderer" xml:space="preserve">
     <value>弹幕渲染引擎</value>
   </data>

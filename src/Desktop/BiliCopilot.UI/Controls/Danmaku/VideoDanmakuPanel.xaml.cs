@@ -5,6 +5,7 @@ using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Core;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI;
+using Microsoft.UI.Xaml.Media;
 using Richasy.BiliKernel.Models;
 using Richasy.Danmaku;
 using Richasy.Danmaku.Enums;
@@ -28,6 +29,11 @@ public sealed partial class VideoDanmakuPanel : DanmakuControlBase
     private bool _isActive;
     private bool _rendererFailed;
     private bool _rendererCleanupFailed;
+    private IMpvDanmakuRenderer? _mpvRenderer;
+    private PlayerViewModel? _mpvHost;
+    private long _mpvHostClientVersion = -1;
+    private int _mpvRedrawVersion;
+    private CancellationTokenSource? _mpvRedrawCancellation;
 
     // All renderer calls and retirement run on the panel's UI dispatcher.
     // Only the published Legacy terminal protocol is handled here; validation
@@ -99,7 +105,9 @@ public sealed partial class VideoDanmakuPanel : DanmakuControlBase
         }
 
         _isActive = true;
+        SizeChanged += OnPanelSizeChanged;
         SubscribeViewModel(ViewModel);
+        AttachMpvHost();
         Redraw();
     }
 
@@ -107,7 +115,8 @@ public sealed partial class VideoDanmakuPanel : DanmakuControlBase
     {
         var type = ViewModel.Renderer;
         if ((type == DanmakuRendererType.DirectX && _danmakuMaster is not null)
-            || (type == DanmakuRendererType.Win2D && _danmakuRenderer is not null))
+            || (type == DanmakuRendererType.Win2D && _danmakuRenderer is not null)
+            || (type == DanmakuRendererType.Mpv && (_danmakuMaster is not null || _danmakuRenderer is not null)))
         {
             ReleaseRenderer();
             if (_rendererFailed)
@@ -124,6 +133,16 @@ public sealed partial class VideoDanmakuPanel : DanmakuControlBase
         {
             _danmakuMaster = new DanmakuFrostMaster(RootGrid);
         }
+        else if (type == DanmakuRendererType.Mpv)
+        {
+            EnsureMpvRenderer();
+        }
+
+        if (type != DanmakuRendererType.Mpv && _mpvRenderer is not null)
+        {
+            CancelMpvRedraw();
+            ReleaseMpvRenderer();
+        }
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -134,8 +153,12 @@ public sealed partial class VideoDanmakuPanel : DanmakuControlBase
         }
 
         _isActive = false;
+        SizeChanged -= OnPanelSizeChanged;
         _redrawSession.Invalidate();
+        CancelMpvRedraw();
         SubscribeViewModel(null);
+        DetachMpvHost();
+        ReleaseMpvRenderer();
         ReleaseRenderer();
     }
 
@@ -182,12 +205,14 @@ public sealed partial class VideoDanmakuPanel : DanmakuControlBase
     protected override void OnViewModelChanged(DanmakuRenderViewModel? oldValue, DanmakuRenderViewModel? newValue)
     {
         _redrawSession.Invalidate();
+        CancelMpvRedraw();
         SubscribeViewModel(_isActive ? newValue : null);
         WithRenderer(() =>
         {
             _danmakuMaster?.Clear();
             _danmakuRenderer?.Clear();
         });
+        _mpvRenderer?.Clear();
         // A different playback model is an explicit recovery boundary. Loaded,
         // visibility, style, list refresh and renderer settings are not retries.
         if (!ReferenceEquals(oldValue, newValue) && !_rendererCleanupFailed)
@@ -243,6 +268,7 @@ public sealed partial class VideoDanmakuPanel : DanmakuControlBase
             // Visibility is bound directly in XAML. Retire queued and active
             // rebuilds; showing again reconstructs only the latest target.
             _redrawSession.Invalidate();
+            CancelMpvRedraw();
             _danmakuMaster?.Stop();
             _danmakuRenderer?.Stop();
         }
@@ -251,6 +277,23 @@ public sealed partial class VideoDanmakuPanel : DanmakuControlBase
         {
             // Renderer replacement and redraw share one dispatcher batch.
             Redraw();
+        }
+
+        if (_mpvRenderer is not null)
+        {
+            if (e.PropertyName == nameof(ViewModel.IsShowDanmaku))
+            {
+                UpdateMpvVisibility();
+            }
+            else if (e.PropertyName is nameof(DanmakuRenderViewModel.DanmakuOpacity)
+                or nameof(DanmakuRenderViewModel.DanmakuFontSize) or nameof(DanmakuRenderViewModel.DanmakuArea)
+                or nameof(DanmakuRenderViewModel.DanmakuSpeed) or nameof(DanmakuRenderViewModel.IsDanmakuBold)
+                or nameof(DanmakuRenderViewModel.OutlineSize) or nameof(DanmakuRenderViewModel.IsRollingEnabled)
+                or nameof(DanmakuRenderViewModel.IsTopEnabled) or nameof(DanmakuRenderViewModel.IsBottomEnabled)
+                or nameof(DanmakuRenderViewModel.DanmakuFontFamily))
+            {
+                UpdateMpvStyle();
+            }
         }
     }
 
@@ -281,6 +324,13 @@ public sealed partial class VideoDanmakuPanel : DanmakuControlBase
 
         _danmakuMaster?.AddRealtimeDanmaku(model, true);
         _danmakuRenderer?.AddRealtimeDanmaku(model, true);
+        if (_mpvRenderer is not null)
+        {
+            // Place the new message slightly ahead of the playback clock; the debounced
+            // rebuild lands after that lead, so the item never pops in mid-screen.
+            var position = (_mpvHost?.MpvDanmakuPosition ?? _lastProgress) + 0.3;
+            _mpvRenderer.AddRealtime(MpvAssDanmakuMapper.From(model) with { Start = Math.Max(0, position) });
+        }
     }
 
     private void OnRequestClearDanmaku(object? sender, EventArgs e)
@@ -289,6 +339,7 @@ public sealed partial class VideoDanmakuPanel : DanmakuControlBase
     private void OnRequestClearDanmakuCore(object? sender, EventArgs e)
     {
         _redrawSession.Invalidate();
+        CancelMpvRedraw();
         if (ViewModel.IsShowDanmaku)
         {
             _lastProgress = 0;
@@ -296,6 +347,7 @@ public sealed partial class VideoDanmakuPanel : DanmakuControlBase
 
         _danmakuMaster?.Clear();
         _danmakuRenderer?.Clear();
+        _mpvRenderer?.Clear();
     }
 
     private void OnRequestResetStyle(object? sender, EventArgs e)
@@ -442,6 +494,14 @@ public sealed partial class VideoDanmakuPanel : DanmakuControlBase
             return;
         }
 
+        if (ViewModel.Renderer == DanmakuRendererType.Mpv)
+        {
+            // The ASS pipeline parses in the background and debounces its own
+            // rebuild tiers; the queued XAML redraw session does not apply.
+            RedrawMpv();
+            return;
+        }
+
         _redrawSession.Request(() => WithRenderer(() =>
         {
             if (!_isActive || !IsLoaded || ViewModel is null || !ViewModel.IsShowDanmaku)
@@ -496,5 +556,212 @@ public sealed partial class VideoDanmakuPanel : DanmakuControlBase
 
         _danmakuRenderer?.UpdateTime(Convert.ToUInt32(pos * 1000));
         _danmakuMaster?.UpdateTime(Convert.ToUInt32(pos * 1000));
+    }
+
+    private void AttachMpvHost()
+    {
+        DetachMpvHost();
+        for (var parent = VisualTreeHelper.GetParent(this); parent is not null; parent = VisualTreeHelper.GetParent(parent))
+        {
+            if (parent is Core.PlayerOverlay overlay)
+            {
+                _mpvHost = overlay.ViewModel;
+                break;
+            }
+        }
+
+        if (_mpvHost is not null)
+        {
+            _mpvHostClientVersion = -1;
+            _mpvHost.MpvDanmakuHostReady += OnMpvHostReady;
+            _mpvHost.MpvDanmakuHostStateChanged += OnMpvHostStateChanged;
+        }
+    }
+
+    private void DetachMpvHost()
+    {
+        if (_mpvHost is not null)
+        {
+            _mpvHost.MpvDanmakuHostReady -= OnMpvHostReady;
+            _mpvHost.MpvDanmakuHostStateChanged -= OnMpvHostStateChanged;
+            _mpvHost = null;
+        }
+
+        _mpvHostClientVersion = -1;
+    }
+
+    private void EnsureMpvRenderer()
+    {
+        if (_mpvRenderer is not null || ViewModel?.Renderer != DanmakuRendererType.Mpv || _mpvHost is null)
+        {
+            return;
+        }
+
+        var renderer = _mpvHost.CreateMpvDanmakuRenderer();
+        if (renderer is null)
+        {
+            // No file is loaded or a transition drain is in progress; MpvDanmakuHostReady retries.
+            return;
+        }
+
+        _mpvRenderer = renderer;
+        _mpvHostClientVersion = _mpvHost.MpvDanmakuClientVersion;
+        UpdateMpvStyle(0);
+    }
+
+    private void ReleaseMpvRenderer()
+    {
+        var renderer = _mpvRenderer;
+        _mpvRenderer = null;
+        if (renderer is not null)
+        {
+            _ = renderer.DisposeAsync().AsTask();
+        }
+    }
+
+    private void OnMpvHostReady(object? sender, EventArgs e)
+    {
+        // The file-loaded drain is complete: a renderer deferred during the transition can be created now.
+        if (!_isActive || ViewModel?.Renderer != DanmakuRendererType.Mpv)
+        {
+            return;
+        }
+
+        EnsureMpvRenderer();
+        _mpvRenderer?.NotifyReady();
+        Redraw();
+    }
+
+    private void OnMpvHostStateChanged(object? sender, EventArgs e)
+    {
+        if (!_isActive)
+        {
+            return;
+        }
+
+        // A rebuilt playback core invalidates the renderer's client; recreate on the new generation.
+        if (_mpvHost is not null && _mpvRenderer is not null && _mpvHostClientVersion != _mpvHost.MpvDanmakuClientVersion)
+        {
+            ReleaseMpvRenderer();
+        }
+
+        if (ViewModel?.Renderer == DanmakuRendererType.Mpv && _mpvRenderer is null)
+        {
+            EnsureMpvRenderer();
+        }
+
+        UpdateMpvStyle(500);
+        UpdateMpvVisibility();
+    }
+
+    private void OnPanelSizeChanged(object sender, SizeChangedEventArgs e)
+        => UpdateMpvStyle(500);
+
+    private void UpdateMpvStyle(int delay = 300)
+    {
+        if (_mpvRenderer is null || ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        _mpvRenderer.SetStyle(new MpvAssDanmakuStyle(
+            vm.DanmakuFontFamily ?? "Segoe UI",
+            vm.DanmakuFontSize,
+            vm.IsDanmakuBold,
+            vm.DanmakuOpacity,
+            vm.OutlineSize,
+            vm.DanmakuArea,
+            // Win2D folds its 5x speed unit multiplier and the playback-rate compensation
+            // into the final speed; the ASS builder carries the same product over 100 DIPs/s.
+            vm.DanmakuSpeed * 5 * vm.ExtraSpeed,
+            vm.IsRollingEnabled,
+            vm.IsTopEnabled,
+            vm.IsBottomEnabled,
+            vm.IsDanmakuLimit,
+            ActualWidth,
+            ActualHeight,
+            XamlRoot?.RasterizationScale ?? 1), delay);
+    }
+
+    private bool CanShowMpvDanmaku()
+        => _isActive && IsLoaded && ViewModel is { IsShowDanmaku: true } && Visibility == Visibility.Visible
+            && (_mpvHost is null || (_mpvHost.IsDanmakuEnabled && _mpvHost.MpvDanmakuWindowVisible))
+            && XamlRoot?.IsHostVisible != false;
+
+    private void UpdateMpvVisibility()
+    {
+        if (_mpvRenderer is not null)
+        {
+            _mpvRenderer.SetVisible(CanShowMpvDanmaku());
+        }
+    }
+
+    private void CancelMpvRedraw()
+    {
+        _mpvRedrawVersion++;
+        _mpvRedrawCancellation?.Cancel();
+        _mpvRedrawCancellation = null;
+    }
+
+    private void RedrawMpv()
+    {
+        CancelMpvRedraw();
+        _mpvRenderer?.Invalidate();
+        if (!CanShowMpvDanmaku() || ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        EnsureMpvRenderer();
+        if (_mpvRenderer is null)
+        {
+            return;
+        }
+
+        UpdateMpvStyle(0);
+        var version = _mpvRedrawVersion;
+        var renderer = _mpvRenderer;
+        var snapshot = viewModel.GetCachedDanmakus().ToArray();
+        var cancellation = new CancellationTokenSource();
+        _mpvRedrawCancellation = cancellation;
+        var token = cancellation.Token;
+        // Parsing, duplicate merging and the ASS conversion create only data objects;
+        // keep them off the UI thread so heavy pools never stall input or video frames.
+        _ = Task.Run(() =>
+        {
+            MpvAssDanmakuItem[] items;
+            try
+            {
+                var parsed = BilibiliDanmakuParser.GetDanmakuList(snapshot, true);
+                items = parsed.Select(MpvAssDanmakuMapper.From).ToArray();
+            }
+            catch (Exception ex)
+            {
+                this.Get<ILogger<VideoDanmakuPanel>>().LogError(ex, "Failed to parse danmaku for the mpv renderer.");
+                return;
+            }
+
+            if (token.IsCancellationRequested || version != Volatile.Read(ref _mpvRedrawVersion))
+            {
+                return;
+            }
+
+            // The renderer serializes internally; feeding it off-thread keeps the UI
+            // thread out of the build pipeline entirely.
+            renderer.SetItems(items);
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
+                if (version != _mpvRedrawVersion || !_isActive || ViewModel != viewModel)
+                {
+                    return;
+                }
+
+                UpdateMpvVisibility();
+                if (ReferenceEquals(_mpvRedrawCancellation, cancellation))
+                {
+                    _mpvRedrawCancellation = null;
+                }
+            });
+        }, token);
     }
 }

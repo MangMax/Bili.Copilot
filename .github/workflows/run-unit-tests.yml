@@ -49,5 +49,12 @@ jobs:
       - name: Test popular card data and relationships
         run: dotnet test tests/BiliCopilot.PopularCard.Tests/BiliCopilot.PopularCard.Tests.csproj -c Release --logger "console;verbosity=normal"
 
+      # mpv 内嵌弹幕引擎的 ASS 构建器快照测试与面板调度测试只链接纯逻辑源文件.
+      - name: Test mpv ASS danmaku document snapshots
+        run: dotnet test tests/BiliCopilot.MpvAss.Tests/BiliCopilot.MpvAss.Tests.csproj -c Release --logger "console;verbosity=normal"
+
+      - name: Test danmaku panel engine dispatch
+        run: dotnet test tests/BiliCopilot.DanmakuPanel.Tests/BiliCopilot.DanmakuPanel.Tests.csproj -c Release --logger "console;verbosity=normal"
+
       - name: Test referenced bili-kernel
         run: dotnet test externals/bili-kernel/src/Tests/BiliKernel.Tests/BiliKernel.Tests.csproj -c Release --logger "console;verbosity=normal"

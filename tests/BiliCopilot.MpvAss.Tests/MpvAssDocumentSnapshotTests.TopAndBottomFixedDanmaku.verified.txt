@@ -1,0 +1,15 @@
+﻿[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Danmaku,Microsoft YaHei UI,39,&H33FFFFFF,&H33FFFFFF,&H33000000,&HFF000000,-1,0,0,0,100,100,0,0,1,1.5,0,7,0,0,0,1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:03.00,0:00:07.00,Danmaku,,0,0,0,,{\an8\pos(960,1.5)\fs39\3c&H000000&}顶部固定弹幕
+Dialogue: 0,0:00:03.20,0:00:07.20,Danmaku,,0,0,0,,{\an8\pos(960,51.3)\fs39\c&H0000FF&\3c&H000000&}第二条顶部弹幕
+Dialogue: 0,0:00:04.00,0:00:08.00,Danmaku,,0,0,0,,{\an2\pos(960,1078.5)\fs39\3c&H000000&}底部固定弹幕
+Dialogue: 0,0:00:04.40,0:00:08.40,Danmaku,,0,0,0,,{\an2\pos(960,1028.7)\fs39\c&HFF901E&\3c&H000000&}第二条底部弹幕

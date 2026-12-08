@@ -183,6 +183,11 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../../src/Desktop/BiliCopilot.UI/Services/MpvMediaDisplaySource.cs" Link="Playback/MpvMediaDisplaySource.cs" />
+    <!-- mpv 内嵌弹幕引擎：渲染器与 ASS 纯逻辑直接链接，适配器提供可编排的假 mpv 客户端。 -->
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/Controls/Danmaku/IMpvDanmakuRenderer.cs" Link="Danmaku/IMpvDanmakuRenderer.cs" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/Controls/Danmaku/MpvAssDanmaku.cs" Link="Danmaku/MpvAssDanmaku.cs" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/Controls/Danmaku/MpvAssDanmakuDocument.cs" Link="Danmaku/MpvAssDanmakuDocument.cs" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/Controls/Danmaku/MpvAssDanmakuRenderer.cs" Link="Danmaku/MpvAssDanmakuRenderer.cs" />
   </ItemGroup>
 
   <!--

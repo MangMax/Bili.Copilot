@@ -17,7 +17,13 @@ public sealed partial class DanmakuDisplayOptions : DanmakuControlBase
     protected override async void OnControlLoaded()
     {
         var renderer = SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.DanmakuRenderer, DanmakuRendererType.Win2D);
-        RendererComboBox.SelectedIndex = renderer == DanmakuRendererType.DirectX ? 0 : 1;
+        RendererComboBox.SelectedIndex = renderer switch
+        {
+            DanmakuRendererType.DirectX => 0,
+            DanmakuRendererType.Mpv => 2,
+            _ => 1,
+        };
+
         try
         {
             await ViewModel.ReloadFontsCommand.ExecuteAsync(default);
@@ -40,7 +46,13 @@ public sealed partial class DanmakuDisplayOptions : DanmakuControlBase
             return;
         }
 
-        var renderer = index == 0 ? DanmakuRendererType.DirectX : DanmakuRendererType.Win2D;
+        var renderer = index switch
+        {
+            0 => DanmakuRendererType.DirectX,
+            2 => DanmakuRendererType.Mpv,
+            _ => DanmakuRendererType.Win2D,
+        };
+
         if (ViewModel.Renderer != renderer)
         {
             ViewModel.Renderer = renderer;

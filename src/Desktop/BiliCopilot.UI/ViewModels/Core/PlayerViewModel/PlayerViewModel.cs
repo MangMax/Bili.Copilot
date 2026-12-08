@@ -126,6 +126,7 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
     {
         _mediaDisplaySource?.Dispose();
         _mediaDisplaySource = null;
+        await TryCleanupAsync(DisposeMpvDanmakuAsync);
         try
         {
             await ReleasePlaybackEventsAsync();
@@ -325,6 +326,9 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
     private async Task InitializeCoreAsync(MediaSnapshot snapshot, bool keepMinimized)
     {
         _mediaDisplaySource?.Suspend();
+        // 媒体切换排空 mpv 弹幕渲染器：旧文件的次字幕轨必须在 loadfile 前移除，
+        // 新文件加载完成后由 MpvDanmakuHostReady 重新放行重建.
+        await TryCleanupAsync(SuspendMpvDanmakuAsync);
         StopLiveRecoveryMonitor();
         ResetLongPauseSever();
         _resumeAfterLiveTerminal = false;
