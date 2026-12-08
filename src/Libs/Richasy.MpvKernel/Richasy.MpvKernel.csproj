@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="RunAnalyzers;RunAnalyzersDuringBuild;RunAnalyzersDuringLiveAnalysis;EnableNETAnalyzers;EnforceCodeStyleInBuild;TreatWarningsAsErrors;GenerateDocumentationFile;Nullable">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>Richasy.MpvKernel</AssemblyName>
+    <!-- The namespaces stay as they were in the Richasy.MpvKernel packages, so application code is unchanged. -->
+    <RootNamespace>Richasy.MpvKernel</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>false</IsPackable>
+    <!--
+      Rules the ported code does not follow, left as upstream wrote it:
+      VSTHRD001  the player posts to the UI SynchronizationContext it captured at construction;
+      CA1873     log arguments are built before the level check;
+      CA1032, RCS1194  MpvException always carries a native error code.
+    -->
+    <NoWarn>$(NoWarn);VSTHRD001;CA1873;CA1032;RCS1194</NoWarn>
+  </PropertyGroup>
+
+  <!-- Vendored upstream code: keep the source unchanged without inheriting the application's
+       analyzer policy. The strict analyzer + warnings-as-errors gate applies to application
+       projects only; vendored projects still compile clean because warnings surface as warnings. -->
+  <PropertyGroup>
+    <RunAnalyzers>false</RunAnalyzers>
+    <RunAnalyzersDuringBuild>false</RunAnalyzersDuringBuild>
+    <RunAnalyzersDuringLiveAnalysis>false</RunAnalyzersDuringLiveAnalysis>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="HanumanInstitute.LibMpv" />
+  </ItemGroup>
+</Project>

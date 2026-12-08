@@ -257,8 +257,8 @@ internal sealed class MpvMediaDisplaySource : IDisposable
 
     private long? ReadInteger(string property)
     {
-        return MpvNative.GetProperty(_client.Handle, property, MpvFormat.Int64, out var node) == MpvError.Success
-            ? node.IntegerValue
+        return _client.GetProperty(property, out long value) == MpvError.Success
+            ? value
             : null;
     }
 }

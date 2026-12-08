@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="RunAnalyzers;RunAnalyzersDuringBuild;RunAnalyzersDuringLiveAnalysis;EnableNETAnalyzers;EnforceCodeStyleInBuild;TreatWarningsAsErrors;GenerateDocumentationFile;Nullable">
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows10.0.22621.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <AssemblyName>Danmaku.Core</AssemblyName>
+    <RootNamespace>Richasy.Danmaku</RootNamespace>
+    <Platforms>x86;x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
+    <UseWinUI>true</UseWinUI>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>false</IsPackable>
+    <Nullable>disable</Nullable>
+    <CsWinRTGenerateProjection>false</CsWinRTGenerateProjection>
+  </PropertyGroup>
+
+  <!-- Vendored upstream code: keep the source close to upstream without inheriting the
+       application's analyzer policy. The strict analyzer + warnings-as-errors gate applies
+       to application projects only. -->
+  <PropertyGroup>
+    <RunAnalyzers>false</RunAnalyzers>
+    <RunAnalyzersDuringBuild>false</RunAnalyzersDuringBuild>
+    <RunAnalyzersDuringLiveAnalysis>false</RunAnalyzersDuringLiveAnalysis>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.ObjectPool" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="Vortice.Direct2D1" />
+    <PackageReference Include="Vortice.Direct3D11" />
+    <PackageReference Include="Vortice.DXGI" />
+    <PackageReference Include="Vortice.Win32.Graphics.DirectWrite" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Danmaku.Share\Danmaku.Share.csproj" />
+  </ItemGroup>
+</Project>

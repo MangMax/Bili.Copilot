@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="RunAnalyzers;RunAnalyzersDuringBuild;RunAnalyzersDuringLiveAnalysis;EnableNETAnalyzers;EnforceCodeStyleInBuild;TreatWarningsAsErrors;GenerateDocumentationFile;Nullable">
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows10.0.22621.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <AssemblyName>Richasy.WinUIKernel.AI</AssemblyName>
+    <RootNamespace>Richasy.WinUIKernel.AI</RootNamespace>
+    <Platforms>x86;x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
+    <UseWinUI>true</UseWinUI>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>false</IsPackable>
+    <CsWinRTGenerateProjection>false</CsWinRTGenerateProjection>
+    <NoWarn>$(NoWarn);MSB3030;IL2059;WMC1510;MVVMTK0046</NoWarn>
+  </PropertyGroup>
+
+  <!-- Vendored upstream code: keep the source unchanged without inheriting the application's
+       analyzer policy. The strict analyzer + warnings-as-errors gate applies to application
+       projects only; vendored projects still compile clean because warnings surface as warnings. -->
+  <PropertyGroup>
+    <RunAnalyzers>false</RunAnalyzers>
+    <RunAnalyzersDuringBuild>false</RunAnalyzersDuringBuild>
+    <RunAnalyzersDuringLiveAnalysis>false</RunAnalyzersDuringLiveAnalysis>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="Richasy.AgentKernel.Core" />
+    <PackageReference Include="Richasy.AgentKernel.Definitions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Richasy.WinUIKernel.Share\Richasy.WinUIKernel.Share.csproj" />
+  </ItemGroup>
+
+  <!-- Provider logo assets are consumed at runtime through ms-appx:///Assets/Providers/*.png,
+       copied to the consuming application's layout like the upstream NuGet content files. -->
+  <ItemGroup>
+    <Content Include="Assets\**\*.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- WinUI class library XAML pages: exclude the SDK default None items to avoid duplication. -->
+  <ItemGroup>
+    <None Remove="AILogo\AILogo.xaml" />
+    <None Remove="Chat\AzureOpenAIChatSettingControl.xaml" />
+    <None Remove="Chat\BasicChatSettingControl.xaml" />
+    <None Remove="Chat\EndpointChatSettingControl.xaml" />
+    <None Remove="Chat\ErnieChatSettingControl.xaml" />
+    <None Remove="Chat\MistralChatSettingControl.xaml" />
+    <None Remove="Chat\OnnxChatSettingControl.xaml" />
+    <None Remove="Chat\OpenAIChatSettingControl.xaml" />
+    <None Remove="Chat\WindowsChatSettingControl.xaml" />
+    <None Remove="CustomChatModelSection.xaml" />
+    <None Remove="PredefinedChatModelSection.xaml" />
+    <None Remove="ChatModelCard\ChatModelCard.xaml" />
+    <None Remove="CustomChatModelDialog.xaml" />
+    <None Remove="Themes\Generic.xaml" />
+  </ItemGroup>
+</Project>

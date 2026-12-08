@@ -1,0 +1,71 @@
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="RunAnalyzers;RunAnalyzersDuringBuild;RunAnalyzersDuringLiveAnalysis;EnableNETAnalyzers;EnforceCodeStyleInBuild;TreatWarningsAsErrors;GenerateDocumentationFile;Nullable">
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows10.0.22621.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <AssemblyName>Richasy.WinUIKernel.Share</AssemblyName>
+    <RootNamespace>Richasy.WinUIKernel.Share</RootNamespace>
+    <Platforms>x86;x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
+    <UseWinUI>true</UseWinUI>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>false</IsPackable>
+    <CsWinRTGenerateProjection>false</CsWinRTGenerateProjection>
+    <NoWarn>$(NoWarn);MSB3030;IL2059;WMC1510</NoWarn>
+  </PropertyGroup>
+
+  <!-- Vendored upstream code: keep the source unchanged without inheriting the application's
+       analyzer policy. The strict analyzer + warnings-as-errors gate applies to application
+       projects only; vendored projects still compile clean because warnings surface as warnings. -->
+  <PropertyGroup>
+    <RunAnalyzers>false</RunAnalyzers>
+    <RunAnalyzersDuringBuild>false</RunAnalyzersDuringBuild>
+    <RunAnalyzersDuringLiveAnalysis>false</RunAnalyzersDuringLiveAnalysis>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Diagnostics" />
+    <PackageReference Include="CommunityToolkit.HighPerformance" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="CommunityToolkit.WinUI.Animations" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Sizers" />
+    <PackageReference Include="CommunityToolkit.WinUI.Extensions" />
+    <PackageReference Include="CommunityToolkit.WinUI.Media" />
+    <PackageReference Include="CommunityToolkit.WinUI.Triggers" />
+    <PackageReference Include="FluentIcons.WinUI" />
+    <PackageReference Include="Microsoft.Windows.CsWinRT" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+    <PackageReference Include="Microsoft.Graphics.Win2D" />
+    <PackageReference Include="RichasyKernel.Core" />
+    <PackageReference Include="System.Drawing.Common" />
+    <PackageReference Include="WinUIEx" />
+  </ItemGroup>
+
+  <!-- WinUI class library XAML pages: exclude the SDK default None items to avoid duplication. -->
+  <ItemGroup>
+    <None Remove="Base\AppTitleBar\AppTitleBar.xaml" />
+    <None Remove="Base\AppToggleCard\AppToggleCard.xaml" />
+    <None Remove="Base\CardControl\CardControl.xaml" />
+    <None Remove="Base\ColumnSplitter.xaml" />
+    <None Remove="Base\CustomNavigationViewResources.xaml" />
+    <None Remove="Base\DraggableCardControl\DraggableCardControl.xaml" />
+    <None Remove="Base\IconTextBlock.xaml" />
+    <None Remove="Base\ImageExBase\ImageExBase.xaml" />
+    <None Remove="Base\LoadingWidget.xaml" />
+    <None Remove="Base\Repeater\AppRepeater.xaml" />
+    <None Remove="Base\SettingsControls\SettingsCard\SettingsCard.xaml" />
+    <None Remove="Base\SettingsControls\SettingsExpander\SettingsExpander.xaml" />
+    <None Remove="Base\Shimmer.xaml" />
+    <None Remove="Base\SideSplitButton.xaml" />
+    <None Remove="Base\StatusTip.xaml" />
+    <None Remove="Base\TipHeader.xaml" />
+    <None Remove="Base\TipPopup.xaml" />
+    <None Remove="Base\TrimTextBlock.xaml" />
+    <None Remove="Base\VisibilityToggleButton.xaml" />
+    <None Remove="Base\EmptyHolder.xaml" />
+  </ItemGroup>
+</Project>
