@@ -1,8 +1,7 @@
-// Copyright (c) Richasy. All rights reserved.
+﻿// Copyright (c) Bili Copilot. All rights reserved.
 
-using System.IO;
-using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
+using System.Runtime.CompilerServices;
 using Windows.Foundation.Diagnostics;
 
 namespace Richasy.Danmaku;
@@ -24,6 +23,10 @@ internal static class Logger
         }
 
         message = $"[Danmaku] {filePath ?? string.Empty}({lineNumber})->{memberName ?? string.Empty}(): {message ?? string.Empty}";
+
+#if DEBUG
+        System.Diagnostics.Debug.WriteLine(message);
+#endif
 
         if (level == LoggingLevel.Error)
         {

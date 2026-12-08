@@ -34,6 +34,7 @@
     <PackageReference Include="Vortice.Direct3D11" />
     <PackageReference Include="Vortice.DXGI" />
     <PackageReference Include="Vortice.Win32.Graphics.DirectWrite" />
+    <PackageReference Include="Vortice.WinUI" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Danmaku.Share\Danmaku.Share.csproj" />

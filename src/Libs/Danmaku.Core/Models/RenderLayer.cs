@@ -1,7 +1,5 @@
 // Copyright (c) Richasy. All rights reserved.
 
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 
 namespace Richasy.Danmaku.Models;
@@ -15,14 +13,25 @@ internal sealed class RenderLayer
     private readonly uint _layerId;
 
     /// <summary>
+    /// Initializes a new instance of the <see cref="RenderLayer"/> class.
+    /// </summary>
+    /// <param name="layerId">图层 ID (0 为最低层，数值越大层级越高).</param>
+    /// <param name="requireStrictRenderOrder">是否要求严格的渲染顺序.</param>
+    public RenderLayer(uint layerId, bool requireStrictRenderOrder)
+    {
+        _layerId = layerId;
+        RequireStrictRenderOrder = requireStrictRenderOrder;
+    }
+
+    /// <summary>
     /// 渲染项列表.
     /// </summary>
-    public readonly List<DanmakuDirectXRenderItem> RenderList = new List<DanmakuDirectXRenderItem>();
+    public readonly List<DanmakuDirectXRenderItem> RenderList = new();
 
     /// <summary>
     /// Y 轴槽位管理器.
     /// </summary>
-    public readonly DanmakuYSlotManager YSlotManager = new DanmakuYSlotManager(0u);
+    public readonly DanmakuYSlotManager YSlotManager = new(0);
 
     /// <summary>
     /// 是否要求严格的渲染顺序.
@@ -40,32 +49,21 @@ internal sealed class RenderLayer
     public bool IsSubtitleLayer { get; private set; }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="RenderLayer"/> class.
-    /// </summary>
-    /// <param name="layerId">图层 ID (0 为最低层，数值越大层级越高).</param>
-    /// <param name="requireStrictRenderOrder">是否要求严格的渲染顺序.</param>
-    public RenderLayer(uint layerId, bool requireStrictRenderOrder)
-    {
-        _layerId = layerId;
-        RequireStrictRenderOrder = requireStrictRenderOrder;
-    }
-
-    /// <summary>
     /// 更新 Y 轴槽位管理器的长度.
     /// </summary>
     /// <param name="newLength">新长度.</param>
     /// <param name="rollingLayerAreaRatio">滚动图层区域比例.</param>
     public void UpdateYSlotManagerLength(uint newLength, float rollingLayerAreaRatio)
     {
-        if (_layerId == 0 || _layerId == 1)
+        if (_layerId == DanmakuDefaultLayerDef.RollingLayerId || _layerId == DanmakuDefaultLayerDef.ReverseRollingLayerId)
         {
             YSlotManager.UpdateLength((uint)Math.Floor(newLength * rollingLayerAreaRatio));
         }
-        else if (_layerId == 2)
+        else if (_layerId == DanmakuDefaultLayerDef.TopLayerId)
         {
-            YSlotManager.UpdateLength((uint)Math.Floor(newLength * Math.Min(rollingLayerAreaRatio, 0.75)));
+            YSlotManager.UpdateLength((uint)Math.Floor(newLength * System.Math.Min(rollingLayerAreaRatio, 0.75)));
         }
-        else if (_layerId == 3)
+        else if (_layerId == DanmakuDefaultLayerDef.BottomLayerId)
         {
             YSlotManager.UpdateLength(newLength / 2);
         }
@@ -85,16 +83,18 @@ internal sealed class RenderLayer
         {
             if (objectPool != null)
             {
-                for (var i = 0; i < RenderList.Count; i++)
+                // 🔧 修复：清理纹理缓存并归还所有对象到对象池
+                for (int i = 0; i < RenderList.Count; i++)
                 {
                     objectPool.ReturnRenderItemAndClearTexture(RenderList[i]);
                 }
             }
             else
             {
-                for (var j = 0; j < RenderList.Count; j++)
+                // 回退方案：直接释放
+                for (int i = 0; i < RenderList.Count; i++)
                 {
-                    RenderList[j].Dispose();
+                    RenderList[i].Dispose();
                 }
             }
 

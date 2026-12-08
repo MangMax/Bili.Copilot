@@ -1,6 +1,5 @@
-// Copyright (c) Richasy. All rights reserved.
+﻿// Copyright (c) Richasy. All rights reserved.
 
-using System;
 using Vortice.Direct2D1;
 using Vortice.DirectWrite;
 
@@ -19,10 +18,11 @@ public sealed class DebugRenderer : IDisposable
 
     private readonly ID2D1DeviceContext _d2dContext;
     private readonly IDWriteFactory _dwriteFactory;
-
-    private IDWriteTextFormat _cachedTextFormat;
-    private ID2D1SolidColorBrush _cachedBackgroundBrush;
-    private ID2D1SolidColorBrush _cachedTextBrush;
+    
+    // 缓存资源，避免每帧重新创建
+    private IDWriteTextFormat? _cachedTextFormat;
+    private ID2D1SolidColorBrush? _cachedBackgroundBrush;
+    private ID2D1SolidColorBrush? _cachedTextBrush;
     private float _lastScale = -1f;
 
     public DebugRenderer(ID2D1DeviceContext d2dContext, IDWriteFactory dWriteFactory)
@@ -37,9 +37,7 @@ public sealed class DebugRenderer : IDisposable
     public void RenderDebugInfo(DebugInfo debugInfo, double scale)
     {
         if (_d2dContext == null)
-        {
             return;
-        }
 
         try
         {
@@ -58,6 +56,7 @@ public sealed class DebugRenderer : IDisposable
         }
         catch
         {
+            // 忽略调试渲染错误，避免影响正常渲染
         }
     }
 
@@ -67,6 +66,8 @@ public sealed class DebugRenderer : IDisposable
     private void DrawDebugPanel(string[] lines, double scale)
     {
         var floatScale = (float)scale;
+        
+        // 如果缩放变化，重新创建资源
         if (Math.Abs(_lastScale - floatScale) > 0.01f)
         {
             DisposeResources();
@@ -74,35 +75,39 @@ public sealed class DebugRenderer : IDisposable
             _lastScale = floatScale;
         }
 
+        // 如果资源创建失败，直接返回
         if (_cachedTextFormat == null || _cachedBackgroundBrush == null || _cachedTextBrush == null)
-        {
             return;
-        }
 
+        // 应用缩放因子到面板大小和位置
         var scaledPadding = PanelPadding * floatScale;
         var scaledLineSpacing = LineSpacing * floatScale;
         var scaledCornerRadius = CornerRadius * floatScale;
 
+        // 计算面板大小（应用缩放）
         var panelWidth = 250f * floatScale;
         var panelHeight = lines.Length * scaledLineSpacing + scaledPadding * 2;
 
+        // 绘制背景（应用缩放）
         var backgroundRect = new Vortice.Direct2D1.RoundedRectangle
         {
             Rect = new Vortice.RawRectF(scaledPadding, scaledPadding, scaledPadding + panelWidth, scaledPadding + panelHeight),
             RadiusX = scaledCornerRadius,
-            RadiusY = scaledCornerRadius,
+            RadiusY = scaledCornerRadius
         };
 
         _d2dContext.FillRoundedRectangle(backgroundRect, _cachedBackgroundBrush);
 
+        // 绘制文本（应用缩放）
         var textY = scaledPadding + scaledPadding / 2;
         foreach (var line in lines)
         {
             var textRect = new Vortice.RawRectF(
-                scaledPadding + scaledPadding / 2,
+                scaledPadding + (scaledPadding / 2),
                 textY,
-                scaledPadding + panelWidth - scaledPadding / 2,
-                textY + scaledLineSpacing);
+                scaledPadding + panelWidth - (scaledPadding / 2),
+                textY + scaledLineSpacing
+            );
 
             _d2dContext.DrawText(line, _cachedTextFormat, textRect, _cachedTextBrush);
             textY += scaledLineSpacing;
@@ -117,12 +122,26 @@ public sealed class DebugRenderer : IDisposable
         try
         {
             var scaledFontSize = DebugFontSize * scale;
-            _cachedTextFormat = _dwriteFactory.CreateTextFormat("Consolas", FontWeight.Bold, FontStyle.Normal, FontStretch.Normal, scaledFontSize);
-            _cachedBackgroundBrush = _d2dContext.CreateSolidColorBrush(new Vortice.Mathematics.Color((byte)0, (byte)0, (byte)0, BackgroundOpacity));
-            _cachedTextBrush = _d2dContext.CreateSolidColorBrush(new Vortice.Mathematics.Color(byte.MaxValue, byte.MaxValue, byte.MaxValue, byte.MaxValue));
+
+            // 创建文本格式
+            _cachedTextFormat = _dwriteFactory.CreateTextFormat(
+                "Consolas", 
+                FontWeight.Bold, 
+                FontStyle.Normal, 
+                FontStretch.Normal, 
+                scaledFontSize);
+
+            // 创建背景刷子
+            _cachedBackgroundBrush = _d2dContext.CreateSolidColorBrush(
+                new Vortice.Mathematics.Color((byte)0, (byte)0, (byte)0, BackgroundOpacity));
+
+            // 创建文本刷子
+            _cachedTextBrush = _d2dContext.CreateSolidColorBrush(
+                new Vortice.Mathematics.Color((byte)255, (byte)255, (byte)255, (byte)255));
         }
         catch
         {
+            // 如果创建失败，清理部分创建的资源
             DisposeResources();
         }
     }
@@ -134,8 +153,10 @@ public sealed class DebugRenderer : IDisposable
     {
         _cachedTextFormat?.Dispose();
         _cachedTextFormat = null;
+
         _cachedBackgroundBrush?.Dispose();
         _cachedBackgroundBrush = null;
+
         _cachedTextBrush?.Dispose();
         _cachedTextBrush = null;
     }

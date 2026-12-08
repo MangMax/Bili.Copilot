@@ -1,6 +1,5 @@
-// Copyright (c) Richasy. All rights reserved.
+﻿// Copyright (c) Richasy. All rights reserved.
 
-using System;
 using System.Diagnostics;
 using Vortice.DirectWrite;
 
@@ -13,11 +12,49 @@ namespace Richasy.Danmaku.Models;
 internal sealed class DanmakuDirectXRenderItem : IDisposable
 {
     /// <summary>
+    /// Initializes a new instance of the <see cref="DanmakuDirectXRenderItem"/> class.
+    /// </summary>
+    /// <param name="item">弹幕数据项.</param>
+    public DanmakuDirectXRenderItem(DanmakuItem item)
+    {
+        Initialize(item);
+    }
+
+    /// <summary>
+    /// 初始化或重置 RenderItem（对象池复用）.
+    /// </summary>
+    internal void Initialize(DanmakuItem item)
+    {
+        if (string.IsNullOrEmpty(item.Text))
+        {
+            return;
+        }
+
+        Item = item; // 不再克隆，直接使用（由对象池管理生命周期）
+        Id = (uint)Item.Text.GetHashCode(System.StringComparison.Ordinal);
+        FontSize = Item.BaseFontSize > 0 ? Item.BaseFontSize : DanmakuItem.DefaultBaseFontSize;
+
+        // 重置状态
+        IsFirstRenderTimeSet = false;
+        HasIncrementedCacheRef = false;
+        FirstRenderTime = default;
+        Width = 0;
+        Height = 0;
+        X = 0;
+        Y = 0;
+        NeedToReleaseYSlot = false;
+        StartX = 0;
+        StartY = 0;
+        EndX = 0;
+        EndY = 0;
+        TranslationSpeedX = 0;
+        TranslationSpeedY = 0;
+    }
+
+    /// <summary>
     /// 弹幕数据项（由对象池管理，不再深拷贝）.
     /// </summary>
     public DanmakuItem Item;
-
-    internal bool ReturnRequested;
 
     /// <summary>
     /// 弹幕唯一标识符.
@@ -42,7 +79,7 @@ internal sealed class DanmakuDirectXRenderItem : IDisposable
     /// <summary>
     /// 首次渲染时间.
     /// </summary>
-    public TimeSpan FirstRenderTime;
+    public System.TimeSpan FirstRenderTime;
 
     /// <summary>
     /// DirectWrite 文本布局.
@@ -72,7 +109,9 @@ internal sealed class DanmakuDirectXRenderItem : IDisposable
     /// <summary>
     /// Y 坐标.
     /// </summary>
+#pragma warning disable CS0649 // 字段从未赋值
     public volatile float Y;
+#pragma warning restore CS0649 // 字段从未赋值
 
     /// <summary>
     /// 是否需要释放 Y 槽位.
@@ -109,51 +148,10 @@ internal sealed class DanmakuDirectXRenderItem : IDisposable
     /// </summary>
     public float TranslationSpeedY;
 
-    internal DanmakuDirectXRenderItem()
-    {
-    }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="DanmakuDirectXRenderItem"/> class.
-    /// </summary>
-    /// <param name="item">弹幕数据项.</param>
-    public DanmakuDirectXRenderItem(DanmakuItem item)
-    {
-        Initialize(item);
-    }
-
-    /// <summary>
-    /// 初始化或重置 RenderItem（对象池复用）.
-    /// </summary>
-    internal void Initialize(DanmakuItem item)
-    {
-        if (string.IsNullOrEmpty(item.Text))
-        {
-            return;
-        }
-
-        Item = item;
-        Id = (uint)Item.Text.GetHashCode(StringComparison.Ordinal);
-        FontSize = Item.BaseFontSize > 0 ? Item.BaseFontSize : DanmakuItem.DefaultBaseFontSize;
-        IsFirstRenderTimeSet = false;
-        HasIncrementedCacheRef = false;
-        FirstRenderTime = default;
-        Width = 0;
-        Height = 0;
-        X = 0;
-        Y = 0;
-        NeedToReleaseYSlot = false;
-        StartX = 0;
-        StartY = 0;
-        EndX = 0;
-        EndY = 0;
-        TranslationSpeedX = 0;
-        TranslationSpeedY = 0;
-    }
-
     /// <inheritdoc/>
     public void Dispose()
     {
         TextLayout?.Dispose();
+        // TextFormat 是缓存的，不要在这里 Dispose
     }
 }

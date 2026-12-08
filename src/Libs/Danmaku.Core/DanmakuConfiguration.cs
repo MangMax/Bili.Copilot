@@ -1,4 +1,4 @@
-// Copyright (c) Richasy. All rights reserved.
+﻿// Copyright (c) Richasy. All rights reserved.
 
 using Windows.UI;
 
@@ -14,6 +14,8 @@ public sealed class DanmakuConfiguration
     /// 默认字体名称.
     /// </summary>
     public const string DefaultFontFamilyName = "Microsoft YaHei";
+
+    #region 公开属性（可空类型，支持部分更新）
 
     /// <summary>
     /// 是否自动控制密度.
@@ -76,6 +78,8 @@ public sealed class DanmakuConfiguration
     /// </summary>
     public string FontFamilyName { get; set; }
 
+    #endregion
+
     /// <summary>
     /// 创建一个包含所有默认值的配置实例.
     /// </summary>
@@ -94,7 +98,7 @@ public sealed class DanmakuConfiguration
             TextOpacity = 1.0,
             OutlineSize = 2.0,
             BorderColor = Microsoft.UI.Colors.Blue,
-            FontFamilyName = "Microsoft YaHei",
+            FontFamilyName = DefaultFontFamilyName,
         };
     }
 

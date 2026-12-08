@@ -1,10 +1,7 @@
-// Copyright (c) Richasy. All rights reserved.
+﻿// Copyright (c) Richasy. All rights reserved.
 
 using System.Collections.Concurrent;
 using Microsoft.Extensions.ObjectPool;
-using Microsoft.UI;
-using Richasy.Danmaku.Enums;
-using Richasy.Danmaku.Models;
 using Vortice.Direct2D1;
 using Vortice.DirectWrite;
 
@@ -15,23 +12,32 @@ namespace Richasy.Danmaku;
 /// </summary>
 internal sealed class ObjectPoolManager : IDisposable
 {
-    private sealed class BorrowScope(ObjectPoolManager pool) : IDisposable
-    {
-        private bool ended;
+    private bool _isDisposed;
 
-        public void Dispose()
-        {
-            lock (pool.lifetime)
-            {
-                pool.VerifyOwner();
-                if (!ended)
-                {
-                    ended = true;
-                    pool.borrowers--;
-                    pool.Drain();
-                }
-            }
-        }
+    // 使用 Microsoft.Extensions.ObjectPool
+    private readonly ObjectPool<DanmakuItem> _danmakuItemPool;
+    private readonly ObjectPool<DanmakuDirectXRenderItem> _renderItemPool;
+
+    // 纹理缓存 - 使用 ConcurrentDictionary（纹理不适合对象池）
+    private readonly ConcurrentDictionary<TextureCacheKey, TexturePoolEntry> _textureCache;
+    private readonly ConcurrentDictionary<TextureCacheKey, IDWriteTextLayout> _textLayoutCache;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ObjectPoolManager"/> class.
+    /// </summary>
+    public ObjectPoolManager()
+    {
+        // 创建 DanmakuItem 对象池（使用默认策略）
+        var danmakuItemPolicy = new DefaultObjectPoolProvider { MaximumRetained = 2000 };
+        _danmakuItemPool = danmakuItemPolicy.Create(new DanmakuItemPoolPolicy());
+
+        // 创建 RenderItem 对象池（使用默认策略）
+        var renderItemPolicy = new DefaultObjectPoolProvider { MaximumRetained = 2000 };
+        _renderItemPool = renderItemPolicy.Create(new RenderItemPoolPolicy());
+
+        // 纹理缓存（不使用对象池，因为纹理生命周期复杂）
+        _textureCache = new ConcurrentDictionary<TextureCacheKey, TexturePoolEntry>();
+        _textLayoutCache = new ConcurrentDictionary<TextureCacheKey, IDWriteTextLayout>();
     }
 
     /// <summary>
@@ -39,14 +45,13 @@ internal sealed class ObjectPoolManager : IDisposable
     /// </summary>
     private sealed class TexturePoolEntry
     {
-        public ID2D1Bitmap1 Bitmap;
-
+        public ID2D1Bitmap1? Bitmap;
         public float Width;
-
         public float Height;
-
-        public int RefCount;
+        public int RefCount; // 引用计数
     }
+
+    #region DanmakuItem 对象池
 
     /// <summary>
     /// DanmakuItem 对象池策略.
@@ -60,29 +65,28 @@ internal sealed class ObjectPoolManager : IDisposable
 
         public bool Return(DanmakuItem obj)
         {
+            // 重置对象状态
             if (obj == null)
-            {
                 return false;
-            }
 
             obj.Id = null;
-            obj.StartMs = 0u;
+            obj.StartMs = 0;
             obj.HasBorder = false;
             obj.HasOutline = true;
             obj.AllowDensityControl = true;
             obj.IsRealtime = false;
-            obj.BaseFontSize = 0f;
+            obj.BaseFontSize = 0;
             obj.OutlineSize = 2f;
             obj.FontFamilyName = null;
             obj.Text = null;
             obj.IsBold = null;
             obj.Mode = DanmakuMode.Rolling;
-            obj.TextColor = Colors.White;
-            obj.OutlineColor = Colors.Black;
-            obj.StartX = 0f;
-            obj.StartY = 0f;
-            obj.EndX = 0f;
-            obj.EndY = 0f;
+            obj.TextColor = Microsoft.UI.Colors.White;
+            obj.OutlineColor = Microsoft.UI.Colors.Black;
+            obj.StartX = 0;
+            obj.StartY = 0;
+            obj.EndX = 0;
+            obj.EndY = 0;
             obj.MarginLeft = 0;
             obj.MarginRight = 0;
             obj.MarginBottom = 0;
@@ -90,133 +94,17 @@ internal sealed class ObjectPoolManager : IDisposable
             obj.AnchorMode = DanmakuAlignmentMode.UpperLeft;
             obj.StartAlpha = 0;
             obj.EndAlpha = 0;
-            obj.DurationMs = 0uL;
-            obj.TranslationDurationMs = 0uL;
-            obj.TranslationDelayMs = 0uL;
-            obj.AlphaDurationMs = 0uL;
-            obj.AlphaDelayMs = 0uL;
-            obj.RotateZ = 0f;
-            obj.RotateY = 0f;
+            obj.DurationMs = 0;
+            obj.TranslationDurationMs = 0;
+            obj.TranslationDelayMs = 0;
+            obj.AlphaDurationMs = 0;
+            obj.AlphaDelayMs = 0;
+            obj.RotateZ = 0;
+            obj.RotateY = 0;
             obj.KeepDefinedFontSize = false;
+
             return true;
         }
-    }
-
-    /// <summary>
-    /// RenderItem 对象池策略.
-    /// </summary>
-    private sealed class RenderItemPoolPolicy : IPooledObjectPolicy<DanmakuDirectXRenderItem>
-    {
-        public DanmakuDirectXRenderItem Create()
-        {
-            return new DanmakuDirectXRenderItem();
-        }
-
-        public bool Return(DanmakuDirectXRenderItem obj)
-        {
-            if (obj == null)
-            {
-                return false;
-            }
-
-            obj.TextLayout?.Dispose();
-            obj.TextLayout = null;
-            obj.TextFormat = null;
-            obj.Item = null;
-            return true;
-        }
-    }
-
-    private bool _isDisposed;
-    private readonly object lifetime = new object();
-    private int ownerThread;
-    private int borrowers;
-    private bool closing;
-    private Exception releaseError;
-    private readonly Queue<Action> deferred = new Queue<Action>();
-    private readonly ObjectPool<DanmakuItem> _danmakuItemPool;
-    private readonly ObjectPool<DanmakuDirectXRenderItem> _renderItemPool;
-    private readonly ConcurrentDictionary<TextureCacheKey, TexturePoolEntry> _textureCache;
-    private readonly ConcurrentDictionary<TextureCacheKey, IDWriteTextLayout> _textLayoutCache;
-
-    internal void BindOwner()
-    {
-        ownerThread = Environment.CurrentManagedThreadId;
-    }
-
-    private void VerifyOwner()
-    {
-        if (ownerThread != 0 && ownerThread != Environment.CurrentManagedThreadId)
-        {
-            throw new InvalidOperationException("Pool access outside resource owner");
-        }
-
-        if (releaseError != null)
-        {
-            throw new InvalidOperationException("Pool release failed", releaseError);
-        }
-    }
-
-    internal IDisposable Borrow()
-    {
-        lock (lifetime)
-        {
-            VerifyOwner();
-            ObjectDisposedException.ThrowIf(closing, this);
-            borrowers++;
-            return new BorrowScope(this);
-        }
-    }
-
-    private void Release(Action release)
-    {
-        lock (lifetime)
-        {
-            VerifyOwner();
-            deferred.Enqueue(release);
-            Drain();
-        }
-    }
-
-    private void Drain()
-    {
-        if (borrowers != 0 || releaseError != null)
-        {
-            return;
-        }
-
-        while (deferred.TryPeek(out var release))
-        {
-            try
-            {
-                release();
-                deferred.Dequeue();
-            }
-            catch (Exception ex)
-            {
-                releaseError = ex;
-                throw;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ObjectPoolManager"/> class.
-    /// </summary>
-    public ObjectPoolManager()
-    {
-        var danmakuItemPoolProvider = new DefaultObjectPoolProvider
-        {
-            MaximumRetained = 2000,
-        };
-        _danmakuItemPool = danmakuItemPoolProvider.Create(new DanmakuItemPoolPolicy());
-        var renderItemPoolProvider = new DefaultObjectPoolProvider
-        {
-            MaximumRetained = 2000,
-        };
-        _renderItemPool = renderItemPoolProvider.Create(new RenderItemPoolPolicy());
-        _textureCache = new ConcurrentDictionary<TextureCacheKey, TexturePoolEntry>();
-        _textLayoutCache = new ConcurrentDictionary<TextureCacheKey, IDWriteTextLayout>();
     }
 
     /// <summary>
@@ -230,11 +118,43 @@ internal sealed class ObjectPoolManager : IDisposable
     /// <summary>
     /// 归还 DanmakuItem 到对象池.
     /// </summary>
-    public void ReturnDanmakuItem(DanmakuItem item)
+    public void ReturnDanmakuItem(DanmakuItem? item)
     {
         if (item != null)
         {
             _danmakuItemPool.Return(item);
+        }
+    }
+
+    #endregion
+
+    #region DanmakuDirectXRenderItem 对象池
+
+    /// <summary>
+    /// RenderItem 对象池策略.
+    /// </summary>
+    private sealed class RenderItemPoolPolicy : IPooledObjectPolicy<DanmakuDirectXRenderItem>
+    {
+        public DanmakuDirectXRenderItem Create()
+        {
+            // 创建一个空的 RenderItem（需要后续 Initialize）
+            return new DanmakuDirectXRenderItem(new DanmakuItem());
+        }
+
+        public bool Return(DanmakuDirectXRenderItem obj)
+        {
+            if (obj == null)
+                return false;
+
+            // 🔧 修复：释放 TextLayout
+            // 每个 RenderItem 都有自己的 TextLayout，必须释放
+            // 注意：缓存中的 TextLayout 由 MarkTextureUnused 负责释放
+            obj.TextLayout?.Dispose();
+            obj.TextLayout = null;
+            obj.TextFormat = null;
+            obj.Item = null;
+
+            return true;
         }
     }
 
@@ -243,104 +163,101 @@ internal sealed class ObjectPoolManager : IDisposable
     /// </summary>
     public DanmakuDirectXRenderItem RentRenderItem(DanmakuItem item)
     {
-        lock (lifetime)
-        {
-            VerifyOwner();
-            ObjectDisposedException.ThrowIf(closing, this);
-            var renderItem = _renderItemPool.Get();
-            renderItem.ReturnRequested = false;
-            renderItem.Initialize(item);
-            return renderItem;
-        }
+        var renderItem = _renderItemPool.Get();
+        renderItem.Initialize(item);
+        return renderItem;
     }
 
     /// <summary>
     /// 归还 DanmakuDirectXRenderItem 到对象池.
     /// </summary>
-    public void ReturnRenderItem(DanmakuDirectXRenderItem item)
+    public void ReturnRenderItem(DanmakuDirectXRenderItem? item)
     {
-        Return(item, clearTexture: false);
+        if (item != null)
+        {
+            _renderItemPool.Return(item);
+        }
     }
 
     /// <summary>
     /// 归还 DanmakuDirectXRenderItem 到对象池，并清理对应的纹理缓存.
     /// </summary>
     /// <param name="item">要归还的渲染项.</param>
-    public void ReturnRenderItemAndClearTexture(DanmakuDirectXRenderItem item)
+    public void ReturnRenderItemAndClearTexture(DanmakuDirectXRenderItem? item)
     {
-        Return(item, clearTexture: true);
+        if (item == null)
+            return;
+
+        // 先清理纹理缓存
+        var key = new TextureCacheKey(
+            item.Item.Text,
+            item.Item.TextColor,
+            item.Item.OutlineColor,
+            item.FontSize,
+            item.Item.HasOutline);
+        
+        MarkTextureUnused(key);
+
+        // 再归还 RenderItem
+        _renderItemPool.Return(item);
     }
 
-    private void Return(DanmakuDirectXRenderItem item, bool clearTexture)
-    {
-        lock (lifetime)
-        {
-            VerifyOwner();
-            if (item == null || item.ReturnRequested)
-            {
-                return;
-            }
+    #endregion
 
-            item.ReturnRequested = true;
-            Release(() =>
-            {
-                if (clearTexture && item.Item != null)
-                {
-                    ReleaseTexture(new TextureCacheKey(item.Item.Text, item.Item.TextColor, item.Item.OutlineColor, item.FontSize, item.Item.HasOutline));
-                }
-
-                _renderItemPool.Return(item);
-            });
-        }
-    }
+    #region 纹理缓存管理
 
     /// <summary>
     /// 存储纹理到缓存（无引用计数模式）.
     /// </summary>
-    public void PreRenderTexture(TextureCacheKey key, ID2D1Bitmap1 bitmap, float width, float height, IDWriteTextLayout textLayout)
+    public void PreRenderTexture(
+        TextureCacheKey key,
+        ID2D1Bitmap1 bitmap,
+        float width,
+        float height,
+        IDWriteTextLayout textLayout)
     {
-        VerifyOwner();
-        ObjectDisposedException.ThrowIf(closing, this);
-        if (_textureCache.ContainsKey(key))
-        {
-            bitmap.Dispose();
-            return;
-        }
-
+        // 🔧 简化：弹幕已去重，不需要引用计数
+        // 每个 Bitmap 只被一个弹幕使用，消失时立即释放
         _textureCache.TryAdd(key, new TexturePoolEntry
         {
             Bitmap = bitmap,
             Width = width,
             Height = height,
-            RefCount = 0,
+            RefCount = 0  // 不再使用 RefCount
         });
-    }
 
+        // 🔧 修复：不再缓存 TextLayout
+        // 原因：每个弹幕都应该有自己的 TextLayout，不应该共享
+        // TextLayout 会在 ReturnRenderItem 时被 Dispose
+        // _textLayoutCache.TryAdd(key, textLayout);
+    }
     /// <summary>
     /// 从缓存获取纹理（简化版：无引用计数）.
     /// </summary>
-    public bool TryGetTexture(TextureCacheKey key, out ID2D1Bitmap1 bitmap, out float width, out float height)
+    public bool TryGetTexture(TextureCacheKey key, out ID2D1Bitmap1? bitmap, out float width, out float height)
     {
-        VerifyOwner();
-        ObjectDisposedException.ThrowIf(closing, this);
-        if (_textureCache.TryGetValue(key, out var value) && value.Bitmap != null)
+        if (_textureCache.TryGetValue(key, out var entry) && entry.Bitmap != null)
         {
-            bitmap = value.Bitmap;
-            width = value.Width;
-            height = value.Height;
+            bitmap = entry.Bitmap;
+            width = entry.Width;
+            height = entry.Height;
+            
+            // 🔧 移除引用计数：弹幕已去重，每个 Bitmap 只被一个弹幕使用
+            // 不需要 RefCount，弹幕消失时直接释放
+            
             return true;
         }
 
         bitmap = null;
-        width = 0f;
-        height = 0f;
+        width = 0;
+        height = 0;
         return false;
     }
 
     /// <summary>
     /// 从缓存获取 TextLayout（无锁，高性能）.
     /// </summary>
-    public bool TryGetTextLayout(TextureCacheKey key, out IDWriteTextLayout textLayout)
+    public bool TryGetTextLayout(TextureCacheKey key, out IDWriteTextLayout? textLayout)
     {
         return _textLayoutCache.TryGetValue(key, out textLayout);
     }
@@ -350,30 +267,17 @@ internal sealed class ObjectPoolManager : IDisposable
     /// </summary>
     public void MarkTextureUnused(TextureCacheKey key)
     {
-        Release(() =>
+        // � 优化：弹幕已去重，不需要缓存共享
+        // 弹幕消失后立即释放 Bitmap，避免进入 Gen2
+        if (_textureCache.TryRemove(key, out var entry))
         {
-            ReleaseTexture(key);
-        });
-    }
-
-    internal void ClearTextures()
-    {
-        Release(() =>
-        {
-            foreach (var key in _textureCache.Keys)
-            {
-                ReleaseTexture(key);
-            }
-        });
-    }
-
-    private void ReleaseTexture(TextureCacheKey key)
-    {
-        if (_textureCache.TryGetValue(key, out var value))
-        {
-            value.Bitmap?.Dispose();
-            value.Bitmap = null;
-            _textureCache.TryRemove(key, out _);
+            entry.Bitmap?.Dispose();
+            entry.Bitmap = null;
+            
+#if DEBUG
+            System.Diagnostics.Debug.WriteLine(
+                $"✅ 释放纹理: Hash={key.TextHash:X8} (缓存剩余: {_textureCache.Count})");
+#endif
         }
     }
 
@@ -382,9 +286,9 @@ internal sealed class ObjectPoolManager : IDisposable
     /// </summary>
     public (int Total, int InUse) GetTextureStats()
     {
-        var count = _textureCache.Count;
+        var total = _textureCache.Count;
         var inUse = _textureCache.Values.Count(e => e.RefCount > 0);
-        return (Total: count, InUse: inUse);
+        return (total, inUse);
     }
 
     /// <summary>
@@ -392,42 +296,37 @@ internal sealed class ObjectPoolManager : IDisposable
     /// </summary>
     public (int TextureCache, int TextLayoutCache) GetPoolStats()
     {
-        return (TextureCache: _textureCache.Count, TextLayoutCache: _textLayoutCache.Count);
+        return (
+            _textureCache.Count,
+            _textLayoutCache.Count
+        );
     }
 
-    /// <inheritdoc />
+    #endregion
+
+    /// <inheritdoc/>
     public void Dispose()
     {
-        lock (lifetime)
-        {
-            VerifyOwner();
-            if (!closing)
-            {
-                closing = true;
-                Release(DisposeCore);
-            }
-        }
-    }
-
-    private void DisposeCore()
-    {
         if (_isDisposed)
-        {
             return;
-        }
 
-        foreach (var value in _textureCache.Values)
-        {
-            value.Bitmap?.Dispose();
-        }
-
-        _textureCache.Clear();
-        foreach (var value2 in _textLayoutCache.Values)
-        {
-            value2?.Dispose();
-        }
-
-        _textLayoutCache.Clear();
         _isDisposed = true;
+
+        // 清空纹理缓存
+        foreach (var entry in _textureCache.Values)
+        {
+            entry.Bitmap?.Dispose();
+        }
+        _textureCache.Clear();
+
+        // 清空 TextLayout 缓存
+        foreach (var layout in _textLayoutCache.Values)
+        {
+            layout?.Dispose();
+        }
+        _textLayoutCache.Clear();
+
+        // 注意：Microsoft.Extensions.ObjectPool 会自动管理池中的对象
+        // 不需要手动清理
     }
 }

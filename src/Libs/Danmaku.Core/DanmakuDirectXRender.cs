@@ -1,218 +1,82 @@
-// Copyright (c) Richasy. All rights reserved.
+﻿// Copyright (c) Richasy. All rights reserved.
 
-using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Richasy.Danmaku.Enums;
-using Richasy.Danmaku.Models;
+using Microsoft.UI.Xaml.Media;
 using System.Diagnostics;
-using System.Numerics;
-using System.Runtime.CompilerServices;
-using Vortice.Direct2D1;
 using Vortice.DirectWrite;
-using SharpGen.Runtime;
-using Vortice.Mathematics;
-using Windows.Foundation.Diagnostics;
-using Windows.UI;
+using Vortice.DXGI;
 
 namespace Richasy.Danmaku;
 
-/// <summary>
-/// DirectX 弹幕渲染器（仅能在 owner 线程访问）.
-/// </summary>
-internal sealed class DanmakuDirectXRender : IDisposable, IGameLoopClient
+internal sealed partial class DanmakuDirectXRender : IDisposable, IGameLoopClient
 {
-    /// <summary>
-    /// 底部和顶部弹幕默认持续时间（毫秒）.
-    /// </summary>
-    private const float DefaultBottomAndTopDurationMs = 3000f;
-
-    /// <summary>
-    /// SwapChainPanel 控件引用.
-    /// </summary>
-    private SwapChainPanel _swapChainPanel;
-
-    /// <summary>
-    /// DirectX 资源管理器，负责管理所有 DirectX 资源.
-    /// </summary>
-    private readonly DirectXResourceManager _resourceManager;
-
-    /// <summary>
-    /// 调试信息渲染器.
-    /// </summary>
-    private DebugRenderer _debugRenderer;
-
-    /// <summary>
-    /// 渲染层列表，每层独立管理弹幕.
-    /// </summary>
-    private readonly RenderLayer[] _renderLayerList;
-
-    /// <summary>
-    /// 标记渲染是否已停止.
-    /// </summary>
-    private volatile bool _isStopped;
-
-    /// <summary>
-    /// 标记渲染是否已暂停.
-    /// </summary>
-    private volatile bool _isPaused;
-
-    /// <summary>
-    /// 重入保护标志：防止在处理一帧时再次进入渲染.
-    /// 关键修复：避免 OnRendering 与 UI 事件（Loading/Measure）冲突导致闪退.
-    /// </summary>
-    private volatile bool _isRendering;
-
-    /// <summary>
-    /// DPI 值（每英寸点数）.
-    /// </summary>
-    private float _dpi;
-
-    /// <summary>
-    /// 缩放比例（用于高 DPI 显示）.
-    /// </summary>
-    private float _scale = 1f;
-
-    /// <summary>
-    /// 弹幕配置状态，统一管理所有配置参数.
-    /// </summary>
-    private readonly DanmakuConfigurationState _configState;
-
-    /// <summary>
-    /// 最大弹幕数量限制.
-    /// </summary>
-    private readonly int _maxDanmakuSize = 16384;
-
-    /// <summary>
-    /// 是否启用纹理缓存（用于调试和性能对比）.
-    /// </summary>
-    private readonly bool _enableTextureCache = true;
-
-    /// <summary>
-    /// 游戏循环线程，用于管理渲染循环.
-    /// </summary>
-    private GameLoopThread _gameLoopThread;
-
-    /// <summary>
-    /// 标记当前是否在 NoGC 区域中.
-    /// </summary>
-    private volatile bool _isInNoGCRegion;
-
-    /// <summary>
-    /// 帧计时秒表.
-    /// </summary>
-    private readonly Stopwatch _frameStopwatch = new Stopwatch();
-
-    /// <summary>
-    /// 累计运行时间.
-    /// </summary>
-    private TimeSpan _totalTime = TimeSpan.Zero;
-
-    /// <summary>
-    /// 上一帧的时间戳.
-    /// </summary>
-    private TimeSpan _lastFrameTime = TimeSpan.Zero;
-
-    /// <summary>
-    /// 当前帧率（使用指数移动平均平滑处理）.
-    /// </summary>
-    private double _currentFrameRate = 60.0;
-
-    /// <summary>
-    /// 缓存的描边画刷.
-    /// </summary>
-    private ID2D1SolidColorBrush _cachedOutlineBrush;
-
-    /// <summary>
-    /// 可重用的 Vector2 实例（减少 GC 分配）.
-    /// </summary>
-    private Vector2 _reusableVector2;
-
-    /// <summary>
-    /// 可重用的 Matrix3x2 实例（减少 GC 分配）.
-    /// </summary>
-    private Matrix3x2 _reusableMatrix;
-
-    /// <summary>
-    /// 预计算的 8 方向描边偏移量（上下左右 + 四个对角线）.
-    /// 确保笔画转折点也有描边覆盖，避免马赛克感.
-    /// </summary>
-    private static readonly Vector2[] _outlineOffsets;
-
-    /// <summary>
-    /// 透明背景色（用于清屏）.
-    /// </summary>
-    private static readonly Color4 _clearColor;
-
-    /// <summary>
-    /// 🚀 GC 优化：预分配快照数组，避免每帧 ToArray() 分配.
-    /// 每层一个数组，容量动态调整.
-    /// </summary>
-    private readonly DanmakuDirectXRenderItem[][] _renderSnapshots;
-
-    private readonly int _ownerThread;
-
-    private bool _ownedDisposed;
-
-    private bool _rebuilding;
-
-    private uint _rebuildOrdinal;
-
-    private uint _rebuildTargetMs;
-
-    private TimeSpan _rebuildTotal;
-
-    /// <summary>
-    /// 画布宽度（物理像素）.
-    /// </summary>
-    public float CanvasWidth { get; private set; }
-
-    /// <summary>
-    /// 画布高度（物理像素）.
-    /// </summary>
-    public float CanvasHeight { get; private set; }
-
-    /// <summary>
-    /// 是否启用调试模式.
-    /// </summary>
-    public bool DebugMode { get; set; }
-
     internal DanmakuDirectXRender(SwapChainPanel swapChainPanel, FrameworkElement container, DanmakuConfiguration initialConfig = null)
     {
-        throw new InvalidOperationException("Native resources require CoreResourceOwner");
-    }
+        _swapChainPanel = swapChainPanel ?? throw new ArgumentNullException(nameof(swapChainPanel));
+        _scale = (float)(swapChainPanel.XamlRoot?.RasterizationScale ?? 1.0);
+        _dpi = 96.0f * _scale; // 超采样 DPI
 
-    internal DanmakuDirectXRender(DirectXResourceManager resources, CoreSurfaceSize size)
-    {
-        _ownerThread = Environment.CurrentManagedThreadId;
-        _resourceManager = resources;
-        _configState = DanmakuConfigurationState.FromConfiguration(DanmakuConfiguration.CreateDefault());
-        _renderLayerList = new RenderLayer[6];
-        _renderSnapshots = new DanmakuDirectXRenderItem[_renderLayerList.Length][];
-        for (uint num = 0u; num < _renderLayerList.Length; num++)
+        // 逻辑像素尺寸
+        CanvasWidth = (float)_swapChainPanel.ActualWidth * _scale;
+        CanvasHeight = (float)_swapChainPanel.ActualHeight * _scale;
+
+        // 初始化配置状态（使用传入的配置或默认配置）
+        var config = initialConfig ?? DanmakuConfiguration.CreateDefault();
+        _configState = DanmakuConfigurationState.FromConfiguration(config);
+        // 确保滚动速度使用正确的 scale
+        if (config.RollingSpeedBase.HasValue)
         {
-            _renderLayerList[num] = new RenderLayer(num, num == 4 || num == 5);
-            _renderSnapshots[num] = new DanmakuDirectXRenderItem[128];
+            _configState.RollingSpeed = (float)(config.RollingSpeedBase.Value * 0.02f * _scale);
         }
 
-        ResizeOwned(size);
-    }
+        Logger.Log($"Initialize: LogicalSize={CanvasWidth}x{CanvasHeight}, Scale={_scale}, DPI={_dpi}");
 
-    /// <summary>
-    /// 静态构造函数，初始化静态字段.
-    /// </summary>
-    static DanmakuDirectXRender()
-    {
-        _outlineOffsets = new Vector2[8];
-        _clearColor = new Color4(0f, 0f, 0f, 0f);
-        _outlineOffsets[0] = new Vector2(-1f, 0f);
-        _outlineOffsets[1] = new Vector2(1f, 0f);
-        _outlineOffsets[2] = new Vector2(0f, -1f);
-        _outlineOffsets[3] = new Vector2(0f, 1f);
-        _outlineOffsets[4] = new Vector2(-1f, -1f);
-        _outlineOffsets[5] = new Vector2(1f, -1f);
-        _outlineOffsets[6] = new Vector2(-1f, 1f);
-        _outlineOffsets[7] = new Vector2(1f, 1f);
+        // 🚀 优化 #5：纹理缓存 + 自动清理
+        // 策略：弹幕在屏幕上时使用缓存，消失后立即释放
+        // 优点：保留性能优势，同时避免内存累积
+        _enableTextureCache = true;
+
+        // 初始化 DirectX 资源管理器
+        _resourceManager = new DirectXResourceManager(_swapChainPanel, _scale);
+
+        // 订阅资源管理器事件
+        _resourceManager.ScaleChanged += OnResourceManagerScaleChanged;
+        _resourceManager.SizeChanged += OnResourceManagerSizeChanged;
+
+        uint layerCount = DanmakuDefaultLayerDef.DefaultLayerCount;
+        _renderLayerList = new RenderLayer[layerCount];
+        for (uint i = 0; i < layerCount; i++)
+        {
+            _renderLayerList[i] = new RenderLayer(i, i == DanmakuDefaultLayerDef.AdvancedLayerId || i == DanmakuDefaultLayerDef.SubtitleLayerId);
+            if (CanvasHeight >= 1f)
+            {
+                _renderLayerList[i].UpdateYSlotManagerLength((uint)CanvasHeight, _configState.RollingAreaRatio);
+            }
+        }
+
+        // 🚀 GC 优化：预分配快照数组，避免每帧 ToArray()
+        _renderSnapshots = new DanmakuDirectXRenderItem[layerCount][];
+        for (int i = 0; i < layerCount; i++)
+        {
+            _renderSnapshots[i] = new DanmakuDirectXRenderItem[128]; // 初始容量
+        }
+
+        // 🚀 混合渲染架构：
+        // 策略：CompositionTarget.Rendering 提供渲染时机，GameLoopThread 执行实际渲染
+        // 优点：
+        // - 渲染时机与系统完美同步（避免卡顿）
+        // - 渲染在专用线程执行（避免 UI 线程阻塞）
+        // - 不需要手动 vsync 等待
+        _frameStopwatch.Start();
+
+        // 创建游戏循环线程（用于渲染）
+        _gameLoopThread = new GameLoopThread(_swapChainPanel, this);
+
+        // 订阅 CompositionTarget.Rendering 作为渲染时机信号
+        CompositionTarget.Rendering += OnRenderingSignal;
+
+        Logger.Log("DanmakuDirectXRender is created (Hybrid Rendering Mode)");
     }
 
     /// <summary>
@@ -221,102 +85,95 @@ internal sealed class DanmakuDirectXRender : IDisposable, IGameLoopClient
     /// <param name="config">新的配置（只有非空值会被应用）.</param>
     public void UpdateConfiguration(DanmakuConfiguration config)
     {
-        VerifyRenderOwner();
         if (config == null)
-        {
             return;
-        }
 
-        _configState.ApplyConfiguration(config, _scale, (float rollingAreaRatio) =>
-        {
-            if (_renderLayerList != null)
+        // 应用配置，传入回调用于更新 Y 轴槽管理器
+        _configState.ApplyConfiguration(
+            config,
+            _scale,
+            rollingAreaRatio =>
             {
-                for (int i = 0; i < _renderLayerList.Length; i++)
+                // 当滚动区域比例变化时，更新所有层的 Y 轴槽管理器
+                if (_renderLayerList != null)
                 {
-                    _renderLayerList[i].UpdateYSlotManagerLength((uint)CanvasHeight, rollingAreaRatio);
+                    for (int i = 0; i < _renderLayerList.Length; i++)
+                    {
+                        _renderLayerList[i].UpdateYSlotManagerLength((uint)CanvasHeight, rollingAreaRatio);
+                    }
                 }
-            }
-        });
-        Logger.Log("Configuration updated");
+            });
+
+        Logger.Log($"Configuration updated");
     }
 
     /// <summary>
     /// CompositionTarget.Rendering 事件处理器（仅作为时机信号，不执行渲染）.
     /// 这个方法在 UI 线程上调用，非常快速，立即将渲染任务委托给 GameLoopThread.
     /// </summary>
-    private void OnRenderingSignal(object sender, object e)
+    private void OnRenderingSignal(object? sender, object e)
     {
-        if (!_isPaused && !_isStopped && !_isRendering)
+        // 快速检查：避免重复调度
+        if (_isPaused || _isStopped || _isRendering)
         {
-            _gameLoopThread?.RunAsync(RenderFrame);
+            return;
         }
+
+        // 将实际渲染工作委托给 GameLoopThread
+        // 这样既能利用 CompositionTarget.Rendering 的最佳时机，又不阻塞 UI 线程
+        _ = _gameLoopThread?.RunAsync(RenderFrame);
     }
 
-    private void OnResourceManagerScaleChanged(object sender, float scale)
+    private void OnResourceManagerScaleChanged(object? sender, float scale)
     {
         _scale = scale;
-        _dpi = 96f * _scale;
+        _dpi = 96.0f * _scale;
         CanvasWidth = _resourceManager.CanvasWidth;
         CanvasHeight = _resourceManager.CanvasHeight;
+
         Logger.Log($"Scale changed: {_scale}, DPI={_dpi}, Canvas={CanvasWidth}x{CanvasHeight}");
     }
 
-    private void OnResourceManagerSizeChanged(object sender, (double Width, double Height) size)
+    private void OnResourceManagerSizeChanged(object? sender, (double Width, double Height) size)
     {
-        if (_renderLayerList != null)
+        if (_renderLayerList is null)
         {
-            CanvasWidth = _resourceManager.CanvasWidth;
-            CanvasHeight = _resourceManager.CanvasHeight;
-            for (int i = 0; i < _renderLayerList.Length; i++)
-            {
-                _renderLayerList[i].UpdateYSlotManagerLength((uint)CanvasHeight, _configState.RollingAreaRatio);
-            }
-
-            Logger.Log($"Size changed: Canvas={CanvasWidth}x{CanvasHeight}");
+            return;
         }
+
+        CanvasWidth = _resourceManager.CanvasWidth;
+        CanvasHeight = _resourceManager.CanvasHeight;
+
+        for (int i = 0; i < _renderLayerList.Length; i++)
+        {
+            _renderLayerList[i].UpdateYSlotManagerLength((uint)CanvasHeight, _configState.RollingAreaRatio);
+        }
+
+        Logger.Log($"Size changed: Canvas={CanvasWidth}x{CanvasHeight}");
     }
 
     public void RenderDanmakuItem(uint layerId, DanmakuItem danmakuItem)
     {
-        PrepareDanmakuItem(layerId, danmakuItem, danmakuItem);
-    }
-
-    internal void PrepareDanmakuItem(uint layerId, DanmakuItem preparation, DanmakuItem live, float? capturedFontSize = null)
-    {
-        VerifyRenderOwner();
-        if (_resourceManager.D2DContext == null || _isStopped || CanvasWidth <= 0f)
+        if (_resourceManager.D2DContext == null || _isStopped || CanvasWidth <= 0)
         {
             return;
         }
 
         if (layerId >= _renderLayerList.Length)
         {
-            throw new ArgumentOutOfRangeException("layerId", $"Max layer count: {_renderLayerList.Length}");
-        }
-
-        if (string.IsNullOrEmpty(preparation.Text))
-        {
-            return;
+            throw new ArgumentOutOfRangeException(nameof(layerId), $"Max layer count: {_renderLayerList.Length}");
         }
 
         DanmakuYSlotManager ySlotManager = _renderLayerList[layerId].YSlotManager;
-        uint? deterministicOrdinal = (_rebuilding ? new uint?(_rebuildOrdinal++) : ((uint?)null));
-        uint ageMs = (_rebuilding ? (_rebuildTargetMs - preparation.StartMs) : 0u);
-        if (_rebuilding && (preparation.Mode == DanmakuMode.Top || preparation.Mode == DanmakuMode.Bottom) && (float)ageMs > ((preparation.DurationMs != 0) ? ((float)preparation.DurationMs) : DefaultBottomAndTopDurationMs))
-        {
-            return;
-        }
 
-        DanmakuDirectXRenderItem renderItem = null;
-        IDWriteTextLayout textLayout = null;
+        // 🚀 对象池优化：从对象池租用 RenderItem
+        DanmakuDirectXRenderItem? renderItem = null;
+        IDWriteTextLayout? textLayout = null;
         bool addedToRenderList = false;
+
         try
         {
-            renderItem = _resourceManager.ObjectPool.RentRenderItem(preparation);
-            if (capturedFontSize.HasValue)
-            {
-                renderItem.FontSize = capturedFontSize.Value;
-            }
+            renderItem = _resourceManager.ObjectPool.RentRenderItem(danmakuItem);
 
             if (renderItem.Item.Mode == DanmakuMode.Unknown)
             {
@@ -324,56 +181,69 @@ internal sealed class DanmakuDirectXRender : IDisposable, IGameLoopClient
                 return;
             }
 
-            if (!_configState.AutoControlDensity && _configState.RollingDensity > 0 && renderItem.Item.Mode == DanmakuMode.Rolling && _renderLayerList[layerId].RenderList.Count >= _configState.RollingDensity)
+            if (!_configState.AutoControlDensity && _configState.RollingDensity > 0 && renderItem.Item.Mode == DanmakuMode.Rolling &&
+                _renderLayerList[layerId].RenderList.Count >= _configState.RollingDensity)
             {
                 return;
             }
 
+            // Create text format - 使用缓存
             bool isBold = renderItem.Item.IsBold ?? _configState.IsTextBold;
-            float fontSize = (float)((double)(renderItem.FontSize * _scale) * _configState.FontSizeScale);
-            string fontFamily = (string.IsNullOrWhiteSpace(renderItem.Item.FontFamilyName) ? _configState.FontFamilyName : renderItem.Item.FontFamilyName);
-            IDWriteTextFormat textFormat = GetOrCreateTextFormat(fontFamily, fontSize, isBold);
-            textLayout = _resourceManager.DWriteFactory.CreateTextLayout(renderItem.Item.Text, textFormat, CanvasWidth - 24f, CanvasHeight);
-            TextMetrics metrics = textLayout.Metrics;
-            renderItem.Width = metrics.Width + 8f;
-            renderItem.Height = metrics.Height;
+            // Adjust font size
+            float fontSize = (float)(renderItem.FontSize * _scale * _configState.FontSizeScale);
+
+            string fontFamily = string.IsNullOrWhiteSpace(renderItem.Item.FontFamilyName) ? _configState.FontFamilyName : renderItem.Item.FontFamilyName;
+            var textFormat = GetOrCreateTextFormat(fontFamily, fontSize, isBold);
+
+            // Create text layout
+            textLayout = _resourceManager.DWriteFactory.CreateTextLayout(
+                renderItem.Item.Text,
+                textFormat,
+                (CanvasWidth) - 24f,
+                CanvasHeight);
+
+            var textMetrics = textLayout.Metrics;
+            renderItem.Width = textMetrics.Width + 8f;
+            renderItem.Height = textMetrics.Height;
+
             if (renderItem.Item.HasOutline)
             {
                 renderItem.Height += renderItem.Item.OutlineSize;
             }
 
-            if (renderItem.Width <= 0f || renderItem.Height <= 0f || (_maxDanmakuSize > 0 && (renderItem.Width >= (float)_maxDanmakuSize || renderItem.Height >= (float)_maxDanmakuSize)))
+            if (renderItem.Width <= 0 || renderItem.Height <= 0)
             {
                 return;
             }
 
-            float ageOffset = (float)ageMs * AdjustRollingSpeedByWidth(_configState.RollingSpeed, renderItem.Width);
-            if (_rebuilding && ((preparation.Mode == DanmakuMode.Rolling && (double)ageOffset > (double)CanvasWidth + (double)renderItem.Width * 1.2) || (preparation.Mode == DanmakuMode.ReverseRolling && ageOffset >= CanvasWidth + renderItem.Width)))
+            if (_maxDanmakuSize > 0 && (renderItem.Width >= _maxDanmakuSize || renderItem.Height >= _maxDanmakuSize))
             {
                 return;
             }
 
             renderItem.TextLayout = textLayout;
-            renderItem.TextFormat = textFormat;
-            textLayout = null;
+            renderItem.TextFormat = textFormat!;
+            textLayout = null;  // 所有权转移到 renderItem
+
+            // Calculate initial position
             switch (renderItem.Item.Mode)
             {
                 case DanmakuMode.Rolling:
-                    renderItem.NeedToReleaseYSlot = ySlotManager.GetY(renderItem.Id, (uint)renderItem.Height, out var yRolling, deterministicOrdinal);
+                    renderItem.NeedToReleaseYSlot = ySlotManager.GetY(renderItem.Id, (uint)renderItem.Height, out uint yRolling);
                     renderItem.StartX = CanvasWidth;
                     renderItem.StartY = yRolling;
                     break;
                 case DanmakuMode.Bottom:
-                    renderItem.NeedToReleaseYSlot = ySlotManager.GetY(renderItem.Id, (uint)renderItem.Height, out var yBottom, deterministicOrdinal);
+                    renderItem.NeedToReleaseYSlot = ySlotManager.GetY(renderItem.Id, (uint)renderItem.Height, out uint yBottom);
                     renderItem.StartY = yBottom;
                     break;
                 case DanmakuMode.Top:
-                    renderItem.NeedToReleaseYSlot = ySlotManager.GetY(renderItem.Id, (uint)renderItem.Height, out var yTop, deterministicOrdinal);
+                    renderItem.NeedToReleaseYSlot = ySlotManager.GetY(renderItem.Id, (uint)renderItem.Height, out uint yTop);
                     renderItem.StartY = yTop;
                     break;
                 case DanmakuMode.ReverseRolling:
-                    renderItem.NeedToReleaseYSlot = ySlotManager.GetY(renderItem.Id, (uint)renderItem.Height, out var yReverse, deterministicOrdinal);
-                    renderItem.StartX = 0f - renderItem.Width;
+                    renderItem.NeedToReleaseYSlot = ySlotManager.GetY(renderItem.Id, (uint)renderItem.Height, out uint yReverse);
+                    renderItem.StartX = -renderItem.Width;
                     renderItem.StartY = yReverse;
                     break;
                 case DanmakuMode.Advanced:
@@ -381,70 +251,30 @@ internal sealed class DanmakuDirectXRender : IDisposable, IGameLoopClient
                     break;
             }
 
+            renderItem.X = renderItem.StartX;
+
             if (_configState.AutoControlDensity && renderItem.Item.AllowDensityControl && !renderItem.NeedToReleaseYSlot)
             {
                 return;
             }
 
-            renderItem.X = renderItem.StartX;
-            if (_rebuilding)
-            {
-                renderItem.FirstRenderTime = _rebuildTotal - TimeSpan.FromMilliseconds(ageMs, 0L);
-                renderItem.IsFirstRenderTimeSet = true;
-                if (preparation.Mode == DanmakuMode.Rolling)
-                {
-                    renderItem.X -= ageOffset;
-                }
-
-                if (preparation.Mode == DanmakuMode.ReverseRolling)
-                {
-                    renderItem.X += ageOffset;
-                }
-
-                bool pastReleaseThreshold;
-                if (preparation.Mode == DanmakuMode.Rolling)
-                {
-                    pastReleaseThreshold = renderItem.X < CanvasWidth - renderItem.Width - 48f;
-                }
-                else if (preparation.Mode == DanmakuMode.ReverseRolling)
-                {
-                    pastReleaseThreshold = renderItem.X > 48f;
-                }
-                else
-                {
-                    pastReleaseThreshold = false;
-                }
-
-                if (pastReleaseThreshold && renderItem.NeedToReleaseYSlot)
-                {
-                    ySlotManager.ReleaseYSlot(renderItem.Id, (uint)renderItem.StartY);
-                    renderItem.NeedToReleaseYSlot = false;
-                }
-            }
-
             lock (_renderLayerList[layerId].RenderList)
             {
-                renderItem.Item = live;
                 _renderLayerList[layerId].RenderList.Add(renderItem);
-                addedToRenderList = true;
+                addedToRenderList = true;  // 标记已添加
             }
         }
         catch (Exception ex)
         {
-            if (_ownerThread != 0)
-            {
-                throw;
-            }
-
-            Logger.Log("Error rendering danmaku: " + ex.Message);
+            Logger.Log($"Error rendering danmaku: {ex.Message}");
         }
         finally
         {
-            if (textLayout != null)
-            {
-                textLayout.Dispose();
-            }
+            // 🔧 确保资源清理
+            // 如果 textLayout 还没有转移给 renderItem，需要 Dispose
+            textLayout?.Dispose();
 
+            // 如果 renderItem 没有添加到渲染列表，需要归还
             if (renderItem != null && !addedToRenderList)
             {
                 _resourceManager.ObjectPool.ReturnRenderItem(renderItem);
@@ -454,19 +284,22 @@ internal sealed class DanmakuDirectXRender : IDisposable, IGameLoopClient
 
     private void CalculateAdvancedPosition(DanmakuDirectXRenderItem renderItem)
     {
+        // Similar logic to original implementation
         if (renderItem.Item.AlignmentMode == DanmakuAlignmentMode.Default)
         {
-            renderItem.StartX = ((renderItem.Item.StartX > 1f) ? renderItem.Item.StartX : (renderItem.Item.StartX * CanvasWidth));
-            renderItem.StartY = ((renderItem.Item.StartY > 1f) ? renderItem.Item.StartY : (renderItem.Item.StartY * CanvasHeight));
-            renderItem.EndX = ((renderItem.Item.EndX > 1f) ? renderItem.Item.EndX : (renderItem.Item.EndX * CanvasWidth));
-            renderItem.EndY = ((renderItem.Item.EndY > 1f) ? renderItem.Item.EndY : (renderItem.Item.EndY * CanvasHeight));
+            renderItem.StartX = renderItem.Item.StartX > 1.0f ? renderItem.Item.StartX : renderItem.Item.StartX * CanvasWidth;
+            renderItem.StartY = renderItem.Item.StartY > 1.0f ? renderItem.Item.StartY : renderItem.Item.StartY * CanvasHeight;
+            renderItem.EndX = renderItem.Item.EndX > 1.0f ? renderItem.Item.EndX : renderItem.Item.EndX * CanvasWidth;
+            renderItem.EndY = renderItem.Item.EndY > 1.0f ? renderItem.Item.EndY : renderItem.Item.EndY * CanvasHeight;
+
+            // Apply anchor mode adjustments
             switch (renderItem.Item.AnchorMode)
             {
                 case DanmakuAlignmentMode.LowerCenter:
                 case DanmakuAlignmentMode.MiddleCenter:
                 case DanmakuAlignmentMode.UpperCenter:
-                    renderItem.StartX -= renderItem.Width / 2f;
-                    renderItem.EndX -= renderItem.Width / 2f;
+                    renderItem.StartX -= renderItem.Width / 2;
+                    renderItem.EndX -= renderItem.Width / 2;
                     break;
                 case DanmakuAlignmentMode.LowerRight:
                 case DanmakuAlignmentMode.MiddleRight:
@@ -487,54 +320,78 @@ internal sealed class DanmakuDirectXRender : IDisposable, IGameLoopClient
                 case DanmakuAlignmentMode.MiddleLeft:
                 case DanmakuAlignmentMode.MiddleCenter:
                 case DanmakuAlignmentMode.MiddleRight:
-                    renderItem.StartY -= renderItem.Height / 2f;
-                    renderItem.EndY -= renderItem.Height / 2f;
+                    renderItem.StartY -= renderItem.Height / 2;
+                    renderItem.EndY -= renderItem.Height / 2;
                     break;
             }
         }
         else
         {
-            if (renderItem.Item.AlignmentMode == DanmakuAlignmentMode.LowerLeft || renderItem.Item.AlignmentMode == DanmakuAlignmentMode.MiddleLeft || renderItem.Item.AlignmentMode == DanmakuAlignmentMode.UpperLeft)
+            // Alignment mode based positioning
+            if (renderItem.Item.AlignmentMode == DanmakuAlignmentMode.LowerLeft ||
+                renderItem.Item.AlignmentMode == DanmakuAlignmentMode.MiddleLeft ||
+                renderItem.Item.AlignmentMode == DanmakuAlignmentMode.UpperLeft)
             {
                 renderItem.StartX = renderItem.Item.MarginLeft;
             }
-            else if (renderItem.Item.AlignmentMode == DanmakuAlignmentMode.LowerCenter || renderItem.Item.AlignmentMode == DanmakuAlignmentMode.MiddleCenter || renderItem.Item.AlignmentMode == DanmakuAlignmentMode.UpperCenter)
+            else if (renderItem.Item.AlignmentMode == DanmakuAlignmentMode.LowerCenter ||
+                     renderItem.Item.AlignmentMode == DanmakuAlignmentMode.MiddleCenter ||
+                     renderItem.Item.AlignmentMode == DanmakuAlignmentMode.UpperCenter)
             {
-                renderItem.StartX = (CanvasWidth - renderItem.Width) / 2f;
+                renderItem.StartX = (CanvasWidth - renderItem.Width) / 2;
             }
-            else if (renderItem.Item.AlignmentMode == DanmakuAlignmentMode.LowerRight || renderItem.Item.AlignmentMode == DanmakuAlignmentMode.MiddleRight || renderItem.Item.AlignmentMode == DanmakuAlignmentMode.UpperRight)
+            else if (renderItem.Item.AlignmentMode == DanmakuAlignmentMode.LowerRight ||
+                     renderItem.Item.AlignmentMode == DanmakuAlignmentMode.MiddleRight ||
+                     renderItem.Item.AlignmentMode == DanmakuAlignmentMode.UpperRight)
             {
-                renderItem.StartX = CanvasWidth - renderItem.Width - (float)renderItem.Item.MarginRight;
+                renderItem.StartX = CanvasWidth - renderItem.Width - renderItem.Item.MarginRight;
             }
 
-            if (renderItem.Item.AlignmentMode == DanmakuAlignmentMode.LowerLeft || renderItem.Item.AlignmentMode == DanmakuAlignmentMode.LowerCenter || renderItem.Item.AlignmentMode == DanmakuAlignmentMode.LowerRight)
+            if (renderItem.Item.AlignmentMode == DanmakuAlignmentMode.LowerLeft ||
+                renderItem.Item.AlignmentMode == DanmakuAlignmentMode.LowerCenter ||
+                renderItem.Item.AlignmentMode == DanmakuAlignmentMode.LowerRight)
             {
-                renderItem.StartY = CanvasHeight - renderItem.Height - (float)renderItem.Item.MarginBottom;
+                renderItem.StartY = CanvasHeight - renderItem.Height - renderItem.Item.MarginBottom;
             }
-            else if (renderItem.Item.AlignmentMode == DanmakuAlignmentMode.MiddleLeft || renderItem.Item.AlignmentMode == DanmakuAlignmentMode.MiddleCenter || renderItem.Item.AlignmentMode == DanmakuAlignmentMode.MiddleRight)
+            else if (renderItem.Item.AlignmentMode == DanmakuAlignmentMode.MiddleLeft ||
+                     renderItem.Item.AlignmentMode == DanmakuAlignmentMode.MiddleCenter ||
+                     renderItem.Item.AlignmentMode == DanmakuAlignmentMode.MiddleRight)
             {
-                renderItem.StartY = (CanvasHeight - renderItem.Height) / 2f;
+                renderItem.StartY = (CanvasHeight - renderItem.Height) / 2;
             }
             else
             {
-                renderItem.StartY = 0f;
+                renderItem.StartY = 0;
             }
 
             renderItem.EndX = renderItem.StartX;
             renderItem.EndY = renderItem.StartY;
         }
 
-        renderItem.TranslationSpeedX = ((renderItem.Item.TranslationDurationMs != 0) ? ((renderItem.EndX - renderItem.StartX) / (float)renderItem.Item.TranslationDurationMs) : 0f);
-        renderItem.TranslationSpeedY = ((renderItem.Item.TranslationDurationMs != 0) ? ((renderItem.EndY - renderItem.StartY) / (float)renderItem.Item.TranslationDurationMs) : 0f);
+        renderItem.TranslationSpeedX = renderItem.Item.TranslationDurationMs > 0 ?
+            (renderItem.EndX - renderItem.StartX) / renderItem.Item.TranslationDurationMs : 0;
+        renderItem.TranslationSpeedY = renderItem.Item.TranslationDurationMs > 0 ?
+            (renderItem.EndY - renderItem.StartY) / renderItem.Item.TranslationDurationMs : 0;
     }
 
     private void UpdateDanmaku(TimeSpan elapsedTime, TimeSpan totalTime)
     {
         float elapsedMs = (float)elapsedTime.TotalMilliseconds;
         UpdatePerformanceStats(elapsedTime);
-        for (uint num = 0u; num < _renderLayerList.Length; num++)
+
+        // 如果启用并行更新且弹幕数量较多，使用并行处理
+        if (_configState.EnableParallelUpdate)
         {
-            UpdateLayerDanmaku(num, elapsedMs, totalTime);
+            // 并行处理每一层
+            System.Threading.Tasks.Parallel.For(0, _renderLayerList.Length, layerId => UpdateLayerDanmaku((uint)layerId, elapsedMs, totalTime));
+        }
+        else
+        {
+            // 顺序处理（默认）
+            for (uint layerId = 0; layerId < _renderLayerList.Length; layerId++)
+            {
+                UpdateLayerDanmaku(layerId, elapsedMs, totalTime);
+            }
         }
     }
 
@@ -543,223 +400,197 @@ internal sealed class DanmakuDirectXRender : IDisposable, IGameLoopClient
     /// </summary>
     private void UpdateLayerDanmaku(uint layerId, float elapsedMs, TimeSpan totalTime)
     {
+        // 关键修复：在更新前检查停止标志，避免在 UI 事件期间继续处理
         if (_isStopped)
-        {
             return;
-        }
 
         DanmakuYSlotManager ySlotManager = _renderLayerList[layerId].YSlotManager;
         List<DanmakuDirectXRenderItem> renderList = _renderLayerList[layerId].RenderList;
+
         lock (renderList)
         {
-            int num = renderList.Count - 1;
-            while (num >= 0 && !_isStopped)
+            for (int i = renderList.Count - 1; i >= 0; i--)
             {
-                DanmakuDirectXRenderItem renderItem = renderList[num];
+                // 每次迭代都检查停止标志
+                if (_isStopped)
+                    return;
+
+                var renderItem = renderList[i];
                 if (!renderItem.IsFirstRenderTimeSet)
                 {
                     renderItem.FirstRenderTime = totalTime;
                     renderItem.IsFirstRenderTimeSet = true;
                 }
 
-                float ageMs = (float)(totalTime - renderItem.FirstRenderTime).TotalMilliseconds;
-                bool shouldRemove = false;
+                float durationMs = (float)(totalTime - renderItem.FirstRenderTime).TotalMilliseconds;
+                bool removeItem = false;
+
                 switch (renderItem.Item.Mode)
                 {
                     case DanmakuMode.Rolling:
-                        if (!_isPaused || _rebuilding)
+                        if (!_isPaused)
                         {
                             renderItem.X -= elapsedMs * AdjustRollingSpeedByWidth(_configState.RollingSpeed, renderItem.Width);
                         }
-
-                        if (renderItem.NeedToReleaseYSlot && renderItem.X < CanvasWidth - renderItem.Width - 48f)
+                        if (renderItem.NeedToReleaseYSlot && renderItem.X < CanvasWidth - renderItem.Width - 48)
                         {
                             ySlotManager.ReleaseYSlot(renderItem.Id, (uint)renderItem.StartY);
                             renderItem.NeedToReleaseYSlot = false;
                         }
-
-                        if ((double)renderItem.X < (double)(0f - renderItem.Width) * 1.2)
+                        if (renderItem.X < (-renderItem.Width * 1.2))
                         {
-                            shouldRemove = true;
+                            removeItem = true;
                         }
-
                         break;
+
                     case DanmakuMode.Bottom:
                     case DanmakuMode.Top:
-                    {
-                        renderItem.X = (CanvasWidth - renderItem.Width) / 2f;
-                        float durationMs = ((renderItem.Item.DurationMs != 0) ? ((float)renderItem.Item.DurationMs) : DefaultBottomAndTopDurationMs);
-                        if (ageMs > durationMs)
+                        renderItem.X = (CanvasWidth - renderItem.Width) / 2;
+                        float maxDurationMs = renderItem.Item.DurationMs > 0 ? renderItem.Item.DurationMs : DefaultBottomAndTopDurationMs;
+                        if (durationMs > maxDurationMs)
                         {
-                            shouldRemove = true;
+                            removeItem = true;
                             if (renderItem.NeedToReleaseYSlot)
                             {
                                 ySlotManager.ReleaseYSlot(renderItem.Id, (uint)renderItem.StartY);
                             }
                         }
-
                         break;
-                    }
 
                     case DanmakuMode.ReverseRolling:
-                        if (!_isPaused || _rebuilding)
+                        if (!_isPaused)
                         {
                             renderItem.X += elapsedMs * AdjustRollingSpeedByWidth(_configState.RollingSpeed, renderItem.Width);
                         }
-
                         if (renderItem.NeedToReleaseYSlot && renderItem.X > 48f)
                         {
                             ySlotManager.ReleaseYSlot(renderItem.Id, (uint)renderItem.StartY);
                             renderItem.NeedToReleaseYSlot = false;
                         }
-
                         if (renderItem.X >= CanvasWidth)
                         {
-                            shouldRemove = true;
+                            removeItem = true;
                         }
-
                         break;
                 }
 
-                if (shouldRemove)
+                if (removeItem)
                 {
-                    TextureCacheKey textureCacheKey = GetTextureCacheKey(renderItem);
-                    _resourceManager.ObjectPool.MarkTextureUnused(textureCacheKey);
+                    // 🚀 对象池优化：归还 RenderItem 到对象池
+                    var key = GetTextureCacheKey(renderItem);
+                    _resourceManager.ObjectPool.MarkTextureUnused(key);
                     _resourceManager.ObjectPool.ReturnRenderItem(renderItem);
-                    renderList.RemoveAt(num);
-                }
 
-                num--;
+                    renderList.RemoveAt(i);
+                }
             }
         }
     }
 
-    private void RenderDanmaku(bool sessionAlreadyOpen = false)
+    private void RenderDanmaku()
     {
-        VerifyRenderOwner();
-        using (_resourceManager.ObjectPool.Borrow())
+        // 关键修复：在渲染前再次检查状态，防止在 UI 事件处理期间访问资源
+        if (_resourceManager.D2DContext == null || CanvasWidth <= 0 || CanvasHeight <= 0 || _isStopped)
+            return;
+
+        try
         {
-            if (_resourceManager.D2DContext == null || CanvasWidth <= 0f || CanvasHeight <= 0f || _isStopped)
-            {
-                return;
-            }
+            _resourceManager.D2DContext.BeginDraw();
+            _resourceManager.D2DContext.Clear(_clearColor); // 🚀 优化：使用预分配的 Color4
 
-            try
-            {
-                if (!sessionAlreadyOpen)
-                {
-                    _resourceManager.D2DContext.BeginDraw();
-                }
-
-                _resourceManager.D2DContext.Clear(_clearColor);
-                int totalCount = DrawVisibleItems(DrawDanmakuText);
-                if (DebugMode)
-                {
-                    RenderDebugInfo(totalCount);
-                }
-
-                Result endDrawResult = (sessionAlreadyOpen ? Result.Ok : _resourceManager.D2DContext.EndDraw(out _, out _));
-                if (!endDrawResult.Failure)
-                {
-                    return;
-                }
-
-                if (_ownerThread != 0)
-                {
-                    endDrawResult.CheckError();
-                }
-
-                Logger.Log($"EndDraw failed: {endDrawResult}");
-                if (_resourceManager.D3DDevice != null)
-                {
-                    Result deviceRemovedReason = _resourceManager.D3DDevice.DeviceRemovedReason;
-                    if (deviceRemovedReason.Failure)
-                    {
-                        Logger.Log($"Device lost: {_resourceManager.D3DDevice.DeviceRemovedReason}");
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                if (_ownerThread != 0)
-                {
-                    throw;
-                }
-
-                Logger.Log("RenderDanmaku error: " + ex.Message);
-            }
-        }
-    }
-
-    internal int DrawVisibleItems(Action<DanmakuDirectXRenderItem, float, float> draw)
-    {
-        VerifyRenderOwner();
-        using (_resourceManager.ObjectPool.Borrow())
-        {
             int totalCount = 0;
-            for (uint layerId = 0u; layerId < _renderLayerList.Length; layerId++)
+
+            for (uint layerId = 0; layerId < _renderLayerList.Length; layerId++)
             {
                 if (!_renderLayerList[layerId].IsEnabled)
-                {
                     continue;
-                }
 
                 List<DanmakuDirectXRenderItem> renderList = _renderLayerList[layerId].RenderList;
                 if (renderList.Count == 0)
-                {
                     continue;
-                }
 
+                // 🚀 GC 优化：使用预分配数组替代 ToArray()，避免每帧分配
                 int count;
                 lock (renderList)
                 {
                     count = renderList.Count;
+
+                    // 如果预分配数组不够大，扩容（2倍增长）
                     if (_renderSnapshots[layerId].Length < count)
                     {
                         _renderSnapshots[layerId] = new DanmakuDirectXRenderItem[count * 2];
                     }
 
+                    // 快速复制到预分配数组（CopyTo 比 ToArray 快且无 GC）
                     renderList.CopyTo(_renderSnapshots[layerId], 0);
                 }
 
+                // 🎯 无锁渲染快照（不阻塞更新线程）
                 for (int i = 0; i < count; i++)
                 {
-                    DanmakuDirectXRenderItem renderItem = _renderSnapshots[layerId][i];
-                    if (!_isStopped && renderItem.IsFirstRenderTimeSet)
-                    {
-                        totalCount++;
-                        float x = renderItem.X;
-                        float y;
-                        switch (renderItem.Item.Mode)
-                        {
-                            case DanmakuMode.Rolling:
-                            case DanmakuMode.ReverseRolling:
-                                y = renderItem.StartY;
-                                break;
-                            case DanmakuMode.Bottom:
-                                y = Math.Max((_configState.NoOverlapSubtitle ? Math.Max(CanvasHeight - 100f, CanvasHeight * 0.8f) : CanvasHeight) - renderItem.Height - renderItem.StartY, 0f);
-                                y -= (float)renderItem.Item.MarginBottom;
-                                break;
-                            case DanmakuMode.Top:
-                                y = renderItem.StartY;
-                                break;
-                            default:
-                                y = 0f;
-                                break;
-                        }
+                    var renderItem = _renderSnapshots[layerId][i];
 
-                        draw(renderItem, x, y);
+                    if (_isStopped || !renderItem.IsFirstRenderTimeSet)
+                        continue;
+
+                    totalCount++;
+
+                    float x = renderItem.X;
+                    float y;
+
+                    switch (renderItem.Item.Mode)
+                    {
+                        case DanmakuMode.Rolling:
+                        case DanmakuMode.ReverseRolling:
+                            y = renderItem.StartY;
+                            break;
+
+                        case DanmakuMode.Bottom:
+                            y = Math.Max(
+                                (_configState.NoOverlapSubtitle ? Math.Max(CanvasHeight - 100f, CanvasHeight * 0.8f) : CanvasHeight) -
+                                renderItem.Height - renderItem.StartY, 0);
+                            y -= renderItem.Item.MarginBottom;
+                            break;
+
+                        case DanmakuMode.Top:
+                            y = renderItem.StartY;
+                            break;
+
+                        default:
+                            y = 0;
+                            break;
                     }
+
+                    // Draw danmaku
+                    DrawDanmakuText(renderItem, x, y);
                 }
             }
 
-            return totalCount;
+            // Debug info (仅在需要时)
+            if (DebugMode)
+            {
+                RenderDebugInfo(totalCount);
+            }
+
+            var result = _resourceManager.D2DContext.EndDraw(out _, out _);
+            if (result.Failure)
+            {
+                Logger.Log($"EndDraw failed: {result}");
+                // Device might be lost, try to recover on next frame
+                if (_resourceManager.D3DDevice != null && _resourceManager.D3DDevice.DeviceRemovedReason.Failure)
+                {
+                    Logger.Log($"Device lost: {_resourceManager.D3DDevice.DeviceRemovedReason}");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Log($"RenderDanmaku error: {ex.Message}");
         }
     }
 
     public void SetLayerRenderState(uint layerId, bool render)
     {
-        VerifyRenderOwner();
         if (_renderLayerList != null && layerId < _renderLayerList.Length)
         {
             _renderLayerList[layerId].IsEnabled = render;
@@ -768,7 +599,6 @@ internal sealed class DanmakuDirectXRender : IDisposable, IGameLoopClient
 
     public void ClearLayer(uint layerId)
     {
-        VerifyRenderOwner();
         if (_renderLayerList != null && layerId < _renderLayerList.Length)
         {
             _renderLayerList[layerId].Clear(_resourceManager.ObjectPool);
@@ -777,16 +607,15 @@ internal sealed class DanmakuDirectXRender : IDisposable, IGameLoopClient
 
     public void Clear()
     {
-        VerifyRenderOwner();
-        if (_renderLayerList != null)
-        {
-            for (int i = 0; i < _renderLayerList.Length; i++)
-            {
-                _renderLayerList[i].Clear(_resourceManager.ObjectPool);
-            }
+        if (_renderLayerList == null)
+            return;
 
-            _resourceManager.ObjectPool.ClearTextures();
+        for (int i = 0; i < _renderLayerList.Length; i++)
+        {
+            _renderLayerList[i].Clear(_resourceManager.ObjectPool);
         }
+
+        Debug.WriteLine("DanmakuDirectXRender is cleared");
     }
 
     public void Start()
@@ -794,84 +623,101 @@ internal sealed class DanmakuDirectXRender : IDisposable, IGameLoopClient
         _isStopped = false;
         _isPaused = false;
         _frameStopwatch.Start();
+
+        // 启动游戏循环调度器（用于渲染）
         _gameLoopThread?.StartDispatcher();
+
+        Debug.WriteLine("DanmakuDirectXRender is started (Hybrid Rendering Mode)");
     }
 
     public void Pause()
     {
         _isPaused = true;
         _frameStopwatch.Stop();
+        Debug.WriteLine("DanmakuDirectXRender is paused");
     }
 
     public void Stop()
     {
         _isStopped = true;
+
+        // 停止游戏循环调度器
         _gameLoopThread?.StopDispatcher();
+
         Clear();
         Logger.Log("DanmakuDirectXRender is stopped");
     }
 
     public void Dispose()
     {
-        if (_ownerThread != 0)
-        {
-            DisposeOwned();
-            return;
-        }
-
+        // 关键修复：先停止渲染循环，避免在 Dispose 期间继续访问资源
+        // 1. 立即停止渲染（设置标志位）
         _isStopped = true;
         _isPaused = true;
-        Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= OnRenderingSignal;
+
+        // 2. 取消订阅 CompositionTarget.Rendering
+        CompositionTarget.Rendering -= OnRenderingSignal;
+
+        // 3. 停止游戏循环线程
         _gameLoopThread?.Dispose();
         _gameLoopThread = null;
+
+        // 4. 等待当前帧完成（给一点时间让正在执行的 OnRendering 完成）
+        // 注意：不能用 Thread.Sleep，因为可能在 UI 线程
+        // 使用标志位 _isStopped 让 OnRendering 自己提前退出
+
+        // 5. 清理弹幕列表
         Clear();
+
+        // 6. 清理事件订阅
         if (_resourceManager != null)
         {
             _resourceManager.ScaleChanged -= OnResourceManagerScaleChanged;
             _resourceManager.SizeChanged -= OnResourceManagerSizeChanged;
         }
 
+        // 7. 清理 SwapChainPanel 引用（避免循环引用）
         if (_swapChainPanel != null)
         {
             _swapChainPanel = null;
         }
 
-        ID2D1SolidColorBrush cachedOutlineBrush = _cachedOutlineBrush;
-        if (cachedOutlineBrush != null)
-        {
-            cachedOutlineBrush.Dispose();
-        }
-
+        // 8. 清理缓存的描边画刷
+        _cachedOutlineBrush?.Dispose();
         _cachedOutlineBrush = null;
+
+        // 9. 清理调试渲染器
         _debugRenderer?.Dispose();
         _debugRenderer = null;
+
+        // 10. 最后释放资源管理器（包含 DirectX 资源）
         _resourceManager?.Dispose();
+
         Logger.Log("DanmakuDirectXRender is disposed");
     }
 
     private void RenderDebugInfo(int totalCount)
     {
-        if (CanvasWidth != 0f && _resourceManager != null)
+        if (CanvasWidth == 0 || _resourceManager == null)
         {
-            if (_debugRenderer == null)
-            {
-                _debugRenderer = new DebugRenderer(_resourceManager.D2DContext, _resourceManager.DWriteFactory);
-            }
-
-            DebugInfo debugInfo = new DebugInfo
-            {
-                BufferWidth = (int)CanvasWidth,
-                BufferHeight = (int)CanvasHeight,
-                LogicalWidth = _resourceManager.LogicalWidth,
-                LogicalHeight = _resourceManager.LogicalHeight,
-                ScaleX = _scale,
-                ScaleY = _scale,
-                DanmakuCount = totalCount,
-                RunningTime = _lastFrameTime,
-                FrameRate = _currentFrameRate,
-            };
-            _debugRenderer.RenderDebugInfo(debugInfo, _scale);
+            return;
         }
+
+        _debugRenderer ??= new DebugRenderer(_resourceManager.D2DContext, _resourceManager.DWriteFactory);
+        var debugInfo = new DebugInfo
+        {
+            BufferWidth = (int)CanvasWidth,
+            BufferHeight = (int)CanvasHeight,
+            LogicalWidth = _resourceManager.LogicalWidth,
+            LogicalHeight = _resourceManager.LogicalHeight,
+            ScaleX = _scale,
+            ScaleY = _scale,
+            DanmakuCount = totalCount,
+            RunningTime = _lastFrameTime, // 这里可以从外部传入总时间
+            FrameRate = _currentFrameRate,
+        };
+
+        _debugRenderer.RenderDebugInfo(debugInfo, _scale);
     }
 
     /// <summary>
@@ -879,12 +725,16 @@ internal sealed class DanmakuDirectXRender : IDisposable, IGameLoopClient
     /// </summary>
     private void UpdatePerformanceStats(TimeSpan elapsedTime)
     {
-        if (elapsedTime.TotalSeconds > 0.0)
+        // 使用传入的精确帧间隔时间计算帧率
+        if (elapsedTime.TotalSeconds > 0)
         {
-            double frameRate = 1.0 / elapsedTime.TotalSeconds;
-            _currentFrameRate = _currentFrameRate * 0.9 + frameRate * 0.1;
+            // 计算当前帧率（使用指数移动平均平滑处理）
+            var currentFps = 1.0 / elapsedTime.TotalSeconds;
+            _currentFrameRate = _currentFrameRate * 0.9 + currentFps * 0.1;
         }
     }
+
+    #region IGameLoopClient 实现
 
     /// <summary>
     /// 游戏循环启动时调用.
@@ -902,58 +752,75 @@ internal sealed class DanmakuDirectXRender : IDisposable, IGameLoopClient
         Logger.Log("Game loop thread stopped");
     }
 
+    #endregion
+
+    #region 混合渲染模式实现
+
     /// <summary>
     /// 渲染帧的主方法（在游戏循环线程上调用）.
     /// </summary>
     private void RenderFrame()
     {
-        if (_isRendering || _isPaused || _isStopped || _resourceManager.D2DContext == null)
+        if (_isRendering)
         {
             return;
         }
 
+        if (_isPaused || _isStopped || _resourceManager.D2DContext == null)
+        {
+            return;
+        }
+
+        // 设置重入保护标志
         _isRendering = true;
+
         try
         {
-            TimeSpan elapsed = _frameStopwatch.Elapsed;
-            TimeSpan frameTime = elapsed - _lastFrameTime;
-            _lastFrameTime = elapsed;
-            _totalTime += frameTime;
-            UpdatePerformanceStats(frameTime);
-            bool startedNoGCRegion = false;
+            var currentTime = _frameStopwatch.Elapsed;
+            var elapsedTime = currentTime - _lastFrameTime;
+            _lastFrameTime = currentTime;
+            _totalTime += elapsedTime;
+
+            // 更新性能统计
+            UpdatePerformanceStats(elapsedTime);
+
+            // 🚀 GC 优化：尝试进入 NoGC 区域以确保流畅渲染
+            var enteredNoGCRegion = false;
             if (!_isInNoGCRegion)
             {
                 try
                 {
-                    if (GC.TryStartNoGCRegion(30000000L, disallowFullBlockingGC: true))
+                    // 30MB 用于 Update + Render
+                    if (GC.TryStartNoGCRegion(30_000_000, true))
                     {
                         _isInNoGCRegion = true;
-                        startedNoGCRegion = true;
+                        enteredNoGCRegion = true;
                     }
                 }
                 catch
                 {
+                    // 忽略异常
                 }
             }
 
             try
             {
-                UpdateDanmaku(frameTime, _totalTime);
+                // 更新弹幕位置
+                UpdateDanmaku(elapsedTime, _totalTime);
+
+                // 渲染弹幕
                 RenderDanmaku();
-                Vortice.DXGI.IDXGISwapChain1 swapChain = _resourceManager.SwapChain;
-                Result? presentResult = ((swapChain != null) ? new Result?(swapChain.Present(1u, Vortice.DXGI.PresentFlags.None)) : ((Result?)null));
-                if (presentResult.HasValue)
+
+                var presentResult = _resourceManager.SwapChain?.Present(1, PresentFlags.None);
+                if (presentResult.HasValue && presentResult.Value.Failure)
                 {
-                    Result value = presentResult.Value;
-                    if (value.Failure)
-                    {
-                        Logger.Log($"Present failed: {presentResult.Value}");
-                    }
+                    Logger.Log($"Present failed: {presentResult.Value}");
                 }
             }
             finally
             {
-                if (startedNoGCRegion && _isInNoGCRegion)
+                // 确保退出 NoGC 区域
+                if (enteredNoGCRegion && _isInNoGCRegion)
                 {
                     try
                     {
@@ -969,7 +836,9 @@ internal sealed class DanmakuDirectXRender : IDisposable, IGameLoopClient
         }
         catch (Exception ex)
         {
-            Logger.Log("Render error: " + ex.Message);
+            Logger.Log($"Render error: {ex.Message}");
+
+            // 确保退出 NoGC 区域
             if (_isInNoGCRegion)
             {
                 try
@@ -978,8 +847,8 @@ internal sealed class DanmakuDirectXRender : IDisposable, IGameLoopClient
                 }
                 catch
                 {
+                    // 忽略
                 }
-
                 _isInNoGCRegion = false;
             }
         }
@@ -987,404 +856,9 @@ internal sealed class DanmakuDirectXRender : IDisposable, IGameLoopClient
         {
             _isRendering = false;
         }
+
+        // CompositionTarget.Rendering 会自动触发下一帧
     }
 
-    /// <summary>
-    /// 获取或创建文本格式（使用缓存提升性能）.
-    /// </summary>
-    /// <param name="fontFamily">字体名称.</param>
-    /// <param name="fontSize">字体大小.</param>
-    /// <param name="isBold">是否粗体.</param>
-    /// <returns>DirectWrite 文本格式.</returns>
-    private IDWriteTextFormat GetOrCreateTextFormat(string fontFamily, float fontSize, bool isBold)
-    {
-        string key = $"{fontFamily}_{fontSize:F1}_{isBold}";
-        lock (_resourceManager.CacheLock)
-        {
-            if (!_resourceManager.TextFormatCache.TryGetValue(key, out IDWriteTextFormat value))
-            {
-                value = _resourceManager.DWriteFactory.CreateTextFormat(fontFamily, isBold ? FontWeight.Bold : FontWeight.Normal, FontStyle.Normal, FontStretch.Normal, fontSize);
-                value.WordWrapping = WordWrapping.NoWrap;
-                _resourceManager.TextFormatCache[key] = value;
-            }
-
-            return value;
-        }
-    }
-
-    /// <summary>
-    /// 获取或创建画刷（使用缓存提升性能）.
-    /// </summary>
-    /// <param name="color">颜色.</param>
-    /// <returns>D2D1 纯色画刷.</returns>
-    private ID2D1SolidColorBrush GetOrCreateBrush(Windows.UI.Color color)
-    {
-        uint key = (uint)((color.A << 24) | (color.R << 16) | (color.G << 8) | color.B);
-        lock (_resourceManager.CacheLock)
-        {
-            if (!_resourceManager.BrushCache.TryGetValue(key, out ID2D1SolidColorBrush value))
-            {
-                Vortice.Mathematics.Color brushColor = new Vortice.Mathematics.Color(color.R, color.G, color.B, color.A);
-                value = _resourceManager.D2DContext.CreateSolidColorBrush(brushColor, null);
-                _resourceManager.BrushCache[key] = value;
-            }
-
-            return value;
-        }
-    }
-
-    /// <summary>
-    /// 创建颜色画刷（不使用缓存）.
-    /// </summary>
-    /// <param name="color">颜色.</param>
-    /// <returns>D2D1 纯色画刷.</returns>
-    private ID2D1SolidColorBrush CreateColorBrush(Windows.UI.Color color)
-    {
-        Vortice.Mathematics.Color brushColor = new Vortice.Mathematics.Color(color.R, color.G, color.B, color.A);
-        return _resourceManager.D2DContext.CreateSolidColorBrush(brushColor, null);
-    }
-
-    /// <summary>
-    /// 创建文本的位图纹理（离屏渲染）.
-    /// </summary>
-    /// <param name="renderItem">要渲染的弹幕项.</param>
-    /// <returns>创建的位图，如果失败则返回 null.</returns>
-    private ID2D1Bitmap1 CreateTextBitmap(DanmakuDirectXRenderItem renderItem)
-    {
-        try
-        {
-            float outlinePadding = (renderItem.Item.HasOutline ? ((float)_configState.OutlineSize * 2f) : 0f);
-            int width = (int)Math.Ceiling(renderItem.Width + outlinePadding);
-            int height = (int)Math.Ceiling(renderItem.Height + outlinePadding);
-            if (width <= 0 || height <= 0 || width > 4096 || height > 4096)
-            {
-                return null;
-            }
-
-            using (ID2D1BitmapRenderTarget compatibleTarget = _resourceManager.D2DContext.CreateCompatibleRenderTarget(new SizeI(width, height)))
-            {
-                compatibleTarget.BeginDraw();
-                compatibleTarget.Clear(_clearColor);
-                float offset = (renderItem.Item.HasOutline ? ((float)_configState.OutlineSize) : 0f);
-                if (renderItem.Item.HasOutline && _configState.OutlineSize > 0.0)
-                {
-                    Windows.UI.Color outlineColor = ((renderItem.Item.TextColor.R + renderItem.Item.TextColor.G + renderItem.Item.TextColor.B < 32) ? Microsoft.UI.Colors.White : renderItem.Item.OutlineColor);
-                    outlineColor.A = byte.MaxValue;
-                    using (ID2D1SolidColorBrush outlineBrush = compatibleTarget.CreateSolidColorBrush(new Color4((float)(int)outlineColor.R / 255f, (float)(int)outlineColor.G / 255f, (float)(int)outlineColor.B / 255f, 1f), null))
-                    {
-                        float strokeWidth = (float)_configState.OutlineSize;
-                        for (int i = 0; i < _outlineOffsets.Length; i++)
-                        {
-                            Vector2 vector = _outlineOffsets[i] * strokeWidth;
-                            _reusableVector2.X = offset + vector.X;
-                            _reusableVector2.Y = offset + vector.Y;
-                            compatibleTarget.DrawTextLayout(_reusableVector2, renderItem.TextLayout, outlineBrush, DrawTextOptions.EnableColorFont);
-                        }
-                    }
-                }
-
-                using (ID2D1SolidColorBrush textBrush = compatibleTarget.CreateSolidColorBrush(new Color4((float)(int)renderItem.Item.TextColor.R / 255f, (float)(int)renderItem.Item.TextColor.G / 255f, (float)(int)renderItem.Item.TextColor.B / 255f, 1f), null))
-                {
-                    _reusableVector2.X = offset;
-                    _reusableVector2.Y = offset;
-                    compatibleTarget.DrawTextLayout(_reusableVector2, renderItem.TextLayout, textBrush, DrawTextOptions.EnableColorFont);
-                    Result endDrawResult = compatibleTarget.EndDraw(out _, out _);
-                    if (endDrawResult.Failure)
-                    {
-                        if (_ownerThread != 0)
-                        {
-                            endDrawResult.CheckError();
-                        }
-
-                        Logger.Log($"CreateTextBitmap EndDraw failed: {endDrawResult}");
-                        return null;
-                    }
-
-                    using (ID2D1Bitmap bitmap = compatibleTarget.Bitmap)
-                    {
-                        return bitmap.QueryInterface<ID2D1Bitmap1>();
-                    }
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            if (_ownerThread != 0)
-            {
-                throw;
-            }
-
-            Logger.Log("CreateTextBitmap failed: " + ex.Message);
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// 🚀 GC 优化：生成纹理缓存的键（零分配，使用结构体）.
-    /// </summary>
-    /// <param name="renderItem">渲染项.</param>
-    /// <returns>缓存键结构体.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static TextureCacheKey GetTextureCacheKey(DanmakuDirectXRenderItem renderItem)
-    {
-        return new TextureCacheKey(renderItem.Item.Text, renderItem.Item.TextColor, renderItem.Item.OutlineColor, renderItem.FontSize, renderItem.Item.HasOutline);
-    }
-
-    /// <summary>
-    /// 绘制弹幕文本（主入口，优先使用纹理缓存）.
-    /// </summary>
-    /// <param name="renderItem">要绘制的渲染项.</param>
-    /// <param name="x">X 坐标.</param>
-    /// <param name="y">Y 坐标.</param>
-    private void DrawDanmakuText(DanmakuDirectXRenderItem renderItem, float x, float y)
-    {
-        if (renderItem.TextLayout == null)
-        {
-            Logger.Log("TextLayout is null for: " + renderItem.Item.Text);
-            return;
-        }
-
-        try
-        {
-            if (!_enableTextureCache)
-            {
-                DrawDanmakuTextDirect(renderItem, x, y);
-            }
-            else if (!TryDrawCachedTexture(renderItem, x, y))
-            {
-                DrawAndCacheTexture(renderItem, x, y);
-            }
-        }
-        catch (Exception ex)
-        {
-            if (_ownerThread != 0)
-            {
-                throw;
-            }
-
-            Logger.Log($"DrawDanmakuText error for '{renderItem.Item.Text}' at ({x},{y}): {ex.Message}");
-            try
-            {
-                DrawDanmakuTextDirect(renderItem, x, y);
-            }
-            catch (Exception ex2)
-            {
-                Logger.Log("Fallback drawing failed: " + ex2.Message);
-            }
-        }
-    }
-
-    /// <summary>
-    /// 直接绘制弹幕文本（回退方法，仅用于错误恢复）.
-    /// </summary>
-    /// <param name="renderItem">要渲染的渲染项.</param>
-    /// <param name="x">X 坐标.</param>
-    /// <param name="y">Y 坐标.</param>
-    private void DrawDanmakuTextDirect(DanmakuDirectXRenderItem renderItem, float x, float y)
-    {
-        Rect rect = new Rect(x, y, renderItem.Width, renderItem.Height);
-        if (renderItem.Item.HasBorder || DebugMode)
-        {
-            ID2D1SolidColorBrush borderBrush = GetOrCreateBrush(_configState.BorderColor);
-            if (borderBrush != null)
-            {
-                _resourceManager.D2DContext.DrawRectangle(rect, borderBrush, 2f);
-            }
-        }
-
-        if (renderItem.Item.HasOutline && _configState.OutlineSize > 0.0)
-        {
-            Windows.UI.Color color = ((renderItem.Item.TextColor.R + renderItem.Item.TextColor.G + renderItem.Item.TextColor.B < 32) ? Microsoft.UI.Colors.White : renderItem.Item.OutlineColor);
-            ID2D1SolidColorBrush outlineBrush = GetOrCreateBrush(color);
-            float strokeWidth = (float)_configState.OutlineSize;
-            for (int i = 0; i < _outlineOffsets.Length; i++)
-            {
-                Vector2 vector = _outlineOffsets[i] * strokeWidth;
-                _reusableVector2.X = x + vector.X;
-                _reusableVector2.Y = y + vector.Y;
-                _resourceManager.D2DContext.DrawTextLayout(_reusableVector2, renderItem.TextLayout, outlineBrush, DrawTextOptions.EnableColorFont);
-            }
-        }
-
-        ID2D1SolidColorBrush textBrush = GetOrCreateBrush(renderItem.Item.TextColor);
-        _reusableVector2.X = x;
-        _reusableVector2.Y = y;
-        _resourceManager.D2DContext.DrawTextLayout(_reusableVector2, renderItem.TextLayout, textBrush, DrawTextOptions.EnableColorFont);
-    }
-
-    /// <summary>
-    /// 尝试使用对象池中的纹理绘制（快速路径）.
-    /// </summary>
-    /// <param name="renderItem">要绘制的渲染项.</param>
-    /// <param name="x">X 坐标.</param>
-    /// <param name="y">Y 坐标.</param>
-    /// <returns>如果成功使用缓存绘制返回 true，否则返回 false.</returns>
-    private bool TryDrawCachedTexture(DanmakuDirectXRenderItem renderItem, float x, float y)
-    {
-        TextureCacheKey textureCacheKey = GetTextureCacheKey(renderItem);
-        if (_resourceManager.ObjectPool.TryGetTexture(textureCacheKey, out ID2D1Bitmap1 bitmap, out float _, out float _))
-        {
-            if (bitmap == null)
-            {
-                return false;
-            }
-
-            Matrix3x2 transform = _resourceManager.D2DContext.Transform;
-            float outlineSize = (renderItem.Item.HasOutline ? ((float)_configState.OutlineSize) : 0f);
-            _reusableMatrix.M11 = 1f;
-            _reusableMatrix.M12 = 0f;
-            _reusableMatrix.M21 = 0f;
-            _reusableMatrix.M22 = 1f;
-            _reusableMatrix.M31 = x - outlineSize;
-            _reusableMatrix.M32 = y - outlineSize;
-            _resourceManager.D2DContext.Transform = _reusableMatrix * transform;
-            float opacity = ((renderItem.Item.Mode == DanmakuMode.Advanced || renderItem.Item.Mode == DanmakuMode.Subtitle) ? 1f : ((float)_configState.TextOpacity));
-            _resourceManager.D2DContext.DrawBitmap(bitmap, opacity, InterpolationMode.Linear);
-            _resourceManager.D2DContext.Transform = transform;
-            return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// 绘制文本（从对象池获取或创建并缓存）.
-    /// </summary>
-    /// <param name="renderItem">要绘制的渲染项.</param>
-    /// <param name="x">X 坐标.</param>
-    /// <param name="y">Y 坐标.</param>
-    private void DrawAndCacheTexture(DanmakuDirectXRenderItem renderItem, float x, float y)
-    {
-        TextureCacheKey textureCacheKey = GetTextureCacheKey(renderItem);
-        if (_resourceManager.ObjectPool.TryGetTexture(textureCacheKey, out ID2D1Bitmap1 bitmap, out float _, out float _) && bitmap != null)
-        {
-            DrawBitmapAtPosition(bitmap, renderItem, x, y);
-            return;
-        }
-
-        ID2D1Bitmap1 newBitmap = CreateTextBitmap(renderItem);
-        if (newBitmap != null)
-        {
-            _resourceManager.ObjectPool.PreRenderTexture(textureCacheKey, newBitmap, renderItem.Width, renderItem.Height, renderItem.TextLayout);
-            DrawBitmapAtPosition(newBitmap, renderItem, x, y);
-        }
-    }
-
-    /// <summary>
-    /// 在指定位置绘制位图（提取的公共方法）.
-    /// </summary>
-    private void DrawBitmapAtPosition(ID2D1Bitmap1 bitmap, DanmakuDirectXRenderItem renderItem, float x, float y)
-    {
-        Matrix3x2 transform = _resourceManager.D2DContext.Transform;
-        float outlineSize = (renderItem.Item.HasOutline ? ((float)_configState.OutlineSize) : 0f);
-        _reusableMatrix.M11 = 1f;
-        _reusableMatrix.M12 = 0f;
-        _reusableMatrix.M21 = 0f;
-        _reusableMatrix.M22 = 1f;
-        _reusableMatrix.M31 = x - outlineSize;
-        _reusableMatrix.M32 = y - outlineSize;
-        _resourceManager.D2DContext.Transform = _reusableMatrix * transform;
-        float opacity = ((renderItem.Item.Mode == DanmakuMode.Advanced || renderItem.Item.Mode == DanmakuMode.Subtitle) ? 1f : ((float)_configState.TextOpacity));
-        _resourceManager.D2DContext.DrawBitmap(bitmap, opacity, InterpolationMode.Linear);
-        _resourceManager.D2DContext.Transform = transform;
-    }
-
-    /// <summary>
-    /// 根据弹幕宽度调整滚动速度.
-    /// </summary>
-    /// <param name="rollingSpeed">基础滚动速度.</param>
-    /// <param name="width">弹幕宽度.</param>
-    /// <returns>调整后的滚动速度.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static float AdjustRollingSpeedByWidth(float rollingSpeed, float width)
-    {
-        return rollingSpeed * (Math.Min(width * 0.0015f, 0.2f) + 1f);
-    }
-
-    internal void BeginRebuildOwned(uint target, TimeSpan total)
-    {
-        VerifyRenderOwner();
-        Clear();
-        _rebuilding = true;
-        _rebuildOrdinal = 0u;
-        _rebuildTargetMs = target;
-        _rebuildTotal = total;
-    }
-
-    internal void AdvanceRebuildOwned(TimeSpan step, TimeSpan total)
-    {
-        VerifyRenderOwner();
-        for (uint num = 0u; num < _renderLayerList.Length; num++)
-        {
-            UpdateLayerDanmaku(num, (float)step.TotalMilliseconds, total);
-        }
-    }
-
-    internal void EndRebuildOwned()
-    {
-        VerifyRenderOwner();
-        _rebuilding = false;
-    }
-
-    private void VerifyRenderOwner()
-    {
-        if (_ownerThread != 0)
-        {
-            if (_ownerThread != Environment.CurrentManagedThreadId)
-            {
-                throw new InvalidOperationException("Render resource accessed outside OX owner");
-            }
-
-            ObjectDisposedException.ThrowIf(_ownedDisposed, this);
-        }
-    }
-
-    internal void ResizeOwned(CoreSurfaceSize size)
-    {
-        VerifyRenderOwner();
-        Clear();
-        _resourceManager.SetOwnedSize(size);
-        _scale = size.Scale;
-        _dpi = 96f * size.Scale;
-        CanvasWidth = size.Width * size.Scale;
-        CanvasHeight = size.Height * size.Scale;
-        RenderLayer[] renderLayerList = _renderLayerList;
-        for (int i = 0; i < renderLayerList.Length; i++)
-        {
-            renderLayerList[i].UpdateYSlotManagerLength((uint)CanvasHeight, _configState.RollingAreaRatio);
-        }
-    }
-
-    internal void SetPlaybackOwned(bool playing)
-    {
-        VerifyRenderOwner();
-        _isPaused = !playing;
-    }
-
-    internal void DrawOwned(TimeSpan elapsed, TimeSpan total)
-    {
-        VerifyRenderOwner();
-        UpdateDanmaku(elapsed, total);
-        RenderDanmaku(sessionAlreadyOpen: true);
-    }
-
-    private void DisposeOwned()
-    {
-        if (!_ownedDisposed)
-        {
-            VerifyRenderOwner();
-            Clear();
-            ID2D1SolidColorBrush cachedOutlineBrush = _cachedOutlineBrush;
-            if (cachedOutlineBrush != null)
-            {
-                cachedOutlineBrush.Dispose();
-            }
-
-            _cachedOutlineBrush = null;
-            _debugRenderer?.Dispose();
-            _debugRenderer = null;
-            _resourceManager.DisposeOwned();
-            _ownedDisposed = true;
-        }
-    }
+    #endregion
 }

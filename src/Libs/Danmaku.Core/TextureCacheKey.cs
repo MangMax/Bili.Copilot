@@ -1,7 +1,5 @@
 // Copyright (c) Richasy. All rights reserved.
 
-using Windows.UI;
-
 namespace Richasy.Danmaku;
 
 /// <summary>
@@ -42,11 +40,15 @@ internal readonly struct TextureCacheKey : IEquatable<TextureCacheKey>
     /// <summary>
     /// 初始化纹理缓存键.
     /// </summary>
-    public TextureCacheKey(string text, Color textColor, Color outlineColor, float fontSize, bool hasOutline)
+    public TextureCacheKey(string text, Windows.UI.Color textColor, Windows.UI.Color outlineColor, float fontSize, bool hasOutline)
     {
+        // 使用 Ordinal 比较确保一致性（高性能、零分配）
         TextHash = text?.GetHashCode(StringComparison.Ordinal) ?? 0;
-        TextColorRGB = (uint)((textColor.R << 16) | (textColor.G << 8) | textColor.B);
-        OutlineColorRGB = (uint)((outlineColor.R << 16) | (outlineColor.G << 8) | outlineColor.B);
+
+        // RGB 打包（忽略 Alpha）
+        TextColorRGB = (uint)(textColor.R << 16 | textColor.G << 8 | textColor.B);
+        OutlineColorRGB = (uint)(outlineColor.R << 16 | outlineColor.G << 8 | outlineColor.B);
+
         FontSize = fontSize;
         HasOutline = hasOutline;
     }
@@ -56,25 +58,19 @@ internal readonly struct TextureCacheKey : IEquatable<TextureCacheKey>
     /// </summary>
     public bool Equals(TextureCacheKey other)
     {
-        if (TextHash == other.TextHash && TextColorRGB == other.TextColorRGB && OutlineColorRGB == other.OutlineColorRGB && FontSize == other.FontSize)
-        {
-            return HasOutline == other.HasOutline;
-        }
-
-        return false;
+        return TextHash == other.TextHash &&
+               TextColorRGB == other.TextColorRGB &&
+               OutlineColorRGB == other.OutlineColorRGB &&
+               FontSize == other.FontSize &&
+               HasOutline == other.HasOutline;
     }
 
     /// <summary>
     /// 重写 Equals（支持装箱比较）.
     /// </summary>
-    public override bool Equals(object obj)
+    public override bool Equals(object? obj)
     {
-        if (obj is TextureCacheKey other)
-        {
-            return Equals(other);
-        }
-
-        return false;
+        return obj is TextureCacheKey other && Equals(other);
     }
 
     /// <summary>
@@ -82,6 +78,7 @@ internal readonly struct TextureCacheKey : IEquatable<TextureCacheKey>
     /// </summary>
     public override int GetHashCode()
     {
+        // .NET Core 3.0+ 高性能哈希（零分配）
         return HashCode.Combine(TextHash, TextColorRGB, OutlineColorRGB, FontSize, HasOutline);
     }
 

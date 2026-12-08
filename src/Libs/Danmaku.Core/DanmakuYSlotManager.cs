@@ -1,18 +1,9 @@
-// Copyright (c) Richasy. All rights reserved.
-
-using System;
+﻿// Copyright (c) Bili Copilot. All rights reserved.
 
 namespace Richasy.Danmaku;
 
 internal sealed class DanmakuYSlotManager
 {
-    private struct Slot
-    {
-        public uint Id;
-
-        public uint Length;
-    }
-
     private readonly Random _random;
     private Slot[] _ySlotArray;
 
@@ -34,7 +25,7 @@ internal sealed class DanmakuYSlotManager
     /// Get an available Y position for Danmaku.
     /// </summary>
     /// <returns>Is any slot occupied.</returns>
-    public bool GetY(uint danmakuId, uint height, out uint y, uint? deterministicOrdinal = null)
+    public bool GetY(uint danmakuId, uint height, out uint y)
     {
         if (height > _ySlotArray.Length)
         {
@@ -51,7 +42,7 @@ internal sealed class DanmakuYSlotManager
                 var found = true;
                 for (uint i = 0; i < height; i++)
                 {
-                    if (_ySlotArray[index + i].Length != 0)
+                    if (_ySlotArray[index + i].Length > 0)
                     {
                         // Move to next available slot
                         found = false;
@@ -69,11 +60,8 @@ internal sealed class DanmakuYSlotManager
                 }
             }
 
-            // Can't find available slot, then return a random or deterministic Y.
-            int maxY = _ySlotArray.Length - (int)height;
-            y = !deterministicOrdinal.HasValue
-                ? (uint)_random.Next(0, maxY)
-                : maxY != 0 ? deterministicOrdinal.Value % (uint)maxY : 0u;
+            // Can't find available slot, then return a random Y.
+            y = (uint)_random.Next(0, _ySlotArray.Length - (int)height);
             return false;
         }
     }
@@ -103,5 +91,11 @@ internal sealed class DanmakuYSlotManager
                 _ySlotArray[i].Length = 0;
             }
         }
+    }
+
+    private struct Slot
+    {
+        public uint Id;
+        public uint Length;
     }
 }

@@ -1,11 +1,8 @@
-// Copyright (c) Richasy. All rights reserved.
+﻿// Copyright (c) Richasy. All rights reserved.
 
 using System.Numerics;
-using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using SharpGen.Runtime;
 using Vortice.Direct2D1;
 using Vortice.Direct3D;
 using Vortice.Direct3D11;
@@ -13,7 +10,6 @@ using Vortice.DirectWrite;
 using Vortice.DXGI;
 using WinRT;
 using AlphaMode = Vortice.DXGI.AlphaMode;
-using FeatureLevel = Vortice.Direct3D.FeatureLevel;
 
 namespace Richasy.Danmaku;
 
@@ -29,8 +25,35 @@ internal sealed class DirectXResourceManager : IDisposable
     private float _canvasHeight;
     private double _logicalWidth;
     private double _logicalHeight;
+
     private bool _isDisposed;
-    private bool _borrowedContext;
+    private CancellationTokenSource _delayedResizeCts;
+    private readonly object _resizeLock = new object();
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DirectXResourceManager"/> class.
+    /// </summary>
+    /// <param name="swapChainPanel">SwapChainPanel 控件.</param>
+    /// <param name="scale">缩放比例.</param>
+    public DirectXResourceManager(SwapChainPanel swapChainPanel, float scale)
+    {
+        _swapChainPanel = swapChainPanel ?? throw new ArgumentNullException(nameof(swapChainPanel));
+        _scale = scale;
+        _dpi = 96.0f * _scale;
+        _canvasWidth = (float)_swapChainPanel.ActualWidth * _scale;
+        _canvasHeight = (float)_swapChainPanel.ActualHeight * _scale;
+        _logicalWidth = _swapChainPanel.ActualWidth;
+        _logicalHeight = _swapChainPanel.ActualHeight;
+
+        // 订阅事件
+        _swapChainPanel.CompositionScaleChanged += OnCompositionScaleChanged;
+        _swapChainPanel.SizeChanged += OnSizeChanged;
+
+        InitializeDirectX();
+        CreateCaches();
+    }
+
+    #region DirectX Resources
 
     /// <summary>
     /// D3D11 设备.
@@ -107,6 +130,10 @@ internal sealed class DirectXResourceManager : IDisposable
     /// </summary>
     public double LogicalHeight => _logicalHeight;
 
+    #endregion
+
+    #region Resource Caches
+
     /// <summary>
     /// 文本格式缓存.
     /// </summary>
@@ -127,71 +154,7 @@ internal sealed class DirectXResourceManager : IDisposable
     /// </summary>
     public object CacheLock { get; } = new object();
 
-    /// <summary>
-    /// 缩放变化事件.
-    /// </summary>
-    public event EventHandler<float> ScaleChanged;
-
-    /// <summary>
-    /// 尺寸变化事件.
-    /// </summary>
-    public event EventHandler<(double Width, double Height)> SizeChanged;
-
-    internal DirectXResourceManager(ID2D1DeviceContext context, CoreSurfaceSize size)
-    {
-        _borrowedContext = true;
-        D2DContext = context;
-        SetOwnedSize(size);
-        CreateCaches();
-        ObjectPool.BindOwner();
-        CreateDWriteFactory();
-    }
-
-    internal void SetOwnedSize(CoreSurfaceSize size)
-    {
-        _scale = size.Scale;
-        _dpi = 96f * size.Scale;
-        _logicalWidth = size.Width;
-        _logicalHeight = size.Height;
-        _canvasWidth = size.Width * size.Scale;
-        _canvasHeight = size.Height * size.Scale;
-    }
-
-    internal void DisposeOwned()
-    {
-        if (_isDisposed)
-        {
-            return;
-        }
-
-        ObjectPool.Dispose();
-        foreach (var format in TextFormatCache.Values)
-        {
-            format.Dispose();
-        }
-
-        TextFormatCache.Clear();
-        foreach (var brush in BrushCache.Values)
-        {
-            brush.Dispose();
-        }
-
-        BrushCache.Clear();
-        DWriteFactory?.Dispose();
-        DWriteFactory = null;
-        D2DContext = null;
-        _isDisposed = true;
-    }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="DirectXResourceManager"/> class.
-    /// </summary>
-    /// <param name="swapChainPanel">SwapChainPanel 控件.</param>
-    /// <param name="scale">缩放比例.</param>
-    public DirectXResourceManager(SwapChainPanel swapChainPanel, float scale)
-    {
-        throw new InvalidOperationException("Native resources require CoreResourceOwner");
-    }
+    #endregion
 
     /// <summary>
     /// 初始化 DirectX 资源.
@@ -203,6 +166,7 @@ internal sealed class DirectXResourceManager : IDisposable
         CreateRenderTargetView();
         CreateD2DResources();
         CreateDWriteFactory();
+
         Logger.Log("DirectX resources initialized with color font support");
     }
 
@@ -212,20 +176,26 @@ internal sealed class DirectXResourceManager : IDisposable
     private void CreateD3DDevice()
     {
         var creationFlags = DeviceCreationFlags.BgraSupport;
+#if DEBUG
+        creationFlags |= DeviceCreationFlags.Debug;
+#endif
+
         var featureLevels = new[]
         {
-            FeatureLevel.Level_11_1,
-            FeatureLevel.Level_11_0,
-            FeatureLevel.Level_10_1,
+            Vortice.Direct3D.FeatureLevel.Level_11_1,
+            Vortice.Direct3D.FeatureLevel.Level_11_0,
+            Vortice.Direct3D.FeatureLevel.Level_10_1,
         };
 
+        ID3D11Device device;
+        ID3D11DeviceContext context;
         D3D11.D3D11CreateDevice(
             null,
             DriverType.Hardware,
             creationFlags,
             featureLevels,
-            out ID3D11Device device,
-            out ID3D11DeviceContext context);
+            out device,
+            out context);
 
         D3DDevice = device;
         D3DContext = context;
@@ -240,6 +210,7 @@ internal sealed class DirectXResourceManager : IDisposable
         using var dxgiAdapter = dxgiDevice.GetAdapter();
         using var dxgiFactory = dxgiAdapter.GetParent<IDXGIFactory2>();
 
+        // 超采样模式：使用物理像素大小创建 SwapChain 以获得更清晰的渲染效果
         var bufferWidth = (uint)Math.Max(1, (int)_canvasWidth);
         var bufferHeight = (uint)Math.Max(1, (int)_canvasHeight);
 
@@ -258,8 +229,9 @@ internal sealed class DirectXResourceManager : IDisposable
 
         Logger.Log($"Creating SwapChain: Physical={bufferWidth}x{bufferHeight}, Scale={_scale}");
 
-        SwapChain = dxgiFactory.CreateSwapChainForComposition(D3DDevice, swapChainDesc, null);
+        SwapChain = dxgiFactory.CreateSwapChainForComposition(D3DDevice, swapChainDesc);
 
+        // Associate swap chain with SwapChainPanel
         SetSwapChainOnPanel();
 
         Logger.Log($"SwapChain set successfully, physical size: {swapChainDesc.Width}x{swapChainDesc.Height}");
@@ -270,24 +242,29 @@ internal sealed class DirectXResourceManager : IDisposable
     /// </summary>
     private void SetSwapChainOnPanel()
     {
-        Result setSwapChainResult;
+        SharpGen.Runtime.Result setSwapChainResult;
         unsafe
         {
-            var panelPtr = WinRT.CastExtensions.As<IWinRTObject>(_swapChainPanel).NativeObject.ThisPtr;
+            var winrtObj = _swapChainPanel.As<IWinRTObject>();
+            var objRef = winrtObj.NativeObject;
+            var panelPtr = objRef.ThisPtr;
 
             var guid = typeof(ISwapChainPanelNative).GUID;
             void* nativePanelPtr;
-            var hr = ((delegate* unmanaged[Stdcall]<nint, Guid*, void**, int>)(*(void***)panelPtr)[0])(panelPtr, &guid, &nativePanelPtr);
+            var hr = ((delegate* unmanaged[Stdcall]<IntPtr, Guid*, void**, int>)(*(void***)panelPtr)[0])(panelPtr, &guid, &nativePanelPtr);
             if (hr < 0)
             {
                 Logger.Log($"QueryInterface for ISwapChainPanelNative failed: 0x{hr:X8}");
-                throw new COMException("Failed to query ISwapChainPanelNative interface", hr);
+#pragma warning disable CA2201 // 不要引发保留的异常类型
+                throw new System.Runtime.InteropServices.COMException($"Failed to query ISwapChainPanelNative interface", hr);
+#pragma warning restore CA2201
             }
 
             try
             {
-                hr = ((delegate* unmanaged[Stdcall]<void*, nint, int>)(*(void***)nativePanelPtr)[3])(nativePanelPtr, SwapChain.NativePointer);
-                setSwapChainResult = new Result(hr);
+                var setSwapChainFunc = ((delegate* unmanaged[Stdcall]<void*, IntPtr, int>)(*(void***)nativePanelPtr)[3]);
+                hr = setSwapChainFunc(nativePanelPtr, SwapChain.NativePointer);
+                setSwapChainResult = new SharpGen.Runtime.Result(hr);
             }
             finally
             {
@@ -298,9 +275,12 @@ internal sealed class DirectXResourceManager : IDisposable
         if (setSwapChainResult.Failure)
         {
             Logger.Log($"SetSwapChain failed: {setSwapChainResult}");
-            throw new Exception($"Failed to set swap chain: {setSwapChainResult}");
+#pragma warning disable CA2201 // 不要引发保留的异常类型
+            throw new System.Exception($"Failed to set swap chain: {setSwapChainResult}");
+#pragma warning restore CA2201
         }
 
+        // 设置变换矩阵
         SetTransformMatrix();
     }
 
@@ -312,15 +292,19 @@ internal sealed class DirectXResourceManager : IDisposable
     {
         if (SwapChain != null)
         {
-            var matrixTransform = new Matrix3x2
+            // 超采样渲染：SwapChain 是物理像素，需要缩小到逻辑像素以匹配 SwapChainPanel
+            // 例如：200% DPI 下，SwapChain=1920x1080(物理)，SwapChainPanel=960x540(逻辑)
+            // MatrixTransform = (0.5, 0.5) 将物理坐标映射到逻辑坐标
+            var matrix = new Matrix3x2
             {
                 M11 = (float)(1.0 / _scale),
                 M22 = (float)(1.0 / _scale),
             };
 
+            // AOT 兼容：直接使用 QueryInterface 而不是 As<T>()
             using var swapChain2 = SwapChain.QueryInterface<IDXGISwapChain2>();
-            swapChain2.MatrixTransform = matrixTransform;
-            Logger.Log($"SetTransformMatrix: scale={_scale}, matrix=({matrixTransform.M11},{matrixTransform.M22})");
+            swapChain2.MatrixTransform = matrix;
+            Logger.Log($"SetTransformMatrix: scale={_scale}, matrix=({matrix.M11},{matrix.M22})");
         }
     }
 
@@ -329,7 +313,7 @@ internal sealed class DirectXResourceManager : IDisposable
     /// </summary>
     private void CreateRenderTargetView()
     {
-        using var backBuffer = SwapChain.GetBuffer<ID3D11Texture2D>(0u);
+        using var backBuffer = SwapChain.GetBuffer<ID3D11Texture2D>(0);
         RenderTargetView = D3DDevice.CreateRenderTargetView(backBuffer, null);
     }
 
@@ -339,10 +323,13 @@ internal sealed class DirectXResourceManager : IDisposable
     private void CreateD2DResources()
     {
         D2DFactory = D2D1.D2D1CreateFactory<ID2D1Factory1>();
+
         using var dxgiDevice = D3DDevice.QueryInterface<IDXGIDevice>();
         D2DDevice = D2DFactory.CreateDevice(dxgiDevice);
+
         D2DContext = D2DDevice.CreateDeviceContext(DeviceContextOptions.EnableMultithreadedOptimizations);
         D2DContext.TextAntialiasMode = Vortice.Direct2D1.TextAntialiasMode.Grayscale;
+
         CreateD2DRenderTarget();
     }
 
@@ -351,18 +338,22 @@ internal sealed class DirectXResourceManager : IDisposable
     /// </summary>
     private void CreateD2DRenderTarget()
     {
-        using var dxgiBackBuffer = SwapChain.GetBuffer<IDXGISurface>(0u);
-        // 关键修复：使用标准 96 DPI，因为 CanvasWidth/Height 已经是物理像素
+        using var dxgiBackBuffer = SwapChain.GetBuffer<IDXGISurface>(0);
+
+        // 🔑 关键修复：使用标准 96 DPI，因为 CanvasWidth/Height 已经是物理像素
         // 这样 D2D 的逻辑坐标就直接对应物理像素，避免"双重缩放"问题
         var bitmapProperties = new BitmapProperties1(
             new Vortice.DCommon.PixelFormat(Format.B8G8R8A8_UNorm, Vortice.DCommon.AlphaMode.Premultiplied),
-            96f,
-            96f,
+            96.0f,  // 使用标准 DPI，不使用 _dpi
+            96.0f,
             BitmapOptions.Target | BitmapOptions.CannotDraw);
+
         D2DTargetBitmap = D2DContext.CreateBitmapFromDxgiSurface(dxgiBackBuffer, bitmapProperties);
         D2DContext.Target = D2DTargetBitmap;
+
         D2DContext.AntialiasMode = AntialiasMode.PerPrimitive;
         D2DContext.TextAntialiasMode = Vortice.Direct2D1.TextAntialiasMode.Cleartype;
+
         Logger.Log($"D2D Render Target created: Bitmap DPI=96 (physical pixels), Display DPI={_dpi}, Scale={_scale}");
     }
 
@@ -409,8 +400,11 @@ internal sealed class DirectXResourceManager : IDisposable
     public void UpdateScale(float scale)
     {
         _scale = scale;
-        _dpi = 96f * _scale;
+        _dpi = 96.0f * _scale;
+
+        // 更新交换链的变换矩阵
         SetTransformMatrix();
+
         Logger.Log($"Scale updated: {_scale}, DPI={_dpi}");
     }
 
@@ -422,24 +416,35 @@ internal sealed class DirectXResourceManager : IDisposable
     public void ResizeSwapChain(float width, float height)
     {
         if (SwapChain == null)
-        {
             return;
-        }
 
+        // 更新画布大小（物理像素，用于超采样渲染）
         _canvasWidth = width * _scale;
         _canvasHeight = height * _scale;
+
         D2DContext.Target = null;
         D2DTargetBitmap?.Dispose();
         D2DTargetBitmap = null;
         RenderTargetView?.Dispose();
         RenderTargetView = null;
 
+        // 超采样模式：SwapChain 使用物理像素大小
         var physicalWidth = (uint)Math.Max(1, (int)_canvasWidth);
         var physicalHeight = (uint)Math.Max(1, (int)_canvasHeight);
-        SwapChain.ResizeBuffers(3u, physicalWidth, physicalHeight, Format.B8G8R8A8_UNorm, SwapChainFlags.None);
+
+        SwapChain.ResizeBuffers(
+            2,
+            physicalWidth,
+            physicalHeight,
+            Format.B8G8R8A8_UNorm,
+            SwapChainFlags.None);
+
+        // 重新设置变换矩阵
         SetTransformMatrix();
+
         CreateRenderTargetView();
         CreateD2DRenderTarget();
+
         Logger.Log($"SwapChain resized: Logical={width}x{height}, Physical={physicalWidth}x{physicalHeight}, Scale={_scale}");
     }
 
@@ -448,46 +453,120 @@ internal sealed class DirectXResourceManager : IDisposable
     /// </summary>
     private void OnCompositionScaleChanged(SwapChainPanel sender, object args)
     {
-        var newScale = (sender.CompositionScaleX + sender.CompositionScaleY) / 2f;
+        var newScale = (float)(sender.CompositionScaleX + sender.CompositionScaleY) / 2f;
         if (Math.Abs(newScale - _scale) < 0.001f)
-        {
             return;
-        }
 
         _scale = newScale;
-        _dpi = 96f * _scale;
+        _dpi = 96.0f * _scale;
+
+        // 更新画布大小和逻辑大小
         _canvasWidth = (float)_swapChainPanel.ActualWidth * _scale;
         _canvasHeight = (float)_swapChainPanel.ActualHeight * _scale;
         _logicalWidth = _swapChainPanel.ActualWidth;
         _logicalHeight = _swapChainPanel.ActualHeight;
+
+        // 更新交换链的变换矩阵
         SetTransformMatrix();
+
         Logger.Log($"CompositionScale changed: {_scale}, DPI={_dpi}, Canvas={_canvasWidth}x{_canvasHeight}");
+
+        // 触发缩放变化事件
         ScaleChanged?.Invoke(this, _scale);
     }
 
     /// <summary>
     /// 处理 SizeChanged 事件.
     /// </summary>
-    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    private void OnSizeChanged(object sender, Microsoft.UI.Xaml.SizeChangedEventArgs e)
     {
         var newWidth = (float)e.NewSize.Width * _scale;
         var newHeight = (float)e.NewSize.Height * _scale;
         if (Math.Abs(newWidth - _canvasWidth) < 0.1f && Math.Abs(newHeight - _canvasHeight) < 0.1f)
-        {
             return;
-        }
 
         _canvasWidth = newWidth;
         _canvasHeight = newHeight;
         _logicalWidth = e.NewSize.Width;
         _logicalHeight = e.NewSize.Height;
+
         _swapChainPanel.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
             ResizeSwapChain((float)_logicalWidth, (float)_logicalHeight);
+
             Logger.Log($"Size changed: Logical={_logicalWidth}x{_logicalHeight}, Canvas={_canvasWidth}x{_canvasHeight}");
+
+            // 触发尺寸变化事件
             SizeChanged?.Invoke(this, (_logicalWidth, _logicalHeight));
         });
+
+        // 启动延迟 resize 机制
+        ScheduleDelayedResize();
     }
+
+    /// <summary>
+    /// 调度延迟 resize 操作（2秒后执行，多次触发会重置计时器）.
+    /// </summary>
+    private void ScheduleDelayedResize()
+    {
+        lock (_resizeLock)
+        {
+            // 取消之前的延迟任务
+            _delayedResizeCts?.Cancel();
+            _delayedResizeCts?.Dispose();
+            _delayedResizeCts = new CancellationTokenSource();
+
+            var cts = _delayedResizeCts;
+            var width = _logicalWidth;
+            var height = _logicalHeight;
+
+            // 异步执行延迟 resize
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(2000, cts.Token).ConfigureAwait(false);
+
+                    // 2秒后在 UI 线程上执行 resize
+                    _swapChainPanel.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+                    {
+                        if (!_isDisposed && !cts.IsCancellationRequested)
+                        {
+                            // 检查并更新 RasterizationScale
+                            var rasterizationScale = _swapChainPanel.XamlRoot?.RasterizationScale;
+                            if (rasterizationScale.HasValue && Math.Abs(rasterizationScale.Value - _scale) > 0.001f)
+                            {
+                                Logger.Log($"RasterizationScale mismatch detected: Current={_scale}, XamlRoot={rasterizationScale.Value}");
+                                UpdateScale((float)rasterizationScale.Value);
+                            }
+
+                            ResizeSwapChain((float)width, (float)height);
+                            Logger.Log($"Delayed resize executed: Logical={width}x{height}, Scale={_scale}");
+                        }
+                    });
+                }
+                catch (OperationCanceledException)
+                {
+                    // 任务被取消，这是正常情况
+                    Logger.Log("Delayed resize cancelled (new size change detected)");
+                }
+                catch (Exception ex)
+                {
+                    Logger.Log($"Delayed resize failed: {ex.Message}");
+                }
+            }, cts.Token);
+        }
+    }
+
+    /// <summary>
+    /// 缩放变化事件.
+    /// </summary>
+    public event EventHandler<float> ScaleChanged;
+
+    /// <summary>
+    /// 尺寸变化事件.
+    /// </summary>
+    public event EventHandler<(double Width, double Height)> SizeChanged;
 
     /// <summary>
     /// 清空所有缓存.
@@ -496,56 +575,61 @@ internal sealed class DirectXResourceManager : IDisposable
     {
         lock (CacheLock)
         {
+            // 清空文本格式缓存
             foreach (var format in TextFormatCache.Values)
             {
-                if (format != null)
-                {
-                    format.Dispose();
-                }
+                format?.Dispose();
             }
-
             TextFormatCache.Clear();
+
+            // 清空画刷缓存
             foreach (var brush in BrushCache.Values)
             {
-                if (brush != null)
-                {
-                    brush.Dispose();
-                }
+                brush?.Dispose();
             }
-
             BrushCache.Clear();
+
+            // 清空对象池
             ObjectPool?.Dispose();
             ObjectPool = new ObjectPoolManager();
         }
     }
 
-    /// <inheritdoc />
+    /// <inheritdoc/>
     public void Dispose()
     {
-        if (_borrowedContext)
-        {
-            DisposeOwned();
-        }
-        else if (!_isDisposed)
-        {
-            _isDisposed = true;
-            if (_swapChainPanel != null)
-            {
-                _swapChainPanel.CompositionScaleChanged -= OnCompositionScaleChanged;
-                _swapChainPanel.SizeChanged -= OnSizeChanged;
-            }
+        if (_isDisposed)
+            return;
 
-            ClearAllCaches();
-            DWriteFactory?.Dispose();
-            D2DTargetBitmap?.Dispose();
-            D2DContext?.Dispose();
-            D2DDevice?.Dispose();
-            D2DFactory?.Dispose();
-            RenderTargetView?.Dispose();
-            SwapChain?.Dispose();
-            D3DContext?.Dispose();
-            D3DDevice?.Dispose();
-            Logger.Log("DirectX resources disposed");
+        _isDisposed = true;
+
+        // 取消并清理延迟 resize 任务
+        lock (_resizeLock)
+        {
+            _delayedResizeCts?.Cancel();
+            _delayedResizeCts?.Dispose();
+            _delayedResizeCts = null;
         }
+
+        // 取消订阅事件
+        if (_swapChainPanel != null)
+        {
+            _swapChainPanel.CompositionScaleChanged -= OnCompositionScaleChanged;
+            _swapChainPanel.SizeChanged -= OnSizeChanged;
+        }
+
+        ClearAllCaches();
+
+        DWriteFactory?.Dispose();
+        D2DTargetBitmap?.Dispose();
+        D2DContext?.Dispose();
+        D2DDevice?.Dispose();
+        D2DFactory?.Dispose();
+        RenderTargetView?.Dispose();
+        SwapChain?.Dispose();
+        D3DContext?.Dispose();
+        D3DDevice?.Dispose();
+
+        Logger.Log("DirectX resources disposed");
     }
 }

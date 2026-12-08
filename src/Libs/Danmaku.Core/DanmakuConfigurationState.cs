@@ -1,4 +1,4 @@
-// Copyright (c) Richasy. All rights reserved.
+﻿// Copyright (c) Richasy. All rights reserved.
 
 using Windows.UI;
 
@@ -9,6 +9,8 @@ namespace Richasy.Danmaku;
 /// </summary>
 internal sealed class DanmakuConfigurationState
 {
+    #region 私有字段
+
     private volatile bool _autoControlDensity;
     private volatile bool _isTextBold;
     private volatile bool _noOverlapSubtitle;
@@ -21,6 +23,10 @@ internal sealed class DanmakuConfigurationState
     private double _outlineSize;
     private Color _borderColor;
     private string _fontFamilyName;
+
+    #endregion
+
+    #region 公开属性
 
     /// <summary>
     /// 是否自动控制密度.
@@ -84,7 +90,7 @@ internal sealed class DanmakuConfigurationState
         get => _rollingAreaRatio;
         set
         {
-            if (value > 0f && value <= 1f)
+            if (value > 0 && value <= 1.0f)
             {
                 _rollingAreaRatio = value;
             }
@@ -108,7 +114,7 @@ internal sealed class DanmakuConfigurationState
         get => _textOpacity;
         set
         {
-            if (value > 0.0 && value <= 1.0)
+            if (value > 0 && value <= 1.0)
             {
                 _textOpacity = value;
             }
@@ -123,7 +129,7 @@ internal sealed class DanmakuConfigurationState
         get => _outlineSize;
         set
         {
-            if (value >= 0.0)
+            if (value >= 0)
             {
                 _outlineSize = value;
             }
@@ -148,6 +154,8 @@ internal sealed class DanmakuConfigurationState
         set => _fontFamilyName = string.IsNullOrEmpty(value) ? DanmakuConfiguration.DefaultFontFamilyName : value;
     }
 
+    #endregion
+
     /// <summary>
     /// 从 DanmakuConfiguration 创建配置状态.
     /// </summary>
@@ -164,42 +172,31 @@ internal sealed class DanmakuConfigurationState
     /// <param name="config">配置对象.</param>
     /// <param name="scale">DPI 缩放比例（用于计算滚动速度）.</param>
     /// <param name="updateYSlotManager">更新 Y 轴槽管理器的回调（用于滚动区域比例变化）.</param>
-    public void ApplyConfiguration(DanmakuConfiguration config, float? scale = null, Action<float> updateYSlotManager = null)
+    public void ApplyConfiguration(
+        DanmakuConfiguration config,
+        float? scale = null,
+        Action<float>? updateYSlotManager = null)
     {
         if (config == null)
-        {
             return;
-        }
 
         if (config.AutoControlDensity.HasValue)
-        {
             AutoControlDensity = config.AutoControlDensity.Value;
-        }
 
         if (config.IsTextBold.HasValue)
-        {
             IsTextBold = config.IsTextBold.Value;
-        }
 
         if (config.NoOverlapSubtitle.HasValue)
-        {
             NoOverlapSubtitle = config.NoOverlapSubtitle.Value;
-        }
 
         if (config.EnableParallelUpdate.HasValue)
-        {
             EnableParallelUpdate = config.EnableParallelUpdate.Value;
-        }
 
         if (config.RollingDensity.HasValue)
-        {
             RollingDensity = config.RollingDensity.Value;
-        }
 
         if (config.FontSizeScale.HasValue)
-        {
             FontSizeScale = config.FontSizeScale.Value;
-        }
 
         if (config.RollingAreaRatio.HasValue)
         {
@@ -213,23 +210,15 @@ internal sealed class DanmakuConfigurationState
         }
 
         if (config.TextOpacity.HasValue)
-        {
             TextOpacity = config.TextOpacity.Value;
-        }
 
         if (config.OutlineSize.HasValue)
-        {
             OutlineSize = config.OutlineSize.Value;
-        }
 
         if (config.BorderColor.HasValue)
-        {
             BorderColor = config.BorderColor.Value;
-        }
 
         if (!string.IsNullOrEmpty(config.FontFamilyName))
-        {
             FontFamilyName = config.FontFamilyName;
-        }
     }
 }
