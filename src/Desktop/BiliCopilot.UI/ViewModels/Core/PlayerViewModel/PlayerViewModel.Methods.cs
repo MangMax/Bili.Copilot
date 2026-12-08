@@ -362,7 +362,11 @@ public sealed partial class PlayerViewModel
     }
 
     private void OnClientCacheStateChanged(object? sender, MpvCacheStateEventArgs e)
-        => CacheStateChanged?.Invoke(this, e);
+    {
+        // 缓存快照同时喂给自动换节点监视器（mpv 事件线程写入，UI 线程读取）。
+        _networkCacheState = e;
+        CacheStateChanged?.Invoke(this, e);
+    }
 
     /// <summary>
     /// mpv 核心退出（MPV_EVENT_SHUTDOWN）时触发：标记会话 dead，
@@ -438,6 +442,18 @@ public sealed partial class PlayerViewModel
 
         if (isCurrent() && Player.Duration < 1 && !_isBroken && !IsPlaybackCommandBlocked())
         {
+            // 自动换节点接管加载期错误（#263）：策略正在为打开结果负责时，
+            // 错误只记为延迟呈现——换节点/重签成功则用户无感，放弃时才显示；
+            // 同一地址的裸重播在中转模式下没有意义，不再触发。
+            if (CanMonitorNetwork)
+            {
+                if (_failover.IsAwaitingLoad)
+                {
+                    _deferredLoadError ??= e;
+                    return;
+                }
+            }
+
             _isBroken = true;
             await Player.ReplayAsync();
             return;
@@ -620,6 +636,11 @@ public sealed partial class PlayerViewModel
         var backCacheSize = SettingsToolkit.ReadLocalSetting(SettingNames.MaxBackCacheSize, 0d);
         await client.SetDemuxerMaxBytesAsync($"{Convert.ToInt32(cacheSize)}MiB");
         await client.SetDemuxerReadheadSecondsAsync(Convert.ToInt32(cacheSeconds));
+
+        // 缓冲耗尽后多攒几秒再续播（#263）：mpv 默认 1 秒恢复太快，慢节点上会反复
+        // 播一秒停一秒。直播走独立的 mpv 配置，不经过这里。
+        _ = client.SetPropertyString("cache-pause-wait",
+            PlaybackRouting.PlaybackNetworkPolicy.CachePauseWaitSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
         if (Convert.ToInt32(backCacheSize) > 0)
         {
             await client.SetDemuxerMaxBackBytesAsync($"{Convert.ToInt32(backCacheSize)}MiB");

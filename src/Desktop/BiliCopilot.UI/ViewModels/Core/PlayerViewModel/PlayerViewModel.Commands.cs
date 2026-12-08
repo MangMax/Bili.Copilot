@@ -623,6 +623,22 @@ public sealed partial class PlayerViewModel
             return;
         }
 
+        // 中转模式下源地址是回环地址，对用户没有意义；
+        // 复制选择快照里的真实 CDN 地址（当前在用节点）。
+        if (_sourceResolver.CurrentStreams is { } streams)
+        {
+            var directUrl = streams.Video?.Url ?? streams.Audio?.Url;
+            if (!string.IsNullOrEmpty(directUrl))
+            {
+                var directPackage = new DataPackage();
+                directPackage.SetText(directUrl);
+                Clipboard.SetContent(directPackage);
+                Window?.ShowTip(ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.Copied), InfoType.Success);
+            }
+
+            return;
+        }
+
         var source = await _sourceResolver!.GetSourceAsync();
         if (!string.IsNullOrEmpty(source.Url))
         {

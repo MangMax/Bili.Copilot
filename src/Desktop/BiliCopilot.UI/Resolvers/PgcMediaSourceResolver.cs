@@ -51,6 +51,7 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
         _selectedCodec = null;
         _codec = null;
         _previousVideoHost = _previousAudioHost = _videoHost = _audioHost = null;
+        ResetStreamSelection();
         _snapshot = snapshot;
         _episode = episode;
         _playbackInfo = default;
@@ -98,6 +99,8 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
         fresh._codec = _selectedCodec ?? AppToolkit.GetPreferCodecId();
         fresh._previousVideoHost = _videoHost;
         fresh._previousAudioHost = _audioHost;
+        // 同一媒体的重载绕开已失败的地址：克隆继承已试表，排序从一开始就避开它们。
+        CopyTriedStreamUrlsTo(fresh);
         try
         {
             var source = await fresh.GetSourceAsync().WaitAsync(cancellationToken);
@@ -112,6 +115,7 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
             _previousAudioHost = fresh._previousAudioHost;
             _videoHost = fresh._videoHost;
             _audioHost = fresh._audioHost;
+            AdoptStreamSelectionFrom(fresh);
             return source;
         }
         finally
@@ -179,9 +183,34 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
         {
             // 仅可试看时服务端只给 durl，没有 DASH 分轨。
             fileUrl = _playbackInfo?.PreviewUrls?.FirstOrDefault(p => !string.IsNullOrEmpty(p)) ?? string.Empty;
+            return new MpvMediaSource(fileUrl, id, title, options)
+            {
+                Relay = CreateRelaySourceForPreview(fileUrl, cookies),
+            };
         }
 
-        return new MpvMediaSource(fileUrl, id, title, options);
+        return new MpvMediaSource(fileUrl, id, title, options)
+        {
+            Relay = CreateRelaySource(InternalHttpExtensions.VideoUserAgent, options.HttpHeaders ?? new Dictionary<string, string>(), logger),
+        };
+    }
+
+    private MpvRelaySource? CreateRelaySourceForPreview(string previewUrl, string cookies)
+    {
+        if (!Richasy.MpvKernel.Relay.RelayUpstream.IsSupported(previewUrl))
+        {
+            return null;
+        }
+
+        var headers = new Dictionary<string, string>(InternalHttpExtensions.CreateVideoPlaybackHeaders(cookies), StringComparer.OrdinalIgnoreCase)
+        {
+            ["User-Agent"] = InternalHttpExtensions.VideoUserAgent,
+        };
+        return new MpvRelaySource
+        {
+            Video = new(new Richasy.MpvKernel.Relay.RelayUpstream[] { new(previewUrl, CdnHost.Classify(previewUrl)) }),
+            Headers = headers,
+        };
     }
 
     /// <summary>
@@ -314,8 +343,11 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
 
         var preference = PlaybackRouteSettings.ReadPreference();
         var withoutP2P = SettingsToolkit.ReadLocalSetting(SettingNames.PlayWithoutP2P, false);
-        var videoUrl = PlaybackRouteSelector.Select(vSeg?.BaseUrl, vSeg?.BackupUrls, preference, withoutP2P, _previousVideoHost);
-        var audioUrl = PlaybackRouteSelector.Select(aSeg?.BaseUrl, aSeg?.BackupUrls, preference, withoutP2P, _previousAudioHost);
+        // 排序与手动单选一致，但产出完整候选表：第一候选即手动选择会选中的地址，
+        // 后续候选供内核中转自动换节点；已试过的地址从头就被绕开。
+        var videoUrl = SelectStreamUrl(PlaybackStreamKind.Video, vSeg?.BaseUrl, vSeg?.BackupUrls, preference, withoutP2P, _previousVideoHost);
+        var audioUrl = SelectStreamUrl(PlaybackStreamKind.Audio, aSeg?.BaseUrl, aSeg?.BackupUrls, preference, withoutP2P, _previousAudioHost);
+        PublishStreamSelection(selectedFormat.Quality, vSeg?.Bandwidth ?? 0, aSeg?.Bandwidth ?? 0);
 
         SettingsToolkit.WriteLocalSetting(SettingNames.LastSelectedPgcQuality, selectedFormat.Quality);
         if (_requiredQuality.HasValue && string.IsNullOrEmpty(videoUrl))

@@ -217,4 +217,9 @@ public enum SettingNames
 
     CompactOverlayLandscapePosition,
     CompactOverlayPortraitPosition,
+
+    /// <summary>
+    /// 内核回环播放中转开关（#263，隐藏设置，无界面入口）；关闭后回退直连播放.
+    /// </summary>
+    NetworkRelayPlayback,
 }

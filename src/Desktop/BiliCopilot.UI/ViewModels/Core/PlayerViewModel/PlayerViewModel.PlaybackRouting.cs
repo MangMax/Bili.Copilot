@@ -257,6 +257,12 @@ public sealed partial class PlayerViewModel
             source.Options.StartPosition = explicitStartPosition ?? position.Value;
             source.Options.InitialSpeed = speed.Value;
             source.Options.InitialVolume = volume.Value;
+            // 重载经由内核中转注册通道取回环地址（#263）：mpv 侧头部被清空，
+            // 中转向上游注入；中转不可用（未配置/启动失败/地址不支持）时原样返回直连地址。
+            // 内核自动管理两代流的注销，应用层不再持有任何 key。
+            var (loadUrl, loadOptions) = Player is { } player
+                ? player.PrepareRelayedLoad(source)
+                : (source.Url, source.Options);
             // loadfile preserves the client's pause/mute flags. ReplayAsync does not:
             // it unconditionally resumes, so use the same client's explicit load here.
             _isPlaybackRefreshReload = true;
@@ -269,7 +275,7 @@ public sealed partial class PlayerViewModel
             client.ErrorOccurred += OnError;
             try
             {
-                await client.PlayAsync(source.Url, source.Options);
+                await client.PlayAsync(loadUrl, loadOptions);
                 // Do not abandon an admitted native load on a newer user intent.
                 // Those operations and teardown join this queue; failed loading is bounded.
                 await loaded.Task.WaitAsync(TimeSpan.FromSeconds(15));
@@ -448,7 +454,12 @@ public sealed partial class PlayerViewModel
         }
     }
 
-    private void CancelPlaybackRefresh() => _playbackRefresh.Cancel();
+    private void CancelPlaybackRefresh()
+    {
+        // 用户主导的操作（seek/调速/清晰度切换）优先于自动换节点：一并取消在途的自动决策执行。
+        _playbackRefresh.Cancel();
+        CancelNetworkFailover();
+    }
 
 #pragma warning disable VSTHRD003 // Same UI-owned queue as WaitForPositionChangesAsync; asynchronously joined before native teardown.
     private Task WaitForNativeRefreshAsync() => _nativeRefreshDrained;

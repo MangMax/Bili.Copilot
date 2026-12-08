@@ -27,6 +27,12 @@ public sealed partial class PlayerViewModel
     partial void UnsuppressLongPauseSever();
 
     /// <summary>
+    /// 取消进行中的自动换节点/重签操作（#263）；生产实现在 PlayerViewModel.Network.cs，
+    /// 测试工程无实现时调用被编译器省略。
+    /// </summary>
+    partial void CancelNetworkFailover();
+
+    /// <summary>
     /// 让视图模型立即失效：关闭、释放与初始化失败回滚都从这里开始。
     /// 只做幂等的状态失效，重复调用安全。
     /// </summary>
@@ -35,6 +41,7 @@ public sealed partial class PlayerViewModel
         // 先拒绝迟到回调，再取消弹幕加载；之后的回调都会被 CapturePlaybackValidity 拦下。
         _isDanmakuClosed = true;
         CancelPlaybackRefresh();
+        CancelNetworkFailover();
         StopLiveRecoveryMonitor();
         ResetLongPauseSever();
         _danmakuLoadSession?.Dispose();

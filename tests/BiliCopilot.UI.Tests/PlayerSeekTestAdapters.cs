@@ -71,6 +71,10 @@ public sealed class SeekTestPlayer
 
     /// <summary>测试替身：生产为 mpv 的 idle/stopped 语义；Idle 下默认已停止。</summary>
     public bool IsStopped { get; set; }
+
+    /// <summary>测试替身：内核中转注册不在无头测试范围内，原样透传直连地址与选项。</summary>
+    public (string Url, Richasy.MpvKernel.Core.Models.MpvPlayOptions Options) PrepareRelayedLoad(Richasy.MpvKernel.Player.Models.MpvMediaSource source)
+        => (source.Url, source.Options);
 }
 
 public sealed class SeekTestClient

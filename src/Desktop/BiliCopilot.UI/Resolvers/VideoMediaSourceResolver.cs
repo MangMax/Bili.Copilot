@@ -45,6 +45,7 @@ internal sealed partial class VideoMediaSourceResolver(IPlayerService playerServ
         _selectedCodec = null;
         _codec = null;
         _previousVideoHost = _previousAudioHost = _videoHost = _audioHost = null;
+        ResetStreamSelection();
         _snapshot = snapshot;
         _part = part;
         _playbackInfo = default;
@@ -92,6 +93,8 @@ internal sealed partial class VideoMediaSourceResolver(IPlayerService playerServ
         fresh._codec = _selectedCodec ?? AppToolkit.GetPreferCodecId();
         fresh._previousVideoHost = _videoHost;
         fresh._previousAudioHost = _audioHost;
+        // 同一媒体的重载绕开已失败的地址：克隆继承已试表，排序从一开始就避开它们。
+        CopyTriedStreamUrlsTo(fresh);
         try
         {
             var source = await fresh.GetSourceAsync().WaitAsync(cancellationToken);
@@ -106,6 +109,7 @@ internal sealed partial class VideoMediaSourceResolver(IPlayerService playerServ
             _previousAudioHost = fresh._previousAudioHost;
             _videoHost = fresh._videoHost;
             _audioHost = fresh._audioHost;
+            AdoptStreamSelectionFrom(fresh);
             return source;
         }
         finally
@@ -145,7 +149,12 @@ internal sealed partial class VideoMediaSourceResolver(IPlayerService playerServ
 
         if (_playbackInfo?.PreviewUrls?.FirstOrDefault() is { } previewUrl)
         {
-            return new MpvMediaSource(previewUrl, _snapshot.Video.Identifier.Id, _snapshot.Video.Identifier.Title, options);
+            // 试看源没有候选表：单地址仍走中转（打开失败/超时由策略在原地址上重试），
+            // 但中转不可用时按内核语义静默回退直放。
+            return new MpvMediaSource(previewUrl, _snapshot.Video.Identifier.Id, _snapshot.Video.Identifier.Title, options)
+            {
+                Relay = CreateRelaySourceForPreview(previewUrl, cookies),
+            };
         }
 
         var (videoUrl, audioUrl, selectedVideo) = GetPlayUrls();
@@ -171,7 +180,28 @@ internal sealed partial class VideoMediaSourceResolver(IPlayerService playerServ
             await publishDimensions(selectedVideo.Width, selectedVideo.Height);
         }
 
-        return new MpvMediaSource(fileUrl, _snapshot.Video.Identifier.Id, _snapshot.Video.Identifier.Title, options);
+        return new MpvMediaSource(fileUrl, _snapshot.Video.Identifier.Id, _snapshot.Video.Identifier.Title, options)
+        {
+            Relay = CreateRelaySource(InternalHttpExtensions.VideoUserAgent, options.HttpHeaders ?? new Dictionary<string, string>(), logger),
+        };
+    }
+
+    private MpvRelaySource? CreateRelaySourceForPreview(string previewUrl, string cookies)
+    {
+        if (!Richasy.MpvKernel.Relay.RelayUpstream.IsSupported(previewUrl))
+        {
+            return null;
+        }
+
+        var headers = new Dictionary<string, string>(InternalHttpExtensions.CreateVideoPlaybackHeaders(cookies), StringComparer.OrdinalIgnoreCase)
+        {
+            ["User-Agent"] = InternalHttpExtensions.VideoUserAgent,
+        };
+        return new MpvRelaySource
+        {
+            Video = new(new Richasy.MpvKernel.Relay.RelayUpstream[] { new(previewUrl, CdnHost.Classify(previewUrl)) }),
+            Headers = headers,
+        };
     }
 
     public async Task<List<PlayerFormatInformation>?> GetSourcesAsync()
@@ -276,8 +306,11 @@ internal sealed partial class VideoMediaSourceResolver(IPlayerService playerServ
 
         var preference = PlaybackRouteSettings.ReadPreference();
         var withoutP2P = SettingsToolkit.ReadLocalSetting(SettingNames.PlayWithoutP2P, false);
-        var videoUrl = PlaybackRouteSelector.Select(vSeg?.BaseUrl, vSeg?.BackupUrls, preference, withoutP2P, _previousVideoHost);
-        var audioUrl = PlaybackRouteSelector.Select(aSeg?.BaseUrl, aSeg?.BackupUrls, preference, withoutP2P, _previousAudioHost);
+        // 排序与手动单选一致，但产出完整候选表：第一候选即手动选择会选中的地址，
+        // 后续候选供内核中转自动换节点；已试过的地址从头就被绕开。
+        var videoUrl = SelectStreamUrl(PlaybackStreamKind.Video, vSeg?.BaseUrl, vSeg?.BackupUrls, preference, withoutP2P, _previousVideoHost);
+        var audioUrl = SelectStreamUrl(PlaybackStreamKind.Audio, aSeg?.BaseUrl, aSeg?.BackupUrls, preference, withoutP2P, _previousAudioHost);
+        PublishStreamSelection(selectedFormat.Quality, vSeg?.Bandwidth ?? 0, aSeg?.Bandwidth ?? 0);
 
         SettingsToolkit.WriteLocalSetting(SettingNames.LastSelectedVideoQuality, selectedFormat.Quality);
         if (_requiredQuality.HasValue && string.IsNullOrEmpty(videoUrl))
