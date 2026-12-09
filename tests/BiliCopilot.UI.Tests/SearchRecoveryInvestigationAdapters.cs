@@ -17,10 +17,6 @@ namespace BiliCopilot.UI.Pages.Overlay
 {
     public sealed partial class SearchPage { private void InitializeComponent() { } }
 }
-namespace BiliCopilot.UI.Toolkits
-{
-    public static class IdToolkit { public static long Bv2Av(string value) => throw new NotSupportedException(); }
-}
 namespace BiliCopilot.UI.ViewModels.Items
 {
     public sealed class SeasonItemViewModel(Richasy.BiliKernel.Models.Media.SeasonInformation data, BiliCopilot.UI.Models.Constants.SeasonCardStyle style)
