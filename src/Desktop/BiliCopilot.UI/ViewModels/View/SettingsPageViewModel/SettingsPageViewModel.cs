@@ -31,6 +31,8 @@ public sealed partial class SettingsPageViewModel : AISettingsViewModelBase
     {
         if (_isInitialized)
         {
+            // 节点冷却与清单版本是时变状态，重进设置页时刷新展示.
+            UpdateSponsorBlockServerStatus();
             await LoadCacheSizeAsync();
             return;
         }

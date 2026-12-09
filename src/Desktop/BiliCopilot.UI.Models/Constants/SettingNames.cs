@@ -169,6 +169,8 @@ public enum SettingNames
     SponsorBlockColorFiller,
     SponsorBlockColorMusicOfftopic,
     SponsorBlockColorUnknown,
+    SponsorBlockCustomServer,
+    SponsorBlockAllowHttpMirror,
     IncrementalRecommendRefresh,
     RecommendFeedSource,
     AutoCompactOverlayRatio,
