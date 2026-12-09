@@ -21,15 +21,24 @@ internal interface IAdaptiveQualityResolver
     IReadOnlyList<AdaptiveQualityCandidate> GetAdaptiveCandidates();
 
     /// <summary>
-    /// 自适应起播决策：起播路径选定初始档位后记录，供视图模型核对预算。
-    /// </summary>
-    AdaptiveQualityDecision? AdaptiveStartDecision { get; }
-
-    /// <summary>
     /// 自适应初始档位选择：由播放宿主提供四维决策（带宽证据+显示/设备封顶）。
     /// 未挂接宿主时按既有规则选择，行为不变。
     /// </summary>
     Func<IReadOnlyList<AdaptiveQualityCandidate>, int, double, int?>? AdaptiveStartQualityProvider { get; set; }
+
+    /// <summary>
+    /// 为目标清晰度构造无感切换所需的流描述：候选地址按中转尝试顺序排列、
+    /// 起始下标指向第一个未试过的地址，分片索引与受限标记齐全。
+    /// 清晰度或分片索引不可用、地址全部不支持中转时返回 null。
+    /// </summary>
+    MpvSeamlessTarget? BuildSeamlessVideoTarget(int quality);
+
+    /// <summary>
+    /// 无感切换内核提交后把取流侧状态对齐到目标流：
+    /// 候选表与选择快照换新清晰度的地址，清晰度/编码/主机字段同步，
+    /// 此后的刷新与原地换节点都按新档位进行。
+    /// </summary>
+    void AdoptSeamlessVideoStream(int quality);
 }
 
 /// <summary>
@@ -136,6 +145,12 @@ internal static class AdaptiveQualitySelection
         : value?.Contains("hev", StringComparison.OrdinalIgnoreCase) == true || value?.Contains("hvc", StringComparison.OrdinalIgnoreCase) == true
             || value == "12" || value?.Contains("265", StringComparison.OrdinalIgnoreCase) == true ? "hevc"
         : value == "7" || value?.Contains("avc", StringComparison.OrdinalIgnoreCase) == true || value?.Contains("264", StringComparison.OrdinalIgnoreCase) == true ? "avc" : "";
+
+    /// <summary>杜比音频流的 DASH Id（30250 杜比全景声/30255 杜比）；标准码率表不含这些。</summary>
+    public static bool IsDolbyAudioId(int id) => id is 30250 or 30255;
+
+    /// <summary>Hi-Res 无损音频流的 DASH Id（30251）。</summary>
+    public static bool IsHiResAudioId(int id) => id == 30251;
 
     /// <summary>
     /// 由流的候选地址表构造无感切换目标：地址与中转一致按尝试顺序排列，
