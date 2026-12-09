@@ -164,6 +164,7 @@ public sealed partial class PlayerViewModel
         {
             _deferredLoadError = null;
             _failover.OnFileLoaded(NetworkNow);
+            _adaptiveHasLoadedOnce = true;
             ScheduleAudioMissingCheck();
         });
 
