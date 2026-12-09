@@ -41,11 +41,16 @@ public sealed partial class AppViewModel : ViewModelBase
                 return player;
             },
             player => player.ReleaseSessionAsync(),
-            player => Players.Add(player),
+            player =>
+            {
+                Players.Add(player);
+                NotifyPlaybackActivityChanged();
+            },
             player =>
             {
                 Players.Remove(player);
                 _ = GlobalDependencies.Accounts.CollectRetiredAsync(AccountSession.Find(player));
+                NotifyPlaybackActivityChanged();
             });
     }
 

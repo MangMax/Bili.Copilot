@@ -29,9 +29,9 @@ public sealed partial class RecommendationCoverImage : UserControl
     private static readonly SemaphoreSlim Decodes = new(2);
     private static readonly Dictionary<string, Task<byte[]>> Pending = new();
     private readonly Image _image = new() { Stretch = Stretch.UniformToFill };
-    private readonly Shimmer _loading = new();
     private readonly Grid _root = new();
     private readonly Button _retry = new() { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private Shimmer? _loading;
 
     public event EventHandler? ImageOpened;
 
@@ -57,8 +57,7 @@ public sealed partial class RecommendationCoverImage : UserControl
 
         _image.Source = image;
         _placeholderPending = true;
-        _loading.IsActive = false;
-        _loading.Visibility = Visibility.Collapsed;
+        HideLoading();
         _retry.Visibility = Visibility.Collapsed;
     }
 
@@ -72,6 +71,8 @@ public sealed partial class RecommendationCoverImage : UserControl
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _resizeTimer;
     private (int Width, int Height) _pendingSize;
     private bool _placeholderPending;
+    private bool _wantLoading;
+    private long? _visibilityToken;
 
     public static readonly DependencyProperty SourceProperty = DependencyProperty.Register(
         nameof(Source), typeof(Uri), typeof(RecommendationCoverImage), new PropertyMetadata(null, OnSourceChanged));
@@ -120,7 +121,6 @@ public sealed partial class RecommendationCoverImage : UserControl
     public RecommendationCoverImage()
     {
         _root.Children.Add(_image);
-        _root.Children.Add(_loading);
         _retry.Content = ResourceToolkit.GetLocalizedString(StringNames.Retry);
         AutomationProperties.SetName(_retry, ResourceToolkit.GetLocalizedString(StringNames.Retry));
         AutomationProperties.SetAutomationId(_retry, "RetryImage");
@@ -131,6 +131,46 @@ public sealed partial class RecommendationCoverImage : UserControl
         Unloaded += OnUnloaded;
         SizeChanged += OnSizeChanged;
     }
+
+    /// <summary>
+    /// 按需创建占位动画：绝大多数封面命中缓存或解码很快，构造时创建 Shimmer
+    /// 会让每张卡在视觉树上常驻一套渐变合成资源；只有真正开始下载时才实例化.
+    /// </summary>
+    private Shimmer EnsureLoading()
+    {
+        if (_loading is null)
+        {
+            _loading = new Shimmer { Visibility = Visibility.Collapsed };
+            _root.Children.Insert(1, _loading);
+        }
+
+        return _loading;
+    }
+
+    private void HideLoading()
+    {
+        _wantLoading = false;
+        if (_loading is null)
+        {
+            return;
+        }
+
+        _loading.IsActive = false;
+        _loading.Visibility = Visibility.Collapsed;
+    }
+
+    private void SyncLoadingActivity()
+    {
+        // 内核 Shimmer 只在 IsActive=false 或卸载时停止合成动画；控件被隐藏但仍已加载时
+        // 动画会继续跑，因此可见性也纳入门槛.
+        if (_loading is not null)
+        {
+            _loading.IsActive = _wantLoading && IsLoaded && Visibility == Visibility.Visible;
+        }
+    }
+
+    private void OnVisibilityChanged(DependencyObject sender, DependencyProperty property)
+        => SyncLoadingActivity();
 
     private static void OnSourceChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
     {
@@ -151,8 +191,7 @@ public sealed partial class RecommendationCoverImage : UserControl
         }
 
         cover._retry.Visibility = Visibility.Collapsed;
-        cover._loading.IsActive = false;
-        cover._loading.Visibility = Visibility.Collapsed;
+        cover.HideLoading();
         cover.Reload();
     }
 
@@ -173,6 +212,11 @@ public sealed partial class RecommendationCoverImage : UserControl
                 CornerRadiusProperty, OnCornerRadiusChanged);
         }
 
+        if (_visibilityToken is null)
+        {
+            _visibilityToken = RegisterPropertyChangedCallback(VisibilityProperty, OnVisibilityChanged);
+        }
+
         _root.CornerRadius = CornerRadius;
         _observedRoot = XamlRoot;
         if (_observedRoot is not null)
@@ -180,6 +224,7 @@ public sealed partial class RecommendationCoverImage : UserControl
             _observedRoot.Changed += OnRootChanged;
         }
 
+        SyncLoadingActivity();
         Reload();
     }
 
@@ -202,13 +247,19 @@ public sealed partial class RecommendationCoverImage : UserControl
             _observedRoot = null;
         }
 
+        if (_visibilityToken is not null)
+        {
+            UnregisterPropertyChangedCallback(VisibilityProperty, _visibilityToken.Value);
+            _visibilityToken = null;
+        }
+
         _request?.Cancel();
         _request = null;
         _requested = default;
         _placeholderPending = false;
         _image.Source = null;
         _retry.Visibility = Visibility.Collapsed;
-        _loading.IsActive = false;
+        HideLoading();
     }
 
     private void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => ScheduleResize();
@@ -290,8 +341,18 @@ public sealed partial class RecommendationCoverImage : UserControl
         }
 
         _retry.Visibility = Visibility.Collapsed;
-        _loading.IsActive = Source is not null && _image.Source is null;
-        _loading.Visibility = _loading.IsActive ? Visibility.Visible : Visibility.Collapsed;
+        var shouldShowLoading = Source is not null && _image.Source is null;
+        if (shouldShowLoading)
+        {
+            _wantLoading = true;
+            var shimmer = EnsureLoading();
+            shimmer.Visibility = Visibility.Visible;
+            SyncLoadingActivity();
+        }
+        else
+        {
+            HideLoading();
+        }
         try
         {
             if (key.Source is null)
@@ -361,8 +422,7 @@ public sealed partial class RecommendationCoverImage : UserControl
             if (ReferenceEquals(_request, request))
             {
                 _request = null;
-                _loading.IsActive = false;
-                _loading.Visibility = Visibility.Collapsed;
+                HideLoading();
             }
         }
     }

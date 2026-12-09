@@ -12,7 +12,7 @@
             Width="32"
             Height="32"
             HorizontalAlignment="Center"
-            IsActive="{x:Bind local:LoadingWidget.IsVisible(Visibility), Mode=OneWay}" />
+            IsActive="{x:Bind IsAnimationActive, Mode=OneWay}" />
         <Border
             HorizontalAlignment="Center"
             Style="{x:Bind TextBorderStyle, Mode=OneWay}">
