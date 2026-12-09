@@ -357,6 +357,9 @@ public sealed partial class PlayerViewModel
         _seamlessVideoActive = false;
         _adaptiveDeviceWindow.OnDiscontinuity(NetworkNow);
         _adaptiveDeviceStability.Reset();
+        // 重载的重放链路跨两次线程交接：在重放真正让播放器进入加载之前，
+        // 用不连续性沉淀窗压住采样循环，避免同一降档证据重复触发第二次重载。
+        _adaptiveQuality.OnDiscontinuity(NetworkNow);
         queue.TryEnqueue(() => _ = CompleteAdaptiveReloadAsync(decision, isCurrent, version));
     }
 
