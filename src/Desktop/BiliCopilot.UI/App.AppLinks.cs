@@ -13,8 +13,7 @@ namespace BiliCopilot.UI;
 public partial class App
 {
     private readonly AppLinkActivationGate _appLinks = new();
-    private object? _appLinkRoot;
-    private Func<bool>? _appLinkRootIsCurrent;
+    private readonly List<(object Scope, Func<bool> IsCurrent)> _appLinkRoots = [];
     private int _appLinkDispatchQueued;
 
     /// <summary>
@@ -78,9 +77,15 @@ public partial class App
 
     internal void BeginAppLinkRoot(object owner, Func<bool> isCurrent)
     {
-        _appLinkRoot = owner;
-        _appLinkRootIsCurrent = isCurrent;
+        var existing = _appLinkRoots.FindIndex(entry => ReferenceEquals(entry.Scope, owner));
+        if (existing >= 0)
+        {
+            _appLinkRoots.RemoveAt(existing);
+        }
+
+        _appLinkRoots.Add((owner, isCurrent));
         _appLinks.BeginRoot(owner);
+        QueueAppLinkDispatch();
     }
 
     internal void CompleteAppLinkNavigation(object owner)
@@ -92,13 +97,14 @@ public partial class App
     internal void RetireAppLinkRoot(object owner)
     {
         _appLinks.RetireRoot(owner);
-        if (!ReferenceEquals(_appLinkRoot, owner))
+        var existing = _appLinkRoots.FindIndex(entry => ReferenceEquals(entry.Scope, owner));
+        if (existing >= 0)
         {
-            return;
+            _appLinkRoots.RemoveAt(existing);
         }
 
-        _appLinkRoot = null;
-        _appLinkRootIsCurrent = null;
+        // 当前根退役后可能回退到更早的存活根，必须重新评估就绪态，否则其上的 pending 永久滞留.
+        QueueAppLinkDispatch();
     }
 
     internal static void DiscardPendingAppLinkForRestart()
@@ -128,7 +134,7 @@ public partial class App
                 signedIn,
                 app?.IsInitialLoading != false,
                 app?.IsClosed == true,
-                _appLinkRootIsCurrent?.Invoke() == true);
+                _appLinkRoots.Count > 0 && _appLinkRoots[^1].IsCurrent());
         }
         catch (Exception)
         {

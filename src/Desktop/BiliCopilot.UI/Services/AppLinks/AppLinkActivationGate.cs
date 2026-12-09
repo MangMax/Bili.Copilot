@@ -8,10 +8,9 @@ namespace BiliCopilot.UI.Services.AppLinks;
 internal sealed class AppLinkActivationGate
 {
     private readonly object _sync = new();
+    private readonly List<(object Root, bool NavigationComplete)> _roots = [];
     private AppLinkResolution? _pending;
     private long _version;
-    private object? _root;
-    private bool _navigationComplete;
     private bool _ready;
     private bool _closed;
 
@@ -62,13 +61,22 @@ internal sealed class AppLinkActivationGate
     {
         lock (_sync)
         {
-            if (ReferenceEquals(_root, owner))
+            if (IndexOfRoot(owner) is { } existing)
             {
+                // 重复加载同一根不重置其导航完成态；存在更晚的根时重新提名为当前根.
+                if (existing != _roots.Count - 1)
+                {
+                    var entry = _roots[existing];
+                    _roots.RemoveAt(existing);
+                    _roots.Add(entry);
+                    _ready = false;
+                }
+
                 return;
             }
 
-            _root = owner;
-            _navigationComplete = _ready = false;
+            _roots.Add((owner, false));
+            _ready = false;
         }
     }
 
@@ -76,9 +84,9 @@ internal sealed class AppLinkActivationGate
     {
         lock (_sync)
         {
-            if (ReferenceEquals(_root, owner))
+            if (IndexOfRoot(owner) is { } index)
             {
-                _navigationComplete = true;
+                _roots[index] = (owner, true);
             }
         }
     }
@@ -87,13 +95,19 @@ internal sealed class AppLinkActivationGate
     {
         lock (_sync)
         {
-            if (!ReferenceEquals(_root, owner))
+            if (IndexOfRoot(owner) is not { } index)
             {
                 return;
             }
 
-            _root = null;
-            _navigationComplete = _ready = false;
+            // 当前根退役时回退到次近的存活根，而不是停摆：根的导航完成态逐根记录，
+            // 回退后即恢复派发能力。退役根时代的在途请求因根引用失配自然作废，
+            // 更早根时代的请求在其根重新成为当前根后恢复有效——用户意图并未改变.
+            _roots.RemoveAt(index);
+            if (index == _roots.Count)
+            {
+                _ready = false;
+            }
         }
     }
 
@@ -107,7 +121,7 @@ internal sealed class AppLinkActivationGate
             }
 
             _pending = null;
-            return new(resolution, _root!, _version);
+            return new(resolution, CurrentRoot, _version);
         }
     }
 
@@ -141,10 +155,25 @@ internal sealed class AppLinkActivationGate
         }
     }
 
-    private bool CanDispatch => _ready && _navigationComplete && _root is not null;
+    private object CurrentRoot => _roots[^1].Root;
+
+    private bool CanDispatch => _ready && _roots.Count > 0 && _roots[^1].NavigationComplete;
 
     private bool IsCurrentCore(AppLinkDispatch request)
-        => CanDispatch && request.Version == _version && ReferenceEquals(request.Root, _root);
+        => CanDispatch && request.Version == _version && ReferenceEquals(request.Root, CurrentRoot);
+
+    private int? IndexOfRoot(object owner)
+    {
+        for (var index = 0; index < _roots.Count; index++)
+        {
+            if (ReferenceEquals(_roots[index].Root, owner))
+            {
+                return index;
+            }
+        }
+
+        return null;
+    }
 }
 
 internal sealed record AppLinkCapture(string Kind, string Result, string? SupersededKind);
