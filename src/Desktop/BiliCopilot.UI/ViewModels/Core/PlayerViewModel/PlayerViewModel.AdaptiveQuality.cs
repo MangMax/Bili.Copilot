@@ -277,7 +277,7 @@ public sealed partial class PlayerViewModel
             {
                 case SeamlessSwitchAction.Commit:
                     _seamlessRetries = 0;
-                    CommitAdaptiveSeamless(decision, adaptive);
+                    CommitAdaptiveSeamless(decision, adaptive, player);
                     break;
                 case SeamlessSwitchAction.RetryVideo:
                     _seamlessRetries++;
@@ -308,9 +308,14 @@ public sealed partial class PlayerViewModel
     /// 无缝切换内核已提交：取流侧状态对齐到新档位，选择快照/候选表/清晰度菜单静默跟随，
     /// 预算计数按真实档位变化记账；此后的原地换节点走路由到中继当前选中流。
     /// </summary>
-    private void CommitAdaptiveSeamless(AdaptiveQualityDecision decision, IAdaptiveQualityResolver adaptive)
+    private void CommitAdaptiveSeamless(AdaptiveQualityDecision decision, IAdaptiveQualityResolver adaptive, Richasy.MpvKernel.Player.MpvPlayer player)
     {
-        adaptive.AdoptSeamlessVideoStream(decision.ToQuality);
+        // 内核预取阶段的故障轮换会让目标流注册在与候选表首个未试项不同的节点上：
+        // 提交完成后选中键的中继统计立即可用（注册即携带起始上游，无需等待流量），
+        // 以内核实际选中回填而非让取流侧猜测。统计不可用时保持猜测，
+        // 采样循环的 SyncSelectionWithRelay 对账兜底校正。
+        var kernelSelectedUrl = player.GetSelectedRelayStatistics(MpvRelayStreamKind.Video)?.Current.Url;
+        adaptive.AdoptSeamlessVideoStream(decision.ToQuality, kernelSelectedUrl);
         _seamlessVideoActive = true;
         _adaptiveDeviceWindow.OnDiscontinuity(NetworkNow);
         _adaptiveDeviceStability.Reset();
