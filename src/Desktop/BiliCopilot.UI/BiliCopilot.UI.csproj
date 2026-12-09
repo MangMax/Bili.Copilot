@@ -104,11 +104,6 @@
   	<RdXmlFile Include="rd.xml" />
   </ItemGroup>
   <ItemGroup>
-  	<None Update="$(UserProfile)\.nuget\packages\richasy.winuikernel.ai\*\contentFiles\any\net9.0-windows10.0.22621\Assets\**\*">
-  		<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-  	</None>
-  </ItemGroup>
-  <ItemGroup>
     <Content Remove="Assets\basic-mpv.conf" />
     <Content Remove="Assets\ffmpeg\arm64\ffmpeg.exe" />
     <Content Remove="Assets\ffmpeg\x64\ffmpeg.exe" />
@@ -290,6 +285,7 @@
     <None Remove="Controls\Search\VideoSectionDetailControl.xaml" />
     <None Remove="Controls\Settings\AboutSettingControl.xaml" />
     <None Remove="Controls\Settings\AIResponseSettingControl.xaml" />
+    <None Remove="Controls\Settings\AppLinkSettingControl.xaml" />
     <None Remove="Controls\Settings\CacheSettingControl.xaml" />
     <None Remove="Controls\Settings\CloseBehaviorSettingControl.xaml" />
     <None Remove="Controls\Settings\DownloadSettingControl.xaml" />
@@ -378,9 +374,8 @@
     <PackageReference Include="CommunityToolkit.WinUI.Controls.Segmented" />
     <PackageReference Include="CommunityToolkit.WinUI.Controls.Sizers" />
     <PackageReference Include="ComputeSharp.D2D1.WinUI" />
-    <PackageReference Include="Danmaku.Core" />
-    <PackageReference Include="Danmaku.Legacy" />
-    <PackageReference Include="Danmaku.Share" />
+    <ProjectReference Include="..\..\Libs\Danmaku.Legacy\Danmaku.Legacy.csproj" />
+    <ProjectReference Include="..\..\Libs\Danmaku.Core\Danmaku.Core.csproj" />
     <PackageReference Include="FluentIcons.WinUI" />
     <PackageReference Include="H.NotifyIcon.WinUI" />
     <PackageReference Include="HtmlAgilityPack" />
@@ -428,11 +423,9 @@
     <ProjectReference Include="..\..\..\externals\bili-kernel\src\Services\Services.Moment\Services.Moment.csproj" />
     <ProjectReference Include="..\..\..\externals\bili-kernel\src\Services\Services.Search\Services.Search.csproj" />
     <ProjectReference Include="..\..\..\externals\bili-kernel\src\Services\Services.User\Services.User.csproj" />
-    <PackageReference Include="Richasy.MpvKernel" />
-    <PackageReference Include="Richasy.MpvKernel.Core" />
-    <PackageReference Include="Richasy.MpvKernel.Player" />
-    <PackageReference Include="Richasy.MpvKernel.WinUI" />
-    <PackageReference Include="Richasy.WinUIKernel.AI" />
+    <ProjectReference Include="..\..\Libs\Richasy.MpvKernel\Richasy.MpvKernel.csproj" />
+    <ProjectReference Include="..\..\Libs\Richasy.WinUIKernel.Share\Richasy.WinUIKernel.Share.csproj" />
+    <ProjectReference Include="..\..\Libs\Richasy.WinUIKernel.AI\Richasy.WinUIKernel.AI.csproj" />
     <PackageReference Include="RichasyKernel.Core" />
     <PackageReference Include="Roman-Numerals" />
     <PackageReference Include="Serilog" />
@@ -440,6 +433,7 @@
     <PackageReference Include="Serilog.Sinks.File" />
     <PackageReference Include="System.Management" />
     <PackageReference Include="System.Runtime.InteropServices.WindowsRuntime" />
+    <PackageReference Include="Vortice.DXGI" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\BiliCopilot.UI.Models\BiliCopilot.UI.Models.csproj" />
@@ -1510,6 +1504,11 @@
   </ItemGroup>
   <ItemGroup>
     <Page Update="Controls\Settings\UpdateSettingControl.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+  <ItemGroup>
+    <Page Update="Controls\Settings\AppLinkSettingControl.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
   </ItemGroup>

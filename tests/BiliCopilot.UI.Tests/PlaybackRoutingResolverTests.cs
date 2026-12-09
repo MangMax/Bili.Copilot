@@ -251,10 +251,23 @@ public sealed class PlaybackRoutingResolverTests
         Assert.Equal(2, service.Calls);
     }
 
-    internal static MediaSourceResolverBase CreateResolver(bool pgc, IPlayerService service)
+    /// <summary>构造带固定取流答案的假播放服务：视频/音频分轨与清晰度表直接给定。</summary>
+    internal static IPlayerService CreateService(IList<DashSegmentInformation> videos, IList<DashSegmentInformation> audios, IList<PlayerFormatInformation> formats)
+    {
+        var service = DispatchProxy.Create<IPlayerService, PlaybackService>();
+        ((PlaybackService)(object)service).Information = new(videos, audios, formats);
+        return service;
+    }
+
+    internal static MediaSourceResolverBase CreateResolver(bool pgc, IPlayerService service, int? preferQuality = null)
     {
         var cookies = DispatchProxy.Create<IBiliCookiesResolver, CookieService>();
         var snapshot = new MediaSnapshot(new VideoInformation(new("video", "Title", null), null!));
+        if (preferQuality is { } quality)
+        {
+            snapshot.PreferQuality = quality;
+        }
+
         if (pgc)
         {
             snapshot.Episode = new(new("episode", "Episode", null));

@@ -15,21 +15,16 @@ using Richasy.MpvKernel.Player.Models;
 
 namespace BiliCopilot.UI.Resolvers;
 
-internal sealed partial class PgcMediaSourceResolver(IPlayerService playerService, IBiliCookiesResolver cookiesResolver, ILogger<PgcMediaSourceResolver> logger) : MediaSourceResolverBase
+internal sealed partial class PgcMediaSourceResolver(IPlayerService playerService, IBiliCookiesResolver cookiesResolver, ILogger<PgcMediaSourceResolver> logger) : MediaSourceResolverBase, IAdaptiveQualityResolver
 {
-    private MediaSnapshot _snapshot;
+    protected override IBiliCookiesResolver CookiesResolver => cookiesResolver;
+
     private EpisodeInformation _episode;
     private CancellationTokenSource? _initCts;
     private Task? _loadTask;
-    private DashMediaInformation? _playbackInfo;
     private int _sourceGeneration;
-    private int? _requiredQuality;
-    private int? _selectedQuality;
-    private string? _selectedCodec;
-    private string? _codec;
     private string? _previousVideoHost;
     private string? _previousAudioHost;
-    private string? _videoHost;
     private string? _audioHost;
 
     /// <summary>
@@ -40,8 +35,6 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
     /// <summary>
     /// 当前拿到的是否只能是试看结果.
     /// </summary>
-    internal bool IsPreviewPlayback => _playbackInfo?.IsPreview == true;
-
     internal bool IsDashPlayback => _videoHost is not null;
 
     public void Initialize(MediaSnapshot snapshot, EpisodeInformation episode)
@@ -51,6 +44,7 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
         _selectedCodec = null;
         _codec = null;
         _previousVideoHost = _previousAudioHost = _videoHost = _audioHost = null;
+        ResetStreamSelection();
         _snapshot = snapshot;
         _episode = episode;
         _playbackInfo = default;
@@ -65,6 +59,10 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
         _sourceGeneration++;
         _snapshot = snapshot;
     }
+
+
+
+
 
     internal PlayerFormatInformation? GetCurrentFormat()
     {
@@ -86,7 +84,7 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
 
     public override async Task<MpvMediaSource> RefreshSourceAsync(CancellationToken cancellationToken)
     {
-        var quality = _selectedQuality ?? GetCurrentFormat()?.Quality
+        var quality = GetAdaptiveTargetQuality() ?? _selectedQuality ?? GetCurrentFormat()?.Quality
             ?? throw new InvalidOperationException("当前清晰度不可用，无法刷新播放。");
         var generation = ++_sourceGeneration;
         _initCts?.Cancel();
@@ -98,6 +96,9 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
         fresh._codec = _selectedCodec ?? AppToolkit.GetPreferCodecId();
         fresh._previousVideoHost = _videoHost;
         fresh._previousAudioHost = _audioHost;
+        // 同一媒体的重载绕开已失败的地址：克隆继承已试表，排序从一开始就避开它们。
+        CopyTriedStreamUrlsTo(fresh);
+        CopyAdaptiveTargetTo(fresh);
         try
         {
             var source = await fresh.GetSourceAsync().WaitAsync(cancellationToken);
@@ -112,6 +113,7 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
             _previousAudioHost = fresh._previousAudioHost;
             _videoHost = fresh._videoHost;
             _audioHost = fresh._audioHost;
+            AdoptStreamSelectionFrom(fresh);
             return source;
         }
         finally
@@ -179,10 +181,18 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
         {
             // 仅可试看时服务端只给 durl，没有 DASH 分轨。
             fileUrl = _playbackInfo?.PreviewUrls?.FirstOrDefault(p => !string.IsNullOrEmpty(p)) ?? string.Empty;
+            return new MpvMediaSource(fileUrl, id, title, options)
+            {
+                Relay = CreateRelaySourceForPreview(fileUrl, cookies),
+            };
         }
 
-        return new MpvMediaSource(fileUrl, id, title, options);
+        return new MpvMediaSource(fileUrl, id, title, options)
+        {
+            Relay = CreateRelaySource(InternalHttpExtensions.VideoUserAgent, options.HttpHeaders ?? new Dictionary<string, string>(), logger),
+        };
     }
+
 
     /// <summary>
     /// 预取播放信息，把“不可用”的原因留给调用方决定如何提示.
@@ -290,7 +300,16 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
 
         var videoSegments = _playbackInfo.Videos;
         var audioSegments = _playbackInfo.Audios;
-        var selectedFormat = GetCurrentFormat();
+        var maxAudioQuality = audioSegments?.Max(p => Convert.ToInt32(p.Id));
+        var preferCodec = _codec ?? AppToolkit.GetPreferCodecId();
+        var audioBandwidth = audioSegments?.FirstOrDefault(p => p.Id == maxAudioQuality.ToString())?.Bandwidth ?? 0;
+
+        // 自适应清晰度（#264）：已记录的自适应档位钉住本次取源，
+        // 否则在「自动」偏好且无手动指定时询问宿主的四维决策；两者都不写上次清晰度。
+        var adaptiveQuality = ResolveAdaptiveQuality(audioBandwidth);
+        var selectedFormat = adaptiveQuality is { } target
+            ? _playbackInfo.Formats?.FirstOrDefault(p => p.Quality == target) ?? GetCurrentFormat()
+            : GetCurrentFormat();
         if (selectedFormat is null && _requiredQuality.HasValue)
         {
             throw new InvalidOperationException("当前清晰度已不可用，请重新选择清晰度。");
@@ -301,8 +320,6 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
             return (default, default, default);
         }
 
-        var maxAudioQuality = audioSegments?.Max(p => Convert.ToInt32(p.Id));
-        var preferCodec = _codec ?? AppToolkit.GetPreferCodecId();
         var vSeg = videoSegments?.FirstOrDefault(p => p.Id == selectedFormat.Quality.ToString() && p.Codecs.Contains(preferCodec))
             ?? videoSegments?.FirstOrDefault(p => p.Id == selectedFormat.Quality.ToString());
         if (_requiredQuality.HasValue && (vSeg is null || !vSeg.Codecs.Contains(preferCodec)))
@@ -314,10 +331,17 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
 
         var preference = PlaybackRouteSettings.ReadPreference();
         var withoutP2P = SettingsToolkit.ReadLocalSetting(SettingNames.PlayWithoutP2P, false);
-        var videoUrl = PlaybackRouteSelector.Select(vSeg?.BaseUrl, vSeg?.BackupUrls, preference, withoutP2P, _previousVideoHost);
-        var audioUrl = PlaybackRouteSelector.Select(aSeg?.BaseUrl, aSeg?.BackupUrls, preference, withoutP2P, _previousAudioHost);
+        // 排序与手动单选一致，但产出完整候选表：第一候选即手动选择会选中的地址，
+        // 后续候选供内核中转自动换节点；已试过的地址从头就被绕开。
+        var videoUrl = SelectStreamUrl(PlaybackStreamKind.Video, vSeg?.BaseUrl, vSeg?.BackupUrls, preference, withoutP2P, _previousVideoHost);
+        var audioUrl = SelectStreamUrl(PlaybackStreamKind.Audio, aSeg?.BaseUrl, aSeg?.BackupUrls, preference, withoutP2P, _previousAudioHost);
+        PublishStreamSelection(selectedFormat.Quality, vSeg?.Bandwidth ?? 0, aSeg?.Bandwidth ?? 0, StandardAudioBandwidthOf(audioSegments));
 
-        SettingsToolkit.WriteLocalSetting(SettingNames.LastSelectedPgcQuality, selectedFormat.Quality);
+        if (!adaptiveQuality.HasValue)
+        {
+            SettingsToolkit.WriteLocalSetting(SettingNames.LastSelectedPgcQuality, selectedFormat.Quality);
+        }
+
         if (_requiredQuality.HasValue && string.IsNullOrEmpty(videoUrl))
         {
             throw new InvalidOperationException("当前清晰度已不可用，请重新选择清晰度。");
@@ -329,4 +353,5 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
         _audioHost = audioUrl is null ? null : new Uri(audioUrl).Host;
         return (videoUrl, audioUrl, vSeg);
     }
+
 }

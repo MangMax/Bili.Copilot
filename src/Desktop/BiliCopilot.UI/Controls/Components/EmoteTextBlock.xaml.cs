@@ -3,11 +3,14 @@
 using BiliCopilot.UI.Forms;
 using BiliCopilot.UI.Models.Constants;
 using BiliCopilot.UI.Toolkits;
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Richasy.BiliKernel.Models.Appearance;
 using Richasy.WinUIKernel.Share.Base;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Windows.Input;
 
@@ -19,6 +22,10 @@ namespace BiliCopilot.UI.Controls.Components;
 public sealed partial class EmoteTextBlock : LayoutUserControlBase
 {
     private bool _expanded;
+    private bool _hasRenderedText;
+    private string? _lastRenderedText;
+    private IReadOnlyDictionary<string, BiliImage>? _lastRenderedEmotes;
+    private IReadOnlyList<TextLink>? _lastRenderedLinks;
 
     public static readonly DependencyProperty ExpandInlineProperty =
         DependencyProperty.Register(nameof(ExpandInline), typeof(bool), typeof(EmoteTextBlock), new PropertyMetadata(false));
@@ -116,35 +123,68 @@ public sealed partial class EmoteTextBlock : LayoutUserControlBase
         instance.FlyoutRichBlock?.Blocks?.Clear();
     }
 
+    private static bool AreEmotesEquivalent(IReadOnlyDictionary<string, BiliImage>? left, IReadOnlyDictionary<string, BiliImage>? right)
+        => ReferenceEquals(left, right) || (left is not { Count: > 0 } && right is not { Count: > 0 });
+
+    private static bool AreLinksEquivalent(IReadOnlyList<TextLink>? left, IReadOnlyList<TextLink>? right)
+        => ReferenceEquals(left, right) || (left is not { Count: > 0 } && right is not { Count: > 0 });
+
+    private bool IsSameRenderedText(EmoteText text)
+        => _hasRenderedText
+            && string.Equals(_lastRenderedText, text.Text, StringComparison.Ordinal)
+            && AreEmotesEquivalent(_lastRenderedEmotes, text.Emotes)
+            && AreLinksEquivalent(_lastRenderedLinks, text.Links);
+
     private void InitializeContent()
     {
         if (RichBlock != null)
         {
-            RichBlock.Blocks.Clear();
-            Paragraph para = null;
-            if (Text != null)
+            if (Text is null || !IsSameRenderedText(Text))
             {
-                para = ParseText();
-            }
+                RichBlock.Blocks.Clear();
+                Paragraph para = null;
+                if (Text != null)
+                {
+                    _hasRenderedText = true;
+                    _lastRenderedText = Text.Text;
+                    _lastRenderedEmotes = Text.Emotes;
+                    _lastRenderedLinks = Text.Links;
+                    para = ParseText();
+                }
+                else
+                {
+                    _hasRenderedText = false;
+                    _lastRenderedText = null;
+                    _lastRenderedEmotes = null;
+                    _lastRenderedLinks = null;
+                }
 
-            if (para != null)
-            {
-                RichBlock.Visibility = Visibility.Visible;
-                RichBlock.Blocks.Add(para);
-            }
-            else
-            {
-                RichBlock.Visibility = Visibility.Collapsed;
-            }
+                if (para != null)
+                {
+                    RichBlock.Visibility = Visibility.Visible;
+                    RichBlock.Blocks.Add(para);
+                }
+                else
+                {
+                    RichBlock.Visibility = Visibility.Collapsed;
+                }
 
-            CheckTextTrim();
+                CheckTextTrim();
+            }
         }
 
         if (Text?.Pictures?.Count > 0)
         {
             var gallery = FindName("Gallery") as ItemsRepeater;
-            gallery.ItemsSource = Text.Pictures;
-            gallery.Visibility = Visibility.Visible;
+            if (gallery is not null)
+            {
+                if (!ReferenceEquals(gallery.ItemsSource, Text.Pictures))
+                {
+                    gallery.ItemsSource = Text.Pictures;
+                }
+
+                gallery.Visibility = Visibility.Visible;
+            }
         }
         else if (Gallery is not null)
         {
@@ -157,6 +197,17 @@ public sealed partial class EmoteTextBlock : LayoutUserControlBase
         => CheckTextTrim();
 
     private Paragraph? ParseText()
+    {
+        if (Text.Links is not null)
+        {
+            return ParseLinkedText();
+        }
+
+        return ParseLegacyText();
+    }
+
+    // 没有链接信息（动态、聊天消息）时保持原有渲染：只挑出表情，时间戳仍然可点击.
+    private Paragraph? ParseLegacyText()
     {
         if (string.IsNullOrEmpty(Text.Text))
         {
@@ -214,6 +265,201 @@ public sealed partial class EmoteTextBlock : LayoutUserControlBase
         }
 
         return para;
+    }
+
+    // 评论等带链接信息的文本按服务端描述切分：提及、话题、站内链接与短链可点击.
+    private Paragraph? ParseLinkedText()
+    {
+        if (string.IsNullOrEmpty(Text.Text) && Text.Links is not { Count: > 0 })
+        {
+            return default;
+        }
+
+        var segments = TextLinkParser.Parse(Text.Text, Text.Emotes, Text.Links);
+        if (segments.Count == 0)
+        {
+            return default;
+        }
+
+        var para = new Paragraph();
+        foreach (var segment in segments)
+        {
+            switch (segment.Kind)
+            {
+                case TextSegmentKind.Emote:
+                    if (Text.Emotes?.TryGetValue(segment.Text, out var image) == true && image?.Uri is not null)
+                    {
+                        para.Inlines.Add(CreateEmoteInline(image));
+                    }
+                    else
+                    {
+                        TimestampTextPresenter.AppendLines(para, segment.Text, SeekCommand);
+                    }
+
+                    break;
+                case TextSegmentKind.Link:
+                    AddLink(para, segment);
+                    break;
+                default:
+                    TimestampTextPresenter.AppendLines(para, segment.Text, SeekCommand);
+                    break;
+            }
+        }
+
+        return para;
+    }
+
+    // 在解码前预留内联空间，图片到达不得改变行高.
+    private InlineUIContainer CreateEmoteInline(BiliImage emoji)
+    {
+        var width = !double.IsNaN(EmoteHeight) && emoji.Width > 0 && emoji.Height > 0
+            ? Math.Clamp(EmoteHeight * emoji.Width / emoji.Height, 16d, 96d)
+            : 20d;
+        return new InlineUIContainer
+        {
+            Child = new Image
+            {
+                Width = width,
+                Height = EmoteHeight,
+                Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(2, 0, 2, -4),
+                Source = new BitmapImage(emoji.Uri) { DecodePixelWidth = 40 },
+            },
+        };
+    }
+
+    // 服务端随链接下发的小图标。旁边的链接本身已经说明了一切.
+    private static InlineUIContainer CreateLinkIcon(Uri uri)
+    {
+        var icon = new InlineUIContainer
+        {
+            Child = new Image
+            {
+                Width = 16,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(2, 0, 3, -3),
+                Source = new BitmapImage(uri) { DecodePixelWidth = 32 },
+            },
+        };
+        AutomationProperties.SetAccessibilityView(icon.Child, AccessibilityView.Raw);
+        return icon;
+    }
+
+    private InlineUIContainer CreateInlineMark(string templateKey)
+        => new() { Child = (UIElement)((DataTemplate)Resources[templateKey]).LoadContent() };
+
+    private static string DescribeDestination(TextSegment segment)
+    {
+        var destination = segment.Destination!;
+        if (destination.IsShortLink)
+        {
+            // 去向只有在打开时才知道：说它是什么，而不是猜测.
+            return ResourceToolkit.GetLocalizedString(StringNames.TextLinkShortLink);
+        }
+
+        if (destination.IsExternal)
+        {
+            // 说明浏览器将显示哪个网站：链接的文字不一定与去向一致.
+            var template = segment.Link?.Kind == TextLinkKind.Goods ? StringNames.TextLinkGoodsTemplate : StringNames.TextLinkBrowserTemplate;
+            return string.Format(CultureInfo.CurrentCulture, ResourceToolkit.GetLocalizedString(template), destination.WebUri!.IdnHost);
+        }
+
+        return ResourceToolkit.GetLocalizedString(destination.Kind switch
+        {
+            TextLinkDestinationKind.User => StringNames.TextLinkUser,
+            TextLinkDestinationKind.Search => segment.Link?.Kind == TextLinkKind.Topic ? StringNames.TextLinkTopic : StringNames.TextLinkSearch,
+            TextLinkDestinationKind.Video => StringNames.TextLinkVideo,
+            TextLinkDestinationKind.Live => StringNames.TextLinkLive,
+            TextLinkDestinationKind.Article => StringNames.TextLinkArticle,
+            _ => StringNames.TextLinkPgc,
+        });
+    }
+
+    // 链接是句子的一段：随周围文字换行的强调文本。系统 Hyperlink 带来悬停与按下颜色、
+    // 手形指针、制表位与 Enter/Space 触发。字重是无下划线时的第二重区分，与时间戳链接一致.
+    private void AddLink(Paragraph para, TextSegment segment)
+    {
+        var destination = segment.Destination!;
+        var isNote = segment.IsAttached;
+        var isGoods = segment.Link?.Kind == TextLinkKind.Goods;
+        var shown = isNote ? ResourceToolkit.GetLocalizedString(StringNames.TextLinkNote) : TextLinkParser.GetDisplayText(segment);
+        var full = isNote ? null : TextLinkParser.GetFullText(segment);
+        var action = DescribeDestination(segment);
+
+        if (isNote && para.Inlines.Count > 0)
+        {
+            para.Inlines.Add(new LineBreak());
+        }
+
+        // 图片不能放在 Hyperlink 里，所以紧挨着放.
+        var icon = isGoods
+            ? CreateInlineMark("GoodsLinkMark")
+            : segment.Link?.Icon?.Uri is { } iconUri ? CreateLinkIcon(iconUri) : null;
+        var isIconTrailing = !isGoods && segment.Link?.IsIconTrailing == true;
+        if (icon is not null && !isIconTrailing)
+        {
+            para.Inlines.Add(icon);
+        }
+
+        var link = new Hyperlink
+        {
+            UnderlineStyle = UnderlineStyle.None,
+            FontWeight = FontWeights.SemiBold,
+        };
+        link.Inlines.Add(new Run { Text = shown });
+        AutomationProperties.SetName(link, string.Format(
+            CultureInfo.CurrentCulture,
+            ResourceToolkit.GetLocalizedString(StringNames.TextLinkNameTemplate),
+            full ?? shown,
+            action));
+        ToolTipService.SetToolTip(link, full is null ? action : action + "\n" + TextLinkParser.Shorten(full, 200));
+
+        // 用户空间或专栏在自己的数据到达前使用的名称.
+        var name = segment.Link?.Kind == TextLinkKind.Mention ? segment.Text.TrimStart('@') : segment.Link?.Title;
+        var isAsking = false;
+        link.Click += async (_, _) =>
+        {
+            // 链接可能在“展开全部”浮层里，否则它会一直盖在新页面上.
+            OverflowButton.Flyout?.Hide();
+            if (!destination.IsShortLink)
+            {
+                await TextLinkNavigator.OpenAsync(this, destination, name);
+                return;
+            }
+
+            // 短链需要片刻查明去向。期间链接变暗，再次按下不起作用，
+            // 且只有这段文本仍然显示时才采用答案.
+            if (isAsking)
+            {
+                return;
+            }
+
+            isAsking = true;
+            var text = Text;
+            link.Foreground = PendingLinkTone.Foreground;
+            try
+            {
+                await TextLinkNavigator.OpenAsync(this, destination, name, link, () => IsLoaded && ReferenceEquals(Text, text));
+            }
+            finally
+            {
+                link.ClearValue(TextElement.ForegroundProperty);
+                isAsking = false;
+            }
+        };
+        para.Inlines.Add(link);
+
+        if (icon is not null && isIconTrailing)
+        {
+            para.Inlines.Add(icon);
+        }
+
+        if (destination.IsExternal)
+        {
+            // 标记每个离开应用的链接，使它们读起来不像提及或视频.
+            para.Inlines.Add(CreateInlineMark("ExternalLinkMark"));
+        }
     }
 
     /// <summary>

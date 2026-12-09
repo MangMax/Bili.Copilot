@@ -143,6 +143,7 @@ public enum SettingNames
     D3D11AdapterName,
     VulkanDeviceName,
     MaxBackCacheSize,
+    MpvBuiltInProfileAutoMigrated,
     SponsorBlockEnabled,
     SponsorBlockMarkerVisible,
     SponsorBlockBehaviorSponsor,
@@ -169,6 +170,8 @@ public enum SettingNames
     SponsorBlockColorFiller,
     SponsorBlockColorMusicOfftopic,
     SponsorBlockColorUnknown,
+    SponsorBlockCustomServer,
+    SponsorBlockAllowHttpMirror,
     IncrementalRecommendRefresh,
     RecommendFeedSource,
     AutoCompactOverlayRatio,
@@ -217,4 +220,14 @@ public enum SettingNames
 
     CompactOverlayLandscapePosition,
     CompactOverlayPortraitPosition,
+
+    /// <summary>
+    /// 内核回环播放中转开关（#263，隐藏设置，无界面入口）；关闭后回退直连播放.
+    /// </summary>
+    NetworkRelayPlayback,
+
+    /// <summary>
+    /// 自适应清晰度的设备解码能力记忆（#264，编码×软硬解键控的像素速率上限，7 天过期）.
+    /// </summary>
+    AdaptiveDeviceCapMemory,
 }

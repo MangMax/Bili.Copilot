@@ -36,14 +36,12 @@ internal sealed partial class LiveMediaSourceResolver(
     internal const int DefaultQuality = 400;
 
     private readonly LiveRecoverySequencer _recovery = new();
-    private MediaSnapshot _snapshot;
     private LivePlayerView? _view;
-    private LiveMediaInformation? _playbackInfo;
+    private LiveMediaInformation? _livePlaybackInfo;
     private IReadOnlyList<LivePlaybackCandidate> _candidates = [];
     private int _candidateIndex = -1;
     private int _urlIndex = -1;
     private string? _preferredLineKey;
-    private int? _selectedQuality;
     private Task? _loadTask;
     private CancellationTokenSource? _initCts;
     private CancellationTokenSource? _refreshCts;
@@ -63,7 +61,7 @@ internal sealed partial class LiveMediaSourceResolver(
     /// <summary>
     /// Gets 当前播放信息（清晰度与线路候选）.
     /// </summary>
-    internal LiveMediaInformation? PlaybackInfo => _playbackInfo;
+    internal LiveMediaInformation? PlaybackInfo => _livePlaybackInfo;
 
     /// <summary>
     /// Gets 当前排序后的线路候选.
@@ -109,7 +107,7 @@ internal sealed partial class LiveMediaSourceResolver(
         _initCts = default;
         _snapshot = snapshot;
         _view = default;
-        _playbackInfo = default;
+        _livePlaybackInfo = default;
         _candidates = [];
         _candidateIndex = -1;
         _urlIndex = -1;
@@ -137,7 +135,7 @@ internal sealed partial class LiveMediaSourceResolver(
         _refreshCts = default;
         // 取消后允许重新取址；旧任务因代际不符不会写回。
         _loadTask = default;
-        _playbackInfo = default;
+        _livePlaybackInfo = default;
         _view = default;
         _candidates = [];
         _candidateIndex = -1;
@@ -253,7 +251,7 @@ internal sealed partial class LiveMediaSourceResolver(
             _sourceGeneration++;
             _initCts?.Cancel();
             _view = fresh._view;
-            _playbackInfo = fresh._playbackInfo;
+            _livePlaybackInfo = fresh._livePlaybackInfo;
             _candidates = fresh._candidates;
             _candidateIndex = fresh._candidateIndex;
             _urlIndex = fresh._urlIndex;
@@ -374,7 +372,7 @@ internal sealed partial class LiveMediaSourceResolver(
             throw new InvalidOperationException("直播信息未初始化.");
         }
 
-        if (_playbackInfo is not null)
+        if (_livePlaybackInfo is not null)
         {
             return;
         }
@@ -443,7 +441,7 @@ internal sealed partial class LiveMediaSourceResolver(
         }
 
         _view = view;
-        _playbackInfo = information;
+        _livePlaybackInfo = information;
         EnsureCandidates();
     }
 
@@ -455,7 +453,7 @@ internal sealed partial class LiveMediaSourceResolver(
         _initCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var token = _initCts.Token;
         _loadTask = default;
-        _playbackInfo = default;
+        _livePlaybackInfo = default;
         _candidates = [];
         _candidateIndex = -1;
         _urlIndex = -1;
@@ -476,7 +474,7 @@ internal sealed partial class LiveMediaSourceResolver(
                 throw new InvalidOperationException("直播播放信息为空，房间可能已下播或地址已失效.");
             }
 
-            _playbackInfo = information;
+            _livePlaybackInfo = information;
             EnsureCandidates();
             _recovery.BeginAttempt();
             _pendingRecovery = LiveRecoveryAction.None;
@@ -499,7 +497,7 @@ internal sealed partial class LiveMediaSourceResolver(
 
     private void EnsureCandidates()
     {
-        if (_playbackInfo is null)
+        if (_livePlaybackInfo is null)
         {
             _candidates = [];
             _candidateIndex = -1;
@@ -512,7 +510,7 @@ internal sealed partial class LiveMediaSourceResolver(
             return;
         }
 
-        _candidates = LivePlayUrlSelector.OrderCandidates(_playbackInfo.Lines);
+        _candidates = LivePlayUrlSelector.OrderCandidates(_livePlaybackInfo.Lines);
         var preferred = FindTarget(_preferredLineKey);
         (_candidateIndex, _urlIndex) = preferred.Candidate >= 0 || _candidates.Count == 0 ? preferred : (0, 0);
     }

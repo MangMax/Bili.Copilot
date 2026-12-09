@@ -478,7 +478,7 @@ public sealed class PlaybackRefreshTests
     public void Refresh_HostAvoidanceIsOnlyATieBreakInsidePreferenceAndRisk(int preference, string primary, string backup, string expected)
     {
         var previous = preference == 2 ? new Uri(backup).Host : new Uri(primary).Host;
-        var selected = PlaybackRouteSelector.Select(primary, [backup], (PlaybackRoutePreference)preference, false, previous);
+        var selected = PlaybackRouteSelector.SelectOrdered(primary, [backup], (PlaybackRoutePreference)preference, false, previous).FirstOrDefault()?.Url;
         Assert.Equal(expected, new Uri(selected!).Host);
     }
 

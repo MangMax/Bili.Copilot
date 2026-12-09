@@ -126,6 +126,11 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
     {
         _mediaDisplaySource?.Dispose();
         _mediaDisplaySource = null;
+        SuspendAdaptiveCaps();
+        // 采样器是对 mpv 原生句柄的最后接触：客户端销毁前必须等它退出。
+        StopNetworkMonitor();
+        await JoinNetworkSamplerAsync();
+        await TryCleanupAsync(DisposeMpvDanmakuAsync);
         try
         {
             await ReleasePlaybackEventsAsync();
@@ -325,7 +330,11 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
     private async Task InitializeCoreAsync(MediaSnapshot snapshot, bool keepMinimized)
     {
         _mediaDisplaySource?.Suspend();
+        // 媒体切换排空 mpv 弹幕渲染器：旧文件的次字幕轨必须在 loadfile 前移除，
+        // 新文件加载完成后由 MpvDanmakuHostReady 重新放行重建.
+        await TryCleanupAsync(SuspendMpvDanmakuAsync);
         StopLiveRecoveryMonitor();
+        StopNetworkMonitor();
         ResetLongPauseSever();
         _resumeAfterLiveTerminal = false;
         ClearLiveRoomTerminal();
@@ -564,6 +573,13 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
         if (Player is null)
         {
             Player = new Richasy.MpvKernel.Player.MpvPlayer(Client!, _sourceResolver, _historyResolver, logger: logger);
+            // 内核回环中转（#263）：点播源携带候选地址表时经中转播放，
+            // 故障切换可原地换节点不打断播放；隐藏设置项可整体关闭（故障回退阀），无界面入口。
+            if (SettingsToolkit.ReadLocalSetting(SettingNames.NetworkRelayPlayback, true))
+            {
+                Player.RelayOptions = new Richasy.MpvKernel.Relay.LoopbackMediaRelayOptions();
+            }
+
             Player.PropertyChanged += OnPlayerPropertyChanged;
             Player.PropertyChanged += OnDanmakuPlayerPropertyChanged;
         }
@@ -571,6 +587,10 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
         {
             Player.UpdateResolvers(_sourceResolver, _historyResolver);
         }
+
+        // 自适应清晰度（#264）：每媒体重置状态机与预算，自动模式下挂接四维决策，
+        // 必须在 Player.InitializeAsync 触发首次取源之前完成。
+        PrepareAdaptivePlayback();
 
         await ApplyPlaybackProfileAsync(_snapshot.Type);
         if (Window.IsClosed)
@@ -581,6 +601,12 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
         if (IsLive)
         {
             StartLiveRecoveryMonitor();
+        }
+        else
+        {
+            // 点播：播放中自动换节点的采样与事件订阅必须先于 loadfile 就位，
+            // 否则起播失败/超时信号无处消费。
+            StartNetworkMonitor();
         }
 
         try
@@ -825,6 +851,8 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
         // 选择可能被关闭或换集追上：先捕获会话，重播前复查。
         var isCurrent = CapturePlaybackValidity();
         _continuePosition = Player?.Position;
+        // 手动选择清晰度即退出本媒体的自动调档（#264）：钉档清空、状态机挂起。
+        ExitAdaptiveAutomatic();
         if (_sourceResolver is VideoMediaSourceResolver videoResolver)
         {
             _snapshot.PreferQuality = selected.Data.Quality;

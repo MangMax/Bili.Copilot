@@ -317,6 +317,11 @@
                 <TextBlock
                     Margin="0,12,0,4"
                     HorizontalAlignment="Left"
+                    Text="{ext:Locale Name=SettingsSubsectionLinks}" />
+                <settings:AppLinkSettingControl />
+                <TextBlock
+                    Margin="0,12,0,4"
+                    HorizontalAlignment="Left"
                     Text="{ext:Locale Name=SettingsSubsectionDiagnostics}" />
                 <settings:LoggerSettingControl />
             </StackPanel>

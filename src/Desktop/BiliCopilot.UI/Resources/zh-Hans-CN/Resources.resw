@@ -3260,6 +3260,9 @@
   <data name="SendDanmaku" xml:space="preserve">
     <value>发送弹幕</value>
   </data>
+  <data name="DanmakuRendererMpv" xml:space="preserve">
+    <value>mpv 内嵌（省电）</value>
+  </data>
   <data name="DanmakuRenderer" xml:space="preserve">
     <value>弹幕渲染引擎</value>
   </data>
@@ -3406,6 +3409,81 @@
   </data>
   <data name="SponsorBlockMarkerVisibleDescription" xml:space="preserve">
     <value>关闭后进度条上不再绘制片段色块，跳过、静音与跳过按钮不受影响</value>
+  </data>
+  <data name="SponsorBlockHttpMirror" xml:space="preserve">
+    <value>允许只读回退官方 HTTP 镜像</value>
+  </data>
+  <data name="SponsorBlockHttpMirrorDescription" xml:space="preserve">
+    <value>当官方 HTTPS 节点全部不可用时，允许回退到官方明文 HTTP 镜像只读查询片段；写入操作在任何情况下都不会经过明文节点</value>
+  </data>
+  <data name="SponsorBlockCustomServer" xml:space="preserve">
+    <value>自定义服务器地址</value>
+  </data>
+  <data name="SponsorBlockCustomServerDescription" xml:space="preserve">
+    <value>留空即自动使用官方节点并按需故障切换；如需使用自建或第三方镜像，可填写完整的 http:// 或 https:// 地址</value>
+  </data>
+  <data name="SponsorBlockCustomServerPlaceholder" xml:space="preserve">
+    <value>默认自动（https://bsbsb.top）</value>
+  </data>
+  <data name="SponsorBlockApplyCustomServer" xml:space="preserve">
+    <value>应用</value>
+  </data>
+  <data name="SponsorBlockResetCustomServer" xml:space="preserve">
+    <value>恢复默认</value>
+  </data>
+  <data name="SponsorBlockServerNodes" xml:space="preserve">
+    <value>服务器节点与动态更新</value>
+  </data>
+  <data name="SponsorBlockRefreshServerList" xml:space="preserve">
+    <value>更新节点清单</value>
+  </data>
+  <data name="SponsorBlockServerRefreshing" xml:space="preserve">
+    <value>正在检查最新官方服务器清单…</value>
+  </data>
+  <data name="SponsorBlockServerStatusAuto" xml:space="preserve">
+    <value>自动（官方清单 v{0}）：{1}</value>
+  </data>
+  <data name="SponsorBlockServerStatusMirrorSuffix" xml:space="preserve">
+    <value>（仅只读兜底）</value>
+  </data>
+  <data name="SponsorBlockServerStatusCooledSuffix" xml:space="preserve">
+    <value>（冷却中）</value>
+  </data>
+  <data name="SponsorBlockServerStatusCustomHttps" xml:space="preserve">
+    <value>自定义节点（HTTPS）：{0}</value>
+  </data>
+  <data name="SponsorBlockServerStatusCustomHttp" xml:space="preserve">
+    <value>自定义节点（明文 HTTP）：{0}</value>
+  </data>
+  <data name="SponsorBlockCustomServerInvalid" xml:space="preserve">
+    <value>地址格式无效：请输入完整的 http:// 或 https:// 服务器地址（不含参数和账号信息），或留空恢复默认。</value>
+  </data>
+  <data name="SponsorBlockCustomServerAppliedHttps" xml:space="preserve">
+    <value>已切换到自定义 HTTPS 服务器。</value>
+  </data>
+  <data name="SponsorBlockCustomServerAppliedHttp" xml:space="preserve">
+    <value>已切换到自定义明文 HTTP 服务器，请注意该服务器能看到你的查询内容。</value>
+  </data>
+  <data name="SponsorBlockCustomServerRestored" xml:space="preserve">
+    <value>已恢复自动使用官方节点。</value>
+  </data>
+  <data name="SponsorBlockServerListUpdatedTemplate" xml:space="preserve">
+    <value>已更新官方节点清单至 v{0}（来源：{1}）。</value>
+  </data>
+  <data name="SponsorBlockServerListUpToDateTemplate" xml:space="preserve">
+    <value>当前已是最新官方节点清单（v{0}，来源：{1}）。</value>
+  </data>
+  <data name="SponsorBlockServerListRateLimited" xml:space="preserve">
+    <value>刚刚检查过清单，请稍后再试。</value>
+  </data>
+  <data name="SponsorBlockServerListUnreachable" xml:space="preserve">
+    <value>暂时无法获取服务器清单，请稍后重试。</value>
+  </data>
+  <data name="SponsorBlockServerSourceOfficial" xml:space="preserve">
+    <value>官方 OTA</value>
+  </data>
+  <data name="SponsorBlockServerSourceSnapshot" xml:space="preserve">
+    <value>上游仓库快照</value>
   </data>
   <data name="Advanced" xml:space="preserve">
     <value>高级</value>
@@ -3927,4 +4005,28 @@
   <data name="DownloadContinue" xml:space="preserve"><value>继续</value></data>
   <data name="DownloadInvalidTag" xml:space="preserve"><value>失效</value></data>
   <data name="DownloadCleanupFailed" xml:space="preserve"><value>临时文件清理失败，可再次取消。</value></data>
+  <data name="TextLinkUser" xml:space="preserve"><value>查看用户空间</value></data>
+  <data name="TextLinkTopic" xml:space="preserve"><value>在应用内搜索这个话题</value></data>
+  <data name="TextLinkSearch" xml:space="preserve"><value>在应用内搜索</value></data>
+  <data name="TextLinkVideo" xml:space="preserve"><value>播放视频</value></data>
+  <data name="TextLinkPgc" xml:space="preserve"><value>播放剧集</value></data>
+  <data name="TextLinkLive" xml:space="preserve"><value>进入直播间</value></data>
+  <data name="TextLinkArticle" xml:space="preserve"><value>阅读专栏</value></data>
+  <data name="TextLinkBrowserTemplate" xml:space="preserve"><value>在浏览器中打开 {0}</value></data>
+  <data name="TextLinkGoodsTemplate" xml:space="preserve"><value>商品或推广链接 · 在浏览器中打开 {0}</value></data>
+  <data name="TextLinkNote" xml:space="preserve"><value>查看笔记</value></data>
+  <data name="TextLinkNameTemplate" xml:space="preserve"><value>{0}，{1}</value></data>
+  <data name="TextLinkShortLink" xml:space="preserve"><value>打开哔哩哔哩短链接</value></data>
+  <data name="TextLinkOpenFailed" xml:space="preserve"><value>链接没有打开，请再试一次</value></data>
+  <data name="AppLinkUnsupported" xml:space="preserve"><value>暂不支持在应用内打开这个链接</value></data>
+  <data name="AppLinkDefaultSetting" xml:space="preserve"><value>打开 bilibili:// 链接</value></data>
+  <data name="AppLinkDefaultSettingDescription" xml:space="preserve"><value>网页或其他程序里的“在 App 打开”用的是这种链接。https:// 网址不在其中，仍由浏览器打开。</value></data>
+  <data name="AppLinkDefaultThisApp" xml:space="preserve"><value>当前由本应用打开</value></data>
+  <data name="AppLinkDefaultOtherApp" xml:space="preserve"><value>当前由“{0}”打开</value></data>
+  <data name="AppLinkDefaultOtherAppUnnamed" xml:space="preserve"><value>当前由其他程序打开</value></data>
+  <data name="AppLinkDefaultRegisteredOnly" xml:space="preserve"><value>本应用已注册，但未确认是默认程序</value></data>
+  <data name="AppLinkDefaultUnknown" xml:space="preserve"><value>查不到当前由谁打开</value></data>
+  <data name="AppLinkDefaultOpenSettings" xml:space="preserve"><value>默认应用设置</value></data>
+  <data name="AppLinkDefaultOpenSettingsFailed" xml:space="preserve"><value>没能打开系统设置</value></data>
+  <data name="SettingsSubsectionLinks" xml:space="preserve"><value>链接与协议</value></data>
 </root>

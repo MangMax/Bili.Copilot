@@ -4,35 +4,51 @@ namespace BiliCopilot.UI.PlaybackRouting;
 
 internal static class PlaybackRouteSelector
 {
-    public static string? Select(string? baseUrl, IEnumerable<string>? backupUrls,
-        PlaybackRoutePreference preference = PlaybackRoutePreference.Auto, bool withoutP2P = false, string? previousHost = null)
+    /// <summary>
+    /// 有序候选表：偏好匹配者在前，其余按风险与失败冷却降权，同位次保持 API 返回顺序。
+    /// 中转层用它搭建候选表，使自动换节点的顺序与手动选择的第一候选一致。
+    /// </summary>
+    public static IReadOnlyList<StreamCandidate> SelectOrdered(string? baseUrl, IEnumerable<string>? backupUrls,
+        PlaybackRoutePreference preference = PlaybackRoutePreference.Auto, bool withoutP2P = false, string? previousHost = null,
+        CdnHostHealth? health = null, DateTimeOffset? now = null)
     {
         var candidates = new[] { baseUrl }.Concat(backupUrls ?? [])
             .Where(url => Uri.TryCreate(url, UriKind.Absolute, out var uri)
                 && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
             .Distinct(StringComparer.Ordinal)
-            .Select(url => new Candidate(url!, new Uri(url!).Host.TrimEnd('.'), url == baseUrl))
+            .Select(url => new StreamCandidate(url!, new Uri(url!).Host.TrimEnd('.').ToLowerInvariant(), string.Empty, IsP2P: false, IsPrimary: url == baseUrl))
             .ToList();
-        var lowerRisk = candidates.Where(candidate => !IsRiskyHost(candidate.Host)).ToList();
+        var lowerRisk = candidates.Where(candidate => !IsRiskyHost(candidate.HostKey)).ToList();
         if (withoutP2P && lowerRisk.Count > 0)
         {
             candidates = lowerRisk;
         }
 
-        var preferred = candidates.Where(candidate => preference switch
+        var ranks = candidates.Select(candidate => (bool)(preference switch
         {
             PlaybackRoutePreference.Primary => candidate.IsPrimary,
             PlaybackRoutePreference.Backup => !candidate.IsPrimary,
-            _ => MatchesProvider(candidate.Host, preference),
-        }).ToList();
-        return (preferred.Count > 0 ? preferred : candidates)
-            .OrderBy(candidate => IsRiskyHost(candidate.Host))
-            .ThenBy(candidate => preference is not (PlaybackRoutePreference.Primary or PlaybackRoutePreference.Backup)
-                && candidate.Host.Equals(previousHost?.TrimEnd('.'), StringComparison.OrdinalIgnoreCase))
-            .FirstOrDefault()?.Url;
+            _ => MatchesProvider(candidate.HostKey, preference),
+        })).ToList();
+        var hasPreferred = ranks.Contains(true);
+        var healthNow = now ?? DateTimeOffset.UtcNow;
+        var avoidPrevious = preference is not (PlaybackRoutePreference.Primary or PlaybackRoutePreference.Backup);
+        return candidates
+            .Select((candidate, index) =>
+            {
+                var cooling = health?.IsCoolingDown(candidate.HostKey, healthNow) == true;
+                return (Candidate: candidate, Index: index, Cooling: cooling,
+                    // 失败冷却中的主机不算偏好命中：节点在冷却就是不可用，用户的运营商偏好不复活它。
+                    Rank: hasPreferred && (!ranks[index] || cooling) ? 1 : 0);
+            })
+            .OrderBy(item => item.Rank)
+            .ThenBy(item => (IsRiskyHost(item.Candidate.HostKey) ? 1 : 0)
+                + (item.Cooling ? 2 : 0))
+            .ThenBy(item => avoidPrevious && item.Candidate.HostKey.Equals(previousHost?.TrimEnd('.'), StringComparison.OrdinalIgnoreCase))
+            .Select(item => new StreamCandidate(item.Candidate.Url, item.Candidate.HostKey, CdnHost.Classify(item.Candidate.Url), IsRiskyHost(item.Candidate.HostKey), item.Candidate.IsPrimary))
+            .ToList();
     }
 
-    private sealed record Candidate(string Url, string Host, bool IsPrimary);
 
     private static bool IsRiskyHost(string host)
         => Uri.CheckHostName(host) is UriHostNameType.IPv4 or UriHostNameType.IPv6

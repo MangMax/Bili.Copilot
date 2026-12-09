@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<local:SettingsPageControlBase
+    x:Class="BiliCopilot.UI.Controls.Settings.AppLinkSettingControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:base="using:Richasy.WinUIKernel.Share.Base"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:ext="using:BiliCopilot.UI.Extensions"
+    xmlns:local="using:BiliCopilot.UI.Controls.Settings"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <!--  自上而下阅读：这类链接是什么、现在由谁打开、去哪里修改.  -->
+    <base:SettingsCard Header="{ext:Locale Name=AppLinkDefaultSetting}">
+        <base:SettingsCard.HeaderIcon>
+            <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconShareFilled}" />
+        </base:SettingsCard.HeaderIcon>
+        <base:SettingsCard.Description>
+            <StackPanel Spacing="2">
+                <TextBlock Text="{ext:Locale Name=AppLinkDefaultSettingDescription}" TextWrapping="Wrap" />
+                <TextBlock
+                    x:Name="StatusText"
+                    AutomationProperties.LiveSetting="Polite"
+                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+        </base:SettingsCard.Description>
+        <Button
+            MinWidth="120"
+            AutomationProperties.AutomationId="OpenDefaultAppsSettings"
+            AutomationProperties.Name="{ext:Locale Name=AppLinkDefaultOpenSettings}"
+            Click="OnOpenDefaultAppsButtonClick"
+            Content="{ext:Locale Name=AppLinkDefaultOpenSettings}" />
+    </base:SettingsCard>
+</local:SettingsPageControlBase>

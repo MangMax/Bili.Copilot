@@ -99,6 +99,8 @@ public partial class App : Application
             instance.Activated += OnInstanceActivated;
             Richasy.WinUIKernel.Share.Base.ImageExBase.EnableBackgroundDecoding = false;
             GlobalDependencies.Initialize();
+            InitializeAppLinkRouting();
+            CaptureAppLinkActivation(instance.GetActivatedEventArgs());
             _pendingNotification ??= instance.GetActivatedEventArgs().Data as AppNotificationActivatedEventArgs;
             try
             {
@@ -185,7 +187,11 @@ public partial class App : Application
 
     private void OnInstanceActivated(object? sender, AppActivationArguments e)
     {
-        if (e.Data is AppNotificationActivatedEventArgs notification)
+        if (e.Kind == ExtendedActivationKind.Protocol)
+        {
+            CaptureAppLinkActivation(e);
+        }
+        else if (e.Data is AppNotificationActivatedEventArgs notification)
         {
             QueueNotificationActivation(notification);
         }

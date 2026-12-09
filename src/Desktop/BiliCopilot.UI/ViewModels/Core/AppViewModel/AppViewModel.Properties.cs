@@ -24,6 +24,23 @@ public sealed partial class AppViewModel : ViewModelBase
     public List<PlayerViewModel> Players { get; } = [];
 
     /// <summary>
+    /// 播放活动变化事件（播放器增删或播放状态切换）.
+    /// </summary>
+    internal event EventHandler? PlaybackActivityChanged;
+
+    /// <summary>
+    /// 是否存在活动播放：连接中、缓冲、寻位或播放中；后台听视频也计入，避免效率模式误伤.
+    /// </summary>
+    internal bool HasActivePlayback
+        => Players.Any(player => player.IsConnecting
+            || player.Player?.PlaybackState is Richasy.MpvKernel.Core.Enums.MpvPlayerState.Playing
+                or Richasy.MpvKernel.Core.Enums.MpvPlayerState.Buffering
+                or Richasy.MpvKernel.Core.Enums.MpvPlayerState.Seeking);
+
+    internal void NotifyPlaybackActivityChanged()
+        => PlaybackActivityChanged?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>
     /// 已创建的窗口列表.
     /// </summary>
     public List<Window> Windows { get; } = new();

@@ -101,6 +101,43 @@ public sealed partial class SettingsPageViewModel
     [ObservableProperty]
     public partial bool IsSponsorBlockMarkerVisible { get; set; }
 
+    /// <summary>
+    /// 是否允许在官方 HTTPS 节点之后只读回退官方 HTTP 镜像.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool AllowSponsorBlockHttpMirror { get; set; }
+
+    /// <summary>
+    /// 自定义服务器地址输入框的内容，仅在点击「应用」时校验与持久化.
+    /// </summary>
+    [ObservableProperty]
+    public partial string SponsorBlockCustomServerInput { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 服务器节点状态文案.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? SponsorBlockServerStatusText { get; set; }
+
+    /// <summary>
+    /// 服务器操作反馈文案（地址校验、清单刷新结果）.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? SponsorBlockServerFeedbackText { get; set; }
+
+    /// <summary>
+    /// 是否显示服务器操作反馈.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsSponsorBlockServerFeedbackVisible { get; set; }
+
+    /// <summary>
+    /// 是否正在手动更新节点清单.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRefreshSponsorBlockServerList))]
+    public partial bool IsSponsorBlockServerListRefreshing { get; set; }
+
     [ObservableProperty]
     public partial string DefaultDownloadPath { get; set; }
 

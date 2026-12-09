@@ -106,6 +106,16 @@ public sealed partial class PlayerViewModel
                 configPath = await AppToolkit.EnsureMpvConfigExistAsync();
             }
 
+            var hasCustomConfig = !string.IsNullOrEmpty(configPath);
+            var d3d11AdapterSetting = SettingsToolkit.ReadLocalSetting(SettingNames.D3D11AdapterName, "Auto");
+            var vulkanDeviceSetting = SettingsToolkit.ReadLocalSetting(SettingNames.VulkanDeviceName, "Auto");
+            var preferredAdapterName = MpvGpuAdapterPolicy.SelectPreferredAdapterName(
+                decodeType, hasCustomConfig, d3d11AdapterSetting, vulkanDeviceSetting);
+            var adapterSelection = await DxgiRenderAdapterQuery.TryQueryAdapterAsync(preferredAdapterName);
+            var gpuAdapterPlan = MpvGpuAdapterPolicy.Resolve(
+                decodeType, hasCustomConfig, d3d11AdapterSetting, vulkanDeviceSetting, adapterSelection);
+            var renderAdapter = adapterSelection.Adapter;
+
             var options = new MpvInitializeOptions
             {
                 UseConfig = false,
@@ -161,6 +171,16 @@ public sealed partial class PlayerViewModel
                 await Client.SetHardwareDecodeAsync(HardwareDecodeType.None);
             }
 
+            if (gpuAdapterPlan.EffectiveD3D11Adapter is not null)
+            {
+                await Client.SetD3D11AdapterAsync(gpuAdapterPlan.EffectiveD3D11Adapter);
+            }
+
+            if (gpuAdapterPlan.EffectiveVulkanDevice is not null)
+            {
+                await Client.SetVulkanDeviceAsync(gpuAdapterPlan.EffectiveVulkanDevice);
+            }
+
             await Client.SetMuteAsync(IsMute);
 
             if (!string.IsNullOrEmpty(configPath))
@@ -200,11 +220,31 @@ public sealed partial class PlayerViewModel
 
                 await ApplyDemuxerCacheProfileAsync(Client);
 
-                var profile = SettingsToolkit.ReadLocalSetting(SettingNames.MpvBuiltInProfile, MpvBuiltInProfile.HighQuality);
-                if (profile != MpvBuiltInProfile.HighQuality)
+                var profile = SettingsToolkit.ReadMpvBuiltInProfile();
+                var renderProfile = MpvRenderProfilePolicy.Decide(profile, renderAdapter, hasCustomConfig: false);
+                if (renderProfile.UseFast)
                 {
                     await Client.SetLoadAutoProfilesAsync(true);
-                    await Client.SetBuiltInProfileAsync(profile.ToString().ToLowerInvariant());
+                    await Client.SetBuiltInProfileAsync("fast");
+                }
+
+                if (logger.IsEnabled(LogLevel.Information))
+                {
+                    var adapterApplied = gpuAdapterPlan.EffectiveD3D11Adapter is not null
+                        ? "d3d11"
+                        : gpuAdapterPlan.EffectiveVulkanDevice is not null
+                            ? "vulkan"
+                            : "none";
+                    logger.LogInformation(
+                        "Playback | render-profile setting={Setting} applied={Applied} vendor=0x{Vendor:x4} dedicated-mb={DedicatedMb} reason={Reason} adapter-requested={AdapterRequested} adapter-matched={AdapterMatched} adapter-applied={AdapterApplied}",
+                        profile.ToString().ToLowerInvariant(),
+                        renderProfile.UseFast ? "fast" : "default",
+                        renderAdapter.VendorId,
+                        renderAdapter.DedicatedMebibytes,
+                        renderProfile.Reason,
+                        adapterSelection.WasPreferredRequested ? "true" : "false",
+                        adapterSelection.AdapterMatched ? "true" : "false",
+                        adapterApplied);
                 }
 
                 var hrSeek = SettingsToolkit.ReadLocalSetting(SettingNames.HrSeek, HrSeekType.Default);
@@ -362,7 +402,11 @@ public sealed partial class PlayerViewModel
     }
 
     private void OnClientCacheStateChanged(object? sender, MpvCacheStateEventArgs e)
-        => CacheStateChanged?.Invoke(this, e);
+    {
+        // 缓存快照同时喂给自动换节点监视器（mpv 事件线程写入，UI 线程读取）。
+        _networkCacheState = e;
+        CacheStateChanged?.Invoke(this, e);
+    }
 
     /// <summary>
     /// mpv 核心退出（MPV_EVENT_SHUTDOWN）时触发：标记会话 dead，
@@ -438,6 +482,18 @@ public sealed partial class PlayerViewModel
 
         if (isCurrent() && Player.Duration < 1 && !_isBroken && !IsPlaybackCommandBlocked())
         {
+            // 自动换节点接管加载期错误（#263）：策略正在为打开结果负责时，
+            // 错误只记为延迟呈现——换节点/重签成功则用户无感，放弃时才显示；
+            // 同一地址的裸重播在中转模式下没有意义，不再触发。
+            if (CanMonitorNetwork)
+            {
+                if (_failover.IsAwaitingLoad)
+                {
+                    _deferredLoadError ??= e;
+                    return;
+                }
+            }
+
             _isBroken = true;
             await Player.ReplayAsync();
             return;
@@ -617,13 +673,16 @@ public sealed partial class PlayerViewModel
     {
         var cacheSize = SettingsToolkit.ReadLocalSetting(SettingNames.MaxCacheSize, 300d);
         var cacheSeconds = SettingsToolkit.ReadLocalSetting(SettingNames.MaxCacheSeconds, 360d);
-        var backCacheSize = SettingsToolkit.ReadLocalSetting(SettingNames.MaxBackCacheSize, 0d);
+        var backCacheSize = SettingsToolkit.ReadLocalSetting(SettingNames.MaxBackCacheSize, PlaybackRouting.PlaybackNetworkPolicy.DefaultBackCacheMebibytes);
         await client.SetDemuxerMaxBytesAsync($"{Convert.ToInt32(cacheSize)}MiB");
         await client.SetDemuxerReadheadSecondsAsync(Convert.ToInt32(cacheSeconds));
-        if (Convert.ToInt32(backCacheSize) > 0)
-        {
-            await client.SetDemuxerMaxBackBytesAsync($"{Convert.ToInt32(backCacheSize)}MiB");
-        }
+
+        // 缓冲耗尽后多攒几秒再续播（#263）：mpv 默认 1 秒恢复太快，慢节点上会反复
+        // 播一秒停一秒。直播走独立的 mpv 配置，不经过这里。
+        await client.SetCachePauseWaitAsync(PlaybackRouting.PlaybackNetworkPolicy.CachePauseWaitSeconds);
+        // 后向缓存默认 32MiB（#263）：不留后向缓存时，音频输出重建后的对齐 seek 会从网络重读并丢弃前向缓存。
+        // 用户显式设置 0 表示不要后向缓存，遵从。
+        await client.SetDemuxerMaxBackBytesAsync($"{Convert.ToInt32(backCacheSize)}MiB");
 
         var useCacheOnDisk = SettingsToolkit.ReadLocalSetting(SettingNames.CacheOnDisk, false);
         await client.SetCacheOnDiskAsync(useCacheOnDisk);
@@ -981,6 +1040,8 @@ public sealed partial class PlayerViewModel
         }
         else if (e.PropertyName == nameof(Player.PlaybackState))
         {
+            this.Get<AppViewModel>().NotifyPlaybackActivityChanged();
+
             if (Player.PlaybackState is MpvPlayerState.Buffering or MpvPlayerState.Seeking && !string.IsNullOrEmpty(ErrorMessage))
             {
                 ErrorMessage = default;

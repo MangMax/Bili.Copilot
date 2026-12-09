@@ -110,6 +110,11 @@ public sealed class MediaSnapshot
     public VideoPart? PreferPart { get; set; }
 
     /// <summary>
+    /// 偏好的分 P 序号（从 1 开始，对应链接里的 p= 参数）.
+    /// </summary>
+    public int? PreferPartNumber { get; set; }
+
+    /// <summary>
     /// 播放列表.
     /// </summary>
     public List<MediaSnapshot>? Playlist { get; set; }

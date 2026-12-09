@@ -38,6 +38,13 @@
     <Compile Include="../../src/Desktop/BiliCopilot.UI/PlaybackRouting/*.cs" Link="PlaybackRouting/%(Filename)%(Extension)" />
     <!-- 与 UI 工程的 GlobalUsing.cs 对齐：链接的 AI 源文件直接使用 StringBuilder 等类型。 -->
     <Using Include="System.Text" />
+    <!-- 低配预设/显卡适配器/后台功耗的触发条件是纯逻辑，直接链接源文件测试（#268）。 -->
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/Resolvers/MpvRenderProfilePolicy.cs" Link="Power/MpvRenderProfilePolicy.cs" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/Resolvers/MpvGpuAdapterPolicy.cs" Link="Power/MpvGpuAdapterPolicy.cs" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/Resolvers/BackgroundPowerPolicy.cs" Link="Power/BackgroundPowerPolicy.cs" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/Resolvers/BackgroundPowerManager.cs" Link="Power/BackgroundPowerManager.cs" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI.Models/Constants/MpvBuiltInProfile.cs" Link="Power/MpvBuiltInProfile.cs" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI.Models/Constants/PreferDecodeType.cs" Link="Power/PreferDecodeType.cs" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Controls\Markdown\MarkdownImageLoader.cs" Link="Markdown\MarkdownImageLoader.cs" />
     <ProjectReference Include="..\..\externals\bili-kernel\src\Services\Services.Media\Services.Media.csproj" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Danmaku\*.cs" Link="Danmaku\%(Filename)%(Extension)" />
@@ -81,6 +88,9 @@
   -->
   <ItemGroup>
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Toolkits\Pure\*.cs" Link="Toolkits\Pure\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Toolkits\IdToolkit.cs" Link="Toolkits\IdToolkit.cs" />
+    <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Services\AppLinks\AppLinkActivationGate.cs" Link="AppLinks\AppLinkActivationGate.cs" />
+    <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Services\AppLinks\AppLinkDefaultApp.cs" Link="AppLinks\AppLinkDefaultApp.cs" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Services\MomentNotifications\MomentNotificationScan.cs" Link="MomentNotifications\MomentNotificationScan.cs" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Services\MomentNotifications\MomentNotificationState.cs" Link="MomentNotifications\MomentNotificationState.cs" />
   </ItemGroup>
@@ -109,6 +119,14 @@
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Resolvers\QualitySelectionStrategy.cs" Link="Resolvers\QualitySelectionStrategy.cs" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI.Models\Constants\PreferQualityType.cs" Link="Resolvers\PreferQualityType.cs" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI.Models\Constants\EpisodeAccessTag.cs" Link="Episodes\EpisodeAccessTag.cs" />
+  </ItemGroup>
+
+  <!--
+    清晰度自适应四维决策与无感切换处置是纯逻辑（#264）：
+    时间戳与样本进、档位决策出，不接触调度器/原生播放器/网络。
+  -->
+  <ItemGroup>
+    <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Resolvers\Adaptive\*.cs" Link="Adaptive\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- Real navigation/cache logic; adapters provide only the Windows presentation surface. -->
@@ -183,6 +201,11 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../../src/Desktop/BiliCopilot.UI/Services/MpvMediaDisplaySource.cs" Link="Playback/MpvMediaDisplaySource.cs" />
+    <!-- mpv 内嵌弹幕引擎：渲染器与 ASS 纯逻辑直接链接，适配器提供可编排的假 mpv 客户端。 -->
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/Controls/Danmaku/IMpvDanmakuRenderer.cs" Link="Danmaku/IMpvDanmakuRenderer.cs" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/Controls/Danmaku/MpvAssDanmaku.cs" Link="Danmaku/MpvAssDanmaku.cs" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/Controls/Danmaku/MpvAssDanmakuDocument.cs" Link="Danmaku/MpvAssDanmakuDocument.cs" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/Controls/Danmaku/MpvAssDanmakuRenderer.cs" Link="Danmaku/MpvAssDanmakuRenderer.cs" />
   </ItemGroup>
 
   <!--

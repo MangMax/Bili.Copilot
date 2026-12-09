@@ -18,7 +18,29 @@ namespace Richasy.MpvKernel.Core.Models
 }
 namespace Richasy.MpvKernel.Player.Models
 {
-    public sealed record MpvMediaSource(string Url, string? Id, string? Title, Richasy.MpvKernel.Core.Models.MpvPlayOptions Options);
+    // 与生产 MpvMediaSource 形状一致：构造函数四参，Relay 为 init-only 附加属性。
+    public sealed class MpvMediaSource(string url, string? id = default, string? title = default, Richasy.MpvKernel.Core.Models.MpvPlayOptions? options = default)
+    {
+        public string Url { get; } = url;
+        public string? Id { get; } = id;
+        public string? Title { get; } = title;
+        public Richasy.MpvKernel.Core.Models.MpvPlayOptions Options { get; } = options ?? new Richasy.MpvKernel.Core.Models.MpvPlayOptions();
+        public MpvRelaySource? Relay { get; init; }
+    }
+
+    // 内核中转流描述的最小测试替身：只承载结构化字段，无任何网络行为。
+    public sealed class MpvRelaySource
+    {
+        public MpvRelayAddresses? Video { get; init; }
+        public MpvRelayAddresses? Audio { get; init; }
+        public IReadOnlyDictionary<string, string>? Headers { get; init; }
+    }
+
+    public sealed class MpvRelayAddresses(IReadOnlyList<Richasy.MpvKernel.Relay.RelayUpstream> upstreams, int current = 0)
+    {
+        public IReadOnlyList<Richasy.MpvKernel.Relay.RelayUpstream> Upstreams { get; } = upstreams;
+        public int Current { get; } = current;
+    }
 }
 namespace Richasy.MpvKernel.Player
 {

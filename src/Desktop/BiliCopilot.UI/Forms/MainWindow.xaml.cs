@@ -2,6 +2,7 @@
 
 using BiliCopilot.UI.Controls;
 using BiliCopilot.UI.Models.Constants;
+using BiliCopilot.UI.Resolvers;
 using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Core;
 using BiliCopilot.UI.ViewModels.View;
@@ -28,6 +29,7 @@ public sealed partial class MainWindow : WindowBase, ITipWindow
     private readonly InputNonClientPointerSource _moveSizeSource;
     private bool _inMoveSizeLoop;
     private InputKeyboardSource? _keyboardSource;
+    private BackgroundPowerManager? _powerManager;
     private RootLayout RootLayout { get; set; }
 
     /// <summary>
@@ -100,6 +102,8 @@ public sealed partial class MainWindow : WindowBase, ITipWindow
             this.Get<AppViewModel>().ActivatedWindow = this;
         }
 
+        UpdateBackgroundPowerMode();
+
         if (!_isFirstActivated)
         {
             return;
@@ -116,6 +120,7 @@ public sealed partial class MainWindow : WindowBase, ITipWindow
         AppWindow.Changed += OnWindowChanged;
         _moveSizeSource.EnteredMoveSize += OnEnteredMoveSize;
         _moveSizeSource.ExitedMoveSize += OnExitedMoveSize;
+        this.Get<AppViewModel>().PlaybackActivityChanged += OnPlaybackActivityChanged;
         _isFirstActivated = false;
     }
 
@@ -126,6 +131,8 @@ public sealed partial class MainWindow : WindowBase, ITipWindow
         AppWindow.Changed -= OnWindowChanged;
         _moveSizeSource.EnteredMoveSize -= OnEnteredMoveSize;
         _moveSizeSource.ExitedMoveSize -= OnExitedMoveSize;
+        this.Get<AppViewModel>().PlaybackActivityChanged -= OnPlaybackActivityChanged;
+        _powerManager?.Release();
         if (_keyboardSource is not null)
         {
             _keyboardSource.KeyUp -= OnWindowKeyUp;
@@ -309,11 +316,33 @@ public sealed partial class MainWindow : WindowBase, ITipWindow
 
     private void OnWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
     {
+        UpdateBackgroundPowerMode();
         if (!_inMoveSizeLoop && (args.DidSizeChange || args.DidPositionChange))
         {
             SaveCurrentWindowStats();
         }
     }
+
+    private void OnPlaybackActivityChanged(object? sender, EventArgs args)
+        => UpdateBackgroundPowerMode();
+
+    /// <summary>
+    /// 主窗口不可见或最小化且没有任何活动播放时，进程进入 Windows 效率模式；
+    /// 恢复前台或开始播放（含后台听视频）立即退出.
+    /// </summary>
+    private void UpdateBackgroundPowerMode()
+    {
+        _powerManager ??= new BackgroundPowerManager(
+            IsWindowForeground,
+            () => this.Get<AppViewModel>().HasActivePlayback,
+            enabled => PowerThrottlingToolkit.TrySetEfficiencyMode(enabled, this.Get<ILogger<App>>()),
+            this.Get<ILogger<App>>());
+        _powerManager.Update();
+    }
+
+    private bool IsWindowForeground()
+        => AppWindow.IsVisible
+            && AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized };
 
     private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
     {

@@ -7,7 +7,11 @@ namespace BiliCopilot.UI.ViewModels.Core;
 
 public sealed partial class PlayerViewModel
 {
-    partial void OnIsConnectingChanged(bool value) => UpdateTaskbarPlayback();
+    partial void OnIsConnectingChanged(bool value)
+    {
+        UpdateTaskbarPlayback();
+        this.Get<AppViewModel>().NotifyPlaybackActivityChanged();
+    }
 
     partial void OnIsLiveRoomTerminalChanged(bool value) => UpdateTaskbarPlayback();
 

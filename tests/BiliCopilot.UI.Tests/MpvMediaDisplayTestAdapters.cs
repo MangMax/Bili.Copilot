@@ -28,6 +28,32 @@ namespace Richasy.MpvKernel
     {
         public Dictionary<string, long> Properties { get; } = new();
         public Action<string>? Reading { get; set; }
+
+        // mpv 内嵌弹幕引擎适配：字符串属性、命令与外挂字幕轨的最小可编排模型。
+        public Dictionary<string, string> StringProperties { get; } = new();
+        public List<string[]> Commands { get; } = new();
+        public List<(string Id, string File)> Tracks { get; } = new();
+        public int NextTrackId = 100;
+
+        public void SyncTrackListProperties()
+        {
+            StringProperties["track-list/count"] = Tracks.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var stale = StringProperties.Keys
+                .Where(k => k.StartsWith("track-list/", StringComparison.Ordinal) && k != "track-list/count")
+                .ToArray();
+            foreach (var key in stale)
+            {
+                StringProperties.Remove(key);
+            }
+
+            for (var index = 0; index < Tracks.Count; index++)
+            {
+                var prefix = $"track-list/{index}/";
+                StringProperties[prefix + "type"] = "sub";
+                StringProperties[prefix + "external-filename"] = Tracks[index].File;
+                StringProperties[prefix + "id"] = Tracks[index].Id;
+            }
+        }
     }
     public static class MpvNative
     {
@@ -37,6 +63,36 @@ namespace Richasy.MpvKernel
             var found = handle.Properties.TryGetValue(name, out var value);
             node = new() { IntegerValue = value };
             return found ? MpvError.Success : MpvError.Unavailable;
+        }
+
+        public static string? GetPropertyString(MpvInteropHandle handle, string name)
+        {
+            handle.SyncTrackListProperties();
+            return handle.StringProperties.TryGetValue(name, out var value) ? value : null;
+        }
+
+        public static MpvError SetPropertyString(MpvInteropHandle handle, string name, string value)
+        {
+            handle.StringProperties[name] = value;
+            return MpvError.Success;
+        }
+
+        public static MpvError SetCommand(MpvInteropHandle handle, string[] arguments)
+        {
+            handle.Commands.Add(arguments);
+            switch (arguments[0])
+            {
+                case "sub-add":
+                    handle.Tracks.Add(((handle.NextTrackId++).ToString(System.Globalization.CultureInfo.InvariantCulture), arguments[1]));
+                    break;
+                case "sub-remove":
+                    handle.Tracks.RemoveAll(track => track.Id == arguments[1]);
+                    break;
+                default:
+                    break;
+            }
+
+            return MpvError.Success;
         }
     }
 }
@@ -50,6 +106,19 @@ namespace Richasy.MpvKernel.Core
         public event EventHandler? ReachFileLoading;
         public event EventHandler? ReachFileLoaded;
         public event EventHandler? ReachFileEnd;
+        public MpvError GetProperty(string name, out long value)
+        {
+            Handle.Reading?.Invoke(name);
+            var found = Handle.Properties.TryGetValue(name, out var integer);
+            value = integer;
+            return found ? MpvError.Success : MpvError.Unavailable;
+        }
+        public string? GetPropertyString(string name)
+            => IsDisposed ? null : MpvNative.GetPropertyString(Handle, name);
+        public MpvError SetPropertyString(string name, string value)
+            => IsDisposed ? MpvError.Unavailable : MpvNative.SetPropertyString(Handle, name, value);
+        public MpvError Command(params string[] arguments)
+            => IsDisposed ? MpvError.Unavailable : MpvNative.SetCommand(Handle, arguments);
         public void Loading() => ReachFileLoading?.Invoke(this, EventArgs.Empty);
         public void Loaded() => ReachFileLoaded?.Invoke(this, EventArgs.Empty);
         public void End() => ReachFileEnd?.Invoke(this, EventArgs.Empty);
