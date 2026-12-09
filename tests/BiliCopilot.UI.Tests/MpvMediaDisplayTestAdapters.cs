@@ -113,6 +113,12 @@ namespace Richasy.MpvKernel.Core
             value = integer;
             return found ? MpvError.Success : MpvError.Unavailable;
         }
+        public string? GetPropertyString(string name)
+            => IsDisposed ? null : MpvNative.GetPropertyString(Handle, name);
+        public MpvError SetPropertyString(string name, string value)
+            => IsDisposed ? MpvError.Unavailable : MpvNative.SetPropertyString(Handle, name, value);
+        public MpvError Command(params string[] arguments)
+            => IsDisposed ? MpvError.Unavailable : MpvNative.SetCommand(Handle, arguments);
         public void Loading() => ReachFileLoading?.Invoke(this, EventArgs.Empty);
         public void Loaded() => ReachFileLoaded?.Invoke(this, EventArgs.Empty);
         public void End() => ReachFileEnd?.Invoke(this, EventArgs.Empty);
