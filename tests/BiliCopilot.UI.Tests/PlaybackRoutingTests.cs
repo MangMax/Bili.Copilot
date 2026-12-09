@@ -8,18 +8,18 @@ public sealed class PlaybackRoutingTests
     public void Auto_PrefersLowerRiskAndPreservesSignedUrl()
     {
         const string backup = "https://upos-sz-mirrorali.bilivideo.com/video?sign=A%2fb&x=1";
-        Assert.Equal(backup, PlaybackRouteSelector.Select(
-            "https://a.mountaintoys.cn/video", [backup]));
+        Assert.Equal(backup, PlaybackRouteSelector.SelectOrdered(
+            "https://a.mountaintoys.cn/video", [backup]).FirstOrDefault()?.Url);
     }
     [Fact]
     public void ExplicitRoutes_RespectNoP2PBeforePreferenceAndKeepAllRiskFallback()
     {
         const string primary = "https://a.mountaintoys.cn/video";
         const string backup = "https://upos-sz-mirrorcos.bilivideo.com/video";
-        Assert.Equal(primary, PlaybackRouteSelector.Select(primary, [backup], PlaybackRoutePreference.Primary));
-        Assert.Equal(backup, PlaybackRouteSelector.Select(primary, [backup], PlaybackRoutePreference.Primary, true));
-        Assert.Equal(backup, PlaybackRouteSelector.Select("https://safe.example/video", [backup], PlaybackRoutePreference.Backup));
-        Assert.Equal(primary, PlaybackRouteSelector.Select(primary, null, PlaybackRoutePreference.Backup, true));
+        Assert.Equal(primary, PlaybackRouteSelector.SelectOrdered(primary, [backup], PlaybackRoutePreference.Primary).FirstOrDefault()?.Url);
+        Assert.Equal(backup, PlaybackRouteSelector.SelectOrdered(primary, [backup], PlaybackRoutePreference.Primary, true).FirstOrDefault()?.Url);
+        Assert.Equal(backup, PlaybackRouteSelector.SelectOrdered("https://safe.example/video", [backup], PlaybackRoutePreference.Backup).FirstOrDefault()?.Url);
+        Assert.Equal(primary, PlaybackRouteSelector.SelectOrdered(primary, null, PlaybackRoutePreference.Backup, true).FirstOrDefault()?.Url);
     }
     [Theory]
     [InlineData((int)PlaybackRoutePreference.Ali, "upos-sz-mirrorali.bilivideo.com")]
@@ -30,8 +30,8 @@ public sealed class PlaybackRoutingTests
     {
         var preference = (PlaybackRoutePreference)preferenceValue;
         var matching = "https://" + host + "/v?sign=Exact%2F";
-        Assert.Equal(matching, PlaybackRouteSelector.Select("https://safe.example/v", [matching], preference));
-        Assert.Equal("https://safe.example/v", PlaybackRouteSelector.Select("https://safe.example/v", ["https://" + host + ".evil.example/v"], preference));
+        Assert.Equal(matching, PlaybackRouteSelector.SelectOrdered("https://safe.example/v", [matching], preference).FirstOrDefault()?.Url);
+        Assert.Equal("https://safe.example/v", PlaybackRouteSelector.SelectOrdered("https://safe.example/v", ["https://" + host + ".evil.example/v"], preference).FirstOrDefault()?.Url);
     }
 
     [Theory]
@@ -46,13 +46,13 @@ public sealed class PlaybackRoutingTests
     public void Auto_RiskUsesDomainBoundaries(string domain)
     {
         const string safe = "https://safe.example/v";
-        Assert.Equal(safe, PlaybackRouteSelector.Select("https://" + domain + "/v", [safe]));
-        Assert.Equal(safe, PlaybackRouteSelector.Select("https://A." + domain.ToUpperInvariant() + ".:443/v", [safe]));
+        Assert.Equal(safe, PlaybackRouteSelector.SelectOrdered("https://" + domain + "/v", [safe]).FirstOrDefault()?.Url);
+        Assert.Equal(safe, PlaybackRouteSelector.SelectOrdered("https://A." + domain.ToUpperInvariant() + ".:443/v", [safe]).FirstOrDefault()?.Url);
         var unrelated = "https://not" + domain + "/v";
-        Assert.Equal(unrelated, PlaybackRouteSelector.Select(unrelated, [safe]));
+        Assert.Equal(unrelated, PlaybackRouteSelector.SelectOrdered(unrelated, [safe]).FirstOrDefault()?.Url);
         unrelated = "https://" + domain + ".example/v";
-        Assert.Equal(unrelated, PlaybackRouteSelector.Select(unrelated, [safe]));
-        Assert.Equal(safe, PlaybackRouteSelector.Select(safe + "?host=" + domain, ["https://a.mountaintoys.cn/v"])?.Split('?')[0]);
+        Assert.Equal(unrelated, PlaybackRouteSelector.SelectOrdered(unrelated, [safe]).FirstOrDefault()?.Url);
+        Assert.Equal(safe, PlaybackRouteSelector.SelectOrdered(safe + "?host=" + domain, ["https://a.mountaintoys.cn/v"]).FirstOrDefault()?.Url?.Split('?')[0]);
     }
 
     [Fact]
@@ -60,14 +60,14 @@ public sealed class PlaybackRoutingTests
     {
         const string primary = "https://safe.example/v?sign=one";
         const string backup = "https://other.example/v?sign=two";
-        Assert.Null(PlaybackRouteSelector.Select(null, null));
-        Assert.Null(PlaybackRouteSelector.Select("invalid", ["", "file:///local", "ftp://example/v"]));
-        Assert.Equal(backup, PlaybackRouteSelector.Select(primary, [primary, backup, backup], PlaybackRoutePreference.Backup));
-        Assert.Equal(primary, PlaybackRouteSelector.Select(primary, [primary], PlaybackRoutePreference.Backup));
-        Assert.Equal(primary, PlaybackRouteSelector.Select(primary, [backup], PlaybackRoutePreference.Ali));
-        Assert.Equal(primary, PlaybackRouteSelector.Select(primary, [backup]));
-        Assert.Equal(backup, PlaybackRouteSelector.Select("https://127.0.0.1/v", [backup]));
-        Assert.Equal(backup, PlaybackRouteSelector.Select("https://[::1]/v", [backup]));
+        Assert.Null(PlaybackRouteSelector.SelectOrdered(null, null).FirstOrDefault()?.Url);
+        Assert.Null(PlaybackRouteSelector.SelectOrdered("invalid", ["", "file:///local", "ftp://example/v"]).FirstOrDefault()?.Url);
+        Assert.Equal(backup, PlaybackRouteSelector.SelectOrdered(primary, [primary, backup, backup], PlaybackRoutePreference.Backup).FirstOrDefault()?.Url);
+        Assert.Equal(primary, PlaybackRouteSelector.SelectOrdered(primary, [primary], PlaybackRoutePreference.Backup).FirstOrDefault()?.Url);
+        Assert.Equal(primary, PlaybackRouteSelector.SelectOrdered(primary, [backup], PlaybackRoutePreference.Ali).FirstOrDefault()?.Url);
+        Assert.Equal(primary, PlaybackRouteSelector.SelectOrdered(primary, [backup]).FirstOrDefault()?.Url);
+        Assert.Equal(backup, PlaybackRouteSelector.SelectOrdered("https://127.0.0.1/v", [backup]).FirstOrDefault()?.Url);
+        Assert.Equal(backup, PlaybackRouteSelector.SelectOrdered("https://[::1]/v", [backup]).FirstOrDefault()?.Url);
     }
     [Fact]
     public void Settings_DefaultAndEveryChoiceRoundTripWithoutPersistingUrls()
@@ -146,7 +146,6 @@ public sealed class PlaybackRoutingTests
         const string backup2 = "https://cn-hbcd-cu-01-02.bilivideo.com/v?sign=three";
         var ordered = PlaybackRouteSelector.SelectOrdered(primary, [backup1, backup2, backup1]);
         Assert.Equal(3, ordered.Count);
-        Assert.Equal(PlaybackRouteSelector.Select(primary, [backup1, backup2, backup1]), ordered[0].Url);
         Assert.Equal(primary, ordered[0].Url);
     }
     [Fact]
@@ -154,12 +153,12 @@ public sealed class PlaybackRoutingTests
     {
         const string primary = "https://a.mountaintoys.cn/v";
         const string backup = "https://b.szbdyd.com/v";
-        Assert.Equal(primary, PlaybackRouteSelector.Select(primary, [backup], PlaybackRoutePreference.Auto, true));
-        Assert.Equal(primary, PlaybackRouteSelector.Select(primary, [backup], PlaybackRoutePreference.Huawei, true));
-        Assert.Equal(backup, PlaybackRouteSelector.Select(primary, [backup], PlaybackRoutePreference.Backup, true));
+        Assert.Equal(primary, PlaybackRouteSelector.SelectOrdered(primary, [backup], PlaybackRoutePreference.Auto, true).FirstOrDefault()?.Url);
+        Assert.Equal(primary, PlaybackRouteSelector.SelectOrdered(primary, [backup], PlaybackRoutePreference.Huawei, true).FirstOrDefault()?.Url);
+        Assert.Equal(backup, PlaybackRouteSelector.SelectOrdered(primary, [backup], PlaybackRoutePreference.Backup, true).FirstOrDefault()?.Url);
         const string firstAli = "https://UPOS-SZ-MIRRORALI.BILIVIDEO.COM.:443/v?signature=A%2f";
         const string secondAli = "https://upos-sz-mirroralib.bilivideo.com/v";
-        Assert.Equal(firstAli, PlaybackRouteSelector.Select("https://safe.example/v", [firstAli, secondAli], PlaybackRoutePreference.Ali));
-        Assert.Equal(primary, PlaybackRouteSelector.Select(primary, [backup], (PlaybackRoutePreference)999));
+        Assert.Equal(firstAli, PlaybackRouteSelector.SelectOrdered("https://safe.example/v", [firstAli, secondAli], PlaybackRoutePreference.Ali).FirstOrDefault()?.Url);
+        Assert.Equal(primary, PlaybackRouteSelector.SelectOrdered(primary, [backup], (PlaybackRoutePreference)999).FirstOrDefault()?.Url);
     }
 }

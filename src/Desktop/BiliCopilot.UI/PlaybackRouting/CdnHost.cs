@@ -16,12 +16,6 @@ internal static partial class CdnHost
     public const string NoCategory = "n/a";
 
     /// <summary>
-    /// The full host name, as the in-memory key of a node. It must never be logged.
-    /// </summary>
-    public static string GetKey(string? url)
-        => Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Host.ToLowerInvariant() : string.Empty;
-
-    /// <summary>
     /// The kind of node behind a URL, with region, carrier and node numbers removed, so that it
     /// can be logged. The same kind is shared by every user of that CDN.
     /// </summary>

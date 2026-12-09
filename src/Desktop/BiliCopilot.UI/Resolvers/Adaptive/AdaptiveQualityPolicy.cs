@@ -421,12 +421,6 @@ internal sealed class AdaptiveQualityPolicy(AdaptiveBandwidthHistory history)
     private int _deviceSwitches;
     private double _deviceMaximumPixelRate;
 
-    public int Switches => _switches;
-
-    public int DisplaySwitches => _displaySwitches;
-
-    public int DeviceSwitches => _deviceSwitches;
-
     public double DeviceMaximumPixelRate => _deviceMaximumPixelRate;
 
     public AdaptiveQualityDecision? OnDeviceOverload(TimeSpan now, AdaptiveQualitySample sample,
@@ -445,12 +439,6 @@ internal sealed class AdaptiveQualityPolicy(AdaptiveBandwidthHistory history)
         return target is null ? null : new(AdaptiveQualityAction.Down, sample.CurrentQuality, target.Quality, AdaptiveQualityReason.DeviceCap,
             GetEstimate(now), target.RequiredBandwidth(sample.SelectedAudioBandwidth, NormalizeSpeed(sample.PlaybackSpeed), 1), sample.ForwardCacheSeconds);
     }
-
-    public bool IsAutomatic => _automatic;
-
-    public RelayThroughputObservation? LatestObservation { get; private set; }
-
-    public bool IsInitialCorrectionPending => _initialCorrectionPending;
 
     public AdaptiveBandwidthEstimate GetEstimate(TimeSpan now)
         => _currentEvidence.IsFresh(now) ? _currentEvidence : history.Read(now);
@@ -679,13 +667,11 @@ internal sealed class AdaptiveQualityPolicy(AdaptiveBandwidthHistory history)
         if (nodeChanged)
         {
             _nodeUpgradeEvidence = new AdaptiveBandwidthEstimate();
-            LatestObservation = null;
         }
 
         if (observation is null || observation.Sequence <= _lastObservationSequence
             || !double.IsFinite(observation.BytesPerSecond) || observation.BytesPerSecond <= 0) return false;
         _lastObservationSequence = observation.Sequence;
-        LatestObservation = observation;
         var prior = GetEstimate(now);
         var next = UpdateEvidence(now, prior, observation);
         if (next != prior)

@@ -125,12 +125,6 @@ internal static class PlaybackNetworkPolicy
     public static readonly TimeSpan MinimumUrlLifetime = TimeSpan.FromSeconds(60);
 
     /// <summary>
-    /// Resuming with expiring URLs requests them again at most once in this time, so an answer
-    /// that is itself about to expire cannot cause one reload per resume.
-    /// </summary>
-    public static readonly TimeSpan ResumeRefreshInterval = TimeSpan.FromMinutes(10);
-
-    /// <summary>
     /// Interval of the cache samples that feed the stall detection.
     /// </summary>
     public static readonly TimeSpan SampleInterval = TimeSpan.FromSeconds(1);
@@ -141,24 +135,8 @@ internal static class PlaybackNetworkPolicy
     /// </summary>
     public static readonly TimeSpan SampleGapReset = TimeSpan.FromSeconds(5);
 
-    /// <summary>Fresh selected-relay delivery, including memory, prevents a no-data verdict.</summary>
-    public static readonly TimeSpan SelectedRelayFreshness = TimeSpan.FromSeconds(2);
-
-    /// <summary>A selected external stream is dry only this close to its last complete delivered fragment.</summary>
-    public const double SelectedRelayLowBufferSeconds = 2;
-
-    /// <summary>No selected-relay stall verdict near the finite stream's end.</summary>
-    public static readonly TimeSpan SelectedRelayEndMargin = TimeSpan.FromSeconds(10);
-
     /// <summary>
     /// A missing audio track is confirmed after this delay before the audio node is switched.
     /// </summary>
     public static readonly TimeSpan AudioTrackConfirmDelay = TimeSpan.FromSeconds(1.5);
-
-    /// <summary>
-    /// How long a reload holds the media gate while it waits for the file to restore the subtitle.
-    /// It is longer than <see cref="StallTimeout"/>, so by then the switch away from a hanging node
-    /// is already waiting for the gate; the subtitle is restored by whichever file loads next.
-    /// </summary>
-    public static readonly TimeSpan SubtitleRestoreWait = TimeSpan.FromSeconds(15);
 }

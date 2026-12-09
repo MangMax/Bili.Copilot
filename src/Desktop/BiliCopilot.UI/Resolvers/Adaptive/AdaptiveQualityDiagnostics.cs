@@ -1,7 +1,6 @@
 // Copyright (c) Bili Copilot. All rights reserved.
 
 using Microsoft.Extensions.Logging;
-using Richasy.MpvKernel.Relay;
 using System.Globalization;
 
 namespace BiliCopilot.UI.Resolvers;
@@ -79,15 +78,6 @@ internal static class AdaptiveQualityDiagnostics
     {
         if (!logger.IsEnabled(LogLevel.Information)) return;
         logger.LogInformation("Playback | abr device memory action={Action} codec={Codec} hw={Hardware} pixel-rate={PixelRate}",
-            item.Action, item.Codec, item.Hardware ? "hw" : "sw", Number(item.PixelRate));
-    }
-
-    public static void LogEvidence(ILogger logger, AdaptiveBandwidthEstimate estimate, RelayThroughputObservation? observation, bool nodeChanged)
-    {
-        if (!logger.IsEnabled(LogLevel.Information)) return;
-        logger.LogInformation("Playback | abr evidence kbps={EvidenceKbps} bytes={Bytes} ms={Milliseconds} kind={Kind} stream=video node-changed={NodeChanged}",
-            (estimate.BitsPerSecond / AdaptiveQualityThresholds.BitsPerKilobit).ToString("0", CultureInfo.InvariantCulture),
-            observation?.Bytes ?? 0, (observation?.Duration.TotalMilliseconds ?? 0).ToString("0", CultureInfo.InvariantCulture),
-            observation is { IsNetworkLimited: true } ? "network" : "floor", nodeChanged);
+        item.Action, item.Codec, item.Hardware ? "hw" : "sw", Number(item.PixelRate));
     }
 }

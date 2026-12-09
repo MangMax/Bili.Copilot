@@ -4,13 +4,8 @@ namespace BiliCopilot.UI.PlaybackRouting;
 
 internal static class PlaybackRouteSelector
 {
-    public static string? Select(string? baseUrl, IEnumerable<string>? backupUrls,
-        PlaybackRoutePreference preference = PlaybackRoutePreference.Auto, bool withoutP2P = false, string? previousHost = null)
-        => SelectOrdered(baseUrl, backupUrls, preference, withoutP2P, previousHost).FirstOrDefault()?.Url;
-
     /// <summary>
-    /// 与 <see cref="Select"/> 相同的排序规则，但返回完整的有序候选表：
-    /// 偏好匹配者在前，其余按风险与失败冷却降权，同位次保持 API 返回顺序。
+    /// 有序候选表：偏好匹配者在前，其余按风险与失败冷却降权，同位次保持 API 返回顺序。
     /// 中转层用它搭建候选表，使自动换节点的顺序与手动选择的第一候选一致。
     /// </summary>
     public static IReadOnlyList<StreamCandidate> SelectOrdered(string? baseUrl, IEnumerable<string>? backupUrls,

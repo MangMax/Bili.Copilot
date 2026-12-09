@@ -1,5 +1,4 @@
 // Copyright (c) Bili Copilot. All rights reserved.
-// 移植自 BiliFluent 的同名文件。
 
 namespace BiliCopilot.UI.PlaybackRouting;
 
@@ -279,9 +278,6 @@ internal sealed class CdnFailoverPolicy
         ResetClocks();
         _noPredictionBefore = now + PlaybackNetworkPolicy.PredictionWindow;
     }
-
-    /// <summary>A new watchable-cache projection is an accounting discontinuity, not a slow node.</summary>
-    public void OnCacheAccountingChanged() => _cacheTrend.Clear();
 
     /// <summary>
     /// Playback restarted after a load or a seek: data has arrived, and the cache starts over.

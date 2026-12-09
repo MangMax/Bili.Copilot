@@ -19,10 +19,6 @@ internal enum SeamlessSwitchAction
 /// </summary>
 internal static class SeamlessSwitchPolicy
 {
-    /// <summary>只有仍在播放且媒体在中转通道内、目标完整描述时才值得尝试无缝切换。</summary>
-    public static bool CanAttempt(bool onDemand, bool initialized, bool playing, bool paused, bool relayed, bool described)
-        => onDemand && initialized && playing && !paused && relayed && described;
-
     /// <summary>升档失败不值得打断播放：静默升档失败留在原档，交给重试冷却；降档失败必须重载。</summary>
     public static bool ShouldDeferUpgrade(MpvSeamlessSwitchResult result, SeamlessSwitchAction action,
         bool silent, bool video, int fromQuality, int toQuality)
@@ -30,13 +26,8 @@ internal static class SeamlessSwitchPolicy
             && silent && video && toQuality > fromQuality;
 
     public static SeamlessSwitchAction Decide(MpvSeamlessSwitchResult result, bool video, int retries,
-        bool latest, bool sameFile, bool stablePlayback)
+        bool stablePlayback)
     {
-        if (!latest || !sameFile)
-        {
-            return SeamlessSwitchAction.Ignore;
-        }
-
         if (result.Status == MpvSeamlessSwitchStatus.Switched)
         {
             return SeamlessSwitchAction.Commit;
@@ -56,14 +47,4 @@ internal static class SeamlessSwitchPolicy
         return video && result.Reason == MpvSeamlessSwitchReason.MissedBoundary && retries == 0 && stablePlayback
             ? SeamlessSwitchAction.RetryVideo : SeamlessSwitchAction.Reload;
     }
-}
-
-/// <summary>音/视频共用一条最新意图序列：过期的请求结果一律忽略。</summary>
-internal sealed class SeamlessRequestSequence
-{
-    private long _latest;
-
-    public long Next() => ++_latest;
-
-    public bool IsLatest(long request) => request == _latest;
 }
