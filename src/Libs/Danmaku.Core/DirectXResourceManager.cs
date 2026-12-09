@@ -37,7 +37,8 @@ internal sealed class DirectXResourceManager : IDisposable
     private readonly object _initLock = new object();
     private bool _initialized;
     private bool _initializePending;
-    private bool _initFailed;
+    private int _initFailureCount;
+    private DateTime _lastInitFailureUtc = DateTime.MinValue;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DirectXResourceManager"/> class.
@@ -77,10 +78,17 @@ internal sealed class DirectXResourceManager : IDisposable
             return true;
         }
 
-        // 初始化失败不可逆(本实例):设备/交换链互操作失败时宁可无弹幕,
+        // 初始化失败可重试(去抖节流):设备/交换链互操作失败时宁可无弹幕,
         // 也绝不能让异常逃出 DispatcherQueue 回调——那正是 stowed exception
-        // 0xc000027b 让进程崩溃的机制。用户重开播放即创建新实例重获重试机会。
-        if (_isDisposed || _initFailed || _logicalWidth < 1 || _logicalHeight < 1)
+        // 0xc000027b 让进程崩溃的机制。失败原因多为环境性/时序性的(如调试层
+        // 缺失、设备暂时不可用),永久禁用会让一次瞬时失败导致永远看不到弹幕,
+        // 因此保留重试通道,靠 5 秒节流避免布局抖动时的初始化风暴。
+        if (_isDisposed || _logicalWidth < 1 || _logicalHeight < 1)
+        {
+            return false;
+        }
+
+        if (_initFailureCount > 0 && (DateTime.UtcNow - _lastInitFailureUtc) < TimeSpan.FromSeconds(5))
         {
             return false;
         }
@@ -127,8 +135,18 @@ internal sealed class DirectXResourceManager : IDisposable
             }
             catch (Exception ex)
             {
-                _initFailed = true;
-                Logger.Log($"DirectX initialization failed; danmaku disabled for this renderer instance: {ex.Message}");
+                _initFailureCount++;
+                _lastInitFailureUtc = DateTime.UtcNow;
+                ReleasePartialInitResources();
+                // 首次失败记录完整异常(含类型与堆栈)以便根因定位,之后仅计数。
+                if (_initFailureCount == 1)
+                {
+                    Logger.Log($"DirectX initialization failed (will retry): {ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}");
+                }
+                else
+                {
+                    Logger.Log($"DirectX initialization retry failed (count={_initFailureCount}): {ex.Message}");
+                }
             }
         }
 
@@ -274,18 +292,76 @@ internal sealed class DirectXResourceManager : IDisposable
             Vortice.Direct3D.FeatureLevel.Level_10_1,
         };
 
-        ID3D11Device device;
-        ID3D11DeviceContext context;
-        D3D11.D3D11CreateDevice(
-            null,
-            DriverType.Hardware,
-            creationFlags,
-            featureLevels,
-            out device,
-            out context);
+        ID3D11Device device = null;
+        ID3D11DeviceContext context = null;
+        try
+        {
+            D3D11.D3D11CreateDevice(
+                null,
+                DriverType.Hardware,
+                creationFlags,
+                featureLevels,
+                out device,
+                out context);
+        }
+        catch (Exception)
+        {
+            device = null;
+            context = null;
+        }
+
+#if DEBUG
+        if (device is null)
+        {
+            // DEBUG 构建默认带 Debug 层,但 Debug 层需要 Graphics Tools
+            // 可选功能(D3D11SDKLayers.dll),未安装的机器上创建必然失败。
+            // Vortice 的重载不抛异常时 device 为 null,后续 QueryInterface
+            // 会以 NullReferenceException 崩溃。去掉调试层重试一次。
+            Logger.Log("D3D11 device creation with debug layer failed (Graphics Tools not installed?); retrying without it");
+            creationFlags &= ~DeviceCreationFlags.Debug;
+            D3D11.D3D11CreateDevice(
+                null,
+                DriverType.Hardware,
+                creationFlags,
+                featureLevels,
+                out device,
+                out context);
+        }
+#endif
+
+        if (device is null || context is null)
+        {
+            throw new InvalidOperationException("Failed to create the D3D11 device.");
+        }
 
         D3DDevice = device;
         D3DContext = context;
+    }
+
+    /// <summary>
+    /// 释放初始化失败时已创建的部分 DirectX 资源,避免泄漏并允许干净重试.
+    /// </summary>
+    private void ReleasePartialInitResources()
+    {
+        try { DWriteFactory?.Dispose(); } catch { }
+        try { D2DTargetBitmap?.Dispose(); } catch { }
+        try { D2DContext?.Dispose(); } catch { }
+        try { D2DDevice?.Dispose(); } catch { }
+        try { D2DFactory?.Dispose(); } catch { }
+        try { RenderTargetView?.Dispose(); } catch { }
+        try { SwapChain?.Dispose(); } catch { }
+        try { D3DContext?.Dispose(); } catch { }
+        try { D3DDevice?.Dispose(); } catch { }
+
+        DWriteFactory = null;
+        D2DTargetBitmap = null;
+        D2DContext = null;
+        D2DDevice = null;
+        D2DFactory = null;
+        RenderTargetView = null;
+        SwapChain = null;
+        D3DContext = null;
+        D3DDevice = null;
     }
 
     /// <summary>

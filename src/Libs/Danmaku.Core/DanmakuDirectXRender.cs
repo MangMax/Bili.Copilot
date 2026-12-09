@@ -491,7 +491,17 @@ internal sealed partial class DanmakuDirectXRender : IDisposable, IGameLoopClien
     {
         // 关键修复：在渲染前再次检查状态，防止在 UI 事件处理期间访问资源
         if (_resourceManager.D2DContext == null || CanvasWidth <= 0 || CanvasHeight <= 0 || _isStopped)
+        {
+            // 初始化可能因环境性原因失败过(如调试层缺失、设备暂时不可用):
+            // 渲染循环沿重试通道自愈。方法内部有 5 秒节流,此处调用近乎零成本,
+            // 不在 UI 线程时会自动排队转交,成功后资源就绪渲染自然恢复。
+            if (!_resourceManager.IsInitialized && CanvasWidth > 0 && CanvasHeight > 0 && !_isStopped)
+            {
+                _resourceManager.EnsureInitializedOnUiThread();
+            }
+
             return;
+        }
 
         try
         {
