@@ -79,12 +79,6 @@ internal static partial class TextLinkResolver
     internal const int MaximumAppLinkCharacters = 2048;
 
     /// <summary>
-    /// Words the platform picks out of a comment on its own and offers to search for. They are not
-    /// something the author linked, so they stay plain text.
-    /// </summary>
-    internal static bool PlatformKeywordsEnabled => false;
-
-    /// <summary>
     /// The short-link hosts of the site, all registered to its operator. This is the whole list of
     /// hosts the app itself ever asks where a link leads; anything else is left to the browser.
     /// </summary>
@@ -111,7 +105,9 @@ internal static partial class TextLinkResolver
             case TextLinkKind.Topic:
                 return Words(link.Target) is { } topic ? new(TextLinkDestinationKind.Search, topic) : null;
             case TextLinkKind.Keyword:
-                return PlatformKeywordsEnabled && Words(link.Target) is { } keyword ? new(TextLinkDestinationKind.Search, keyword) : null;
+                // Words the platform picks out of a comment on its own are not something the author
+                // linked, so they stay plain text.
+                return null;
             case TextLinkKind.Goods:
                 // Shops are never opened inside the app, whatever address the server gives.
                 return link.Addresses.Select(ResolveBrowser).FirstOrDefault(p => p is not null);

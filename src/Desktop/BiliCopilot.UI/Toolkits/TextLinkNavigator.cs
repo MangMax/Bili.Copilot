@@ -135,13 +135,7 @@ internal static class TextLinkNavigator
             }
         }
 
-        var observation = ObserveAsync(context, snapshot);
-        if (waitForPlayback.Value)
-        {
-            return observation;
-        }
-
-        _ = observation;
+        _ = ObserveAsync(context, snapshot);
         return Task.CompletedTask;
     }
 

@@ -260,6 +260,8 @@ public sealed class SponsorServerRegistry
     /// 写入操作（投票/提交/标记等）的目标节点.
     /// 官方模式只从 HTTPS 节点中选择，明文 HTTP 镜像结构性不可能成为写入目标；
     /// 唯一的例外是用户显式配置的自定义明文服务器，属用户知情选择.
+    /// 本 fork 尚无投票/提交等写入功能，该路由原语为写入能力上线时的安全边界预置，
+    /// 其正确性由单元测试先行锁定.
     /// </summary>
     /// <param name="customServerAddress">自定义服务器地址（原始输入），为空表示自动模式.</param>
     /// <returns>写入目标基地址.</returns>
@@ -328,7 +330,6 @@ public sealed class SponsorServerRegistry
             return false;
         }
 
-        bool applied;
         lock (_gate)
         {
             if (candidate.Version <= _snapshot.Version)
@@ -338,15 +339,10 @@ public sealed class SponsorServerRegistry
 
             _snapshot = candidate with { UpdatedUtc = candidate.UpdatedUtc ?? _clock.GetUtcNow() };
             _failedUntil.Clear();
-            applied = true;
         }
 
-        if (applied)
-        {
-            TryPersistCachedSnapshot();
-        }
-
-        return applied;
+        TryPersistCachedSnapshot();
+        return true;
     }
 
     /// <summary>

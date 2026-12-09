@@ -18,11 +18,6 @@ namespace BiliCopilot.UI.SponsorBlock;
 /// </summary>
 public sealed partial class SponsorBlockService : IDisposable
 {
-    /// <summary>
-    /// 默认接口地址（官方主节点）.
-    /// </summary>
-    public const string DefaultBaseUrl = "https://bsbsb.top";
-
     private static readonly TimeSpan DefaultRequestTimeout = TimeSpan.FromSeconds(5);
 
     private readonly HttpClient _httpClient;

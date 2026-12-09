@@ -130,8 +130,8 @@ internal static partial class TextLinkParser
 
     /// <summary>
     /// The words a link is shown as: the title the server gives when there is one, otherwise what the
-    /// author wrote. Long ones are cut to <see cref="MaxLinkLength"/> characters, so that a link stays
-    /// a short run of the sentence it sits in and wraps with it.
+    /// author wrote. Plain, goods and note links are cut to <see cref="MaxLinkLength"/> characters,
+    /// so that a link stays a short run of the sentence it sits in and wraps with it.
     /// </summary>
     public static string GetDisplayText(TextSegment segment)
     {
