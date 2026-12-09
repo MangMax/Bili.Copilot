@@ -30,8 +30,6 @@ public sealed partial class PlayerViewModel
     private MpvError? _deferredLoadError;
 
     // 音频停滞判定：位置推进而音轨不送达的证据窗口。
-    private (TimeSpan Time, double Position)? _audioProgressMark;
-    private TimeSpan? _audioStarvedSince;
     private bool _wasSeekingSample;
 
     private static TimeSpan NetworkNow => TimeSpan.FromMilliseconds(Environment.TickCount64);
@@ -55,8 +53,6 @@ public sealed partial class PlayerViewModel
         _failover.Reset();
         _failoverCts = new CancellationTokenSource();
         _deferredLoadError = null;
-        _audioProgressMark = null;
-        _audioStarvedSince = null;
         _wasSeekingSample = false;
         _networkCacheState = null;
         client.ReachFileLoading += OnNetworkFileLoading;
@@ -290,14 +286,12 @@ public sealed partial class PlayerViewModel
             sample.UserPaused,
             sample.PausedForCache,
             sample.Seeking,
-            cache?.EofCached == true,
+            sample.CacheIdle,
             cacheSeconds,
             forwardBytes,
             relayed?.BytesPerSecond > 0 ? relayed.Value.BytesPerSecond : sample.DownloadRate,
             mainBandwidth > 0 ? mainBandwidth / 8d * sample.PlaybackRate : 0,
             sample.Position,
-            null,
-            null,
             sample.Duration)
         {
             CoreIdle = sample.CoreIdle,
@@ -327,8 +321,9 @@ public sealed partial class PlayerViewModel
     }
 
     /// <summary>
-    /// 独立音轨停滞判定：播放位置在推进，而音频中转流长时间没有任何送达，
-    /// 且音频文件尚未被完整送达（完整送达后静默是正常的）。
+    /// 独立音轨停滞判定：音轨上游死亡时 mpv 因音画同步冻结播放位置，
+    /// 冻结又让「位置推进」前提永不成立——死锁。因此判定只看应然消费下的接收静默，
+    /// 不以位置推进为前提；缓冲填满型冻结的上游是活的，恢复索取即恢复送达，不会误伤。
     /// mpv 只对主文件暂停缓冲，干瘪的独立音轨在那里不可见，必须由中转统计兜底。
     /// </summary>
     private PlaybackStreamKind? DetectSelectedRelayStall(NetworkSample sample)
@@ -339,50 +334,26 @@ public sealed partial class PlayerViewModel
             || Player is not { } player
             || !player.IsRelaying(MpvRelayStreamKind.Audio))
         {
-            _audioProgressMark = null;
-            _audioStarvedSince = null;
             return null;
         }
 
-        var audio = player.GetRelayStatistics(MpvRelayStreamKind.Audio);
-        if (audio is not { } stats)
+        if (player.GetRelayStatistics(MpvRelayStreamKind.Audio) is not { } stats)
         {
             return null;
         }
 
-        var fullyDelivered = stats.Length is { } length && stats.ForwardBytes >= length;
-        var quiet = stats.BytesPerSecond <= 0 && stats.DeliveredBytesPerSecond <= 0
-            && (stats.LastDeliveredAt is null || DateTimeOffset.UtcNow - stats.LastDeliveredAt.Value > TimeSpan.FromSeconds(4))
-            && (stats.LastByteReceivedAt is null || DateTimeOffset.UtcNow - stats.LastByteReceivedAt.Value > TimeSpan.FromSeconds(4));
-        if (fullyDelivered || !quiet || sample.Position < 1)
-        {
-            _audioProgressMark = null;
-            _audioStarvedSince = null;
-            return null;
-        }
-
-        // 画面必须真实推进才判定：暂停/卡住的视频不算音频的错。
-        var now = NetworkNow;
-        if (_audioProgressMark is not { } mark || Math.Abs(sample.Position - mark.Position) >= 1.0)
-        {
-            _audioProgressMark = (now, sample.Position);
-            _audioStarvedSince = null;
-            return null;
-        }
-
-        if (now - mark.Time < PlaybackNetworkPolicy.AudioStallTimeout + TimeSpan.FromSeconds(3))
-        {
-            return null;
-        }
-
-        // 接近文件尾时音频可能先播完，不做判定。
-        if (sample.Duration > 0 && sample.Duration - sample.Position < PlaybackNetworkPolicy.AudioStallEndMargin.TotalSeconds)
-        {
-            return null;
-        }
-
-        _audioStarvedSince ??= now;
-        return now - _audioStarvedSince.Value >= PlaybackNetworkPolicy.AudioStallTimeout
+        double? silence = stats.LastByteReceivedAt is { } received
+            ? (DateTimeOffset.UtcNow - received).TotalSeconds
+            : null;
+        return RelayAudioStallDetector.IsStalled(
+            sample.UserPaused,
+            sample.Seeking,
+            sample.Position,
+            sample.Duration,
+            stats.Length,
+            stats.ForwardBytes,
+            stats.BytesPerSecond,
+            silence)
             ? PlaybackStreamKind.Audio
             : null;
     }
@@ -678,6 +649,7 @@ public sealed partial class PlayerViewModel
         bool PausedForCache,
         bool Seeking,
         bool CoreIdle,
+        bool CacheIdle,
         double Position,
         double Duration,
         double PlaybackRate,
@@ -766,6 +738,9 @@ public sealed partial class PlayerViewModel
 
                     var userPaused = playerState == MpvPlayerState.Paused
                         || string.Equals(ReadNativeString(_client, "pause"), "yes", StringComparison.OrdinalIgnoreCase);
+                    // demuxer-cache-idle：预读填满或文件尾缓冲完成，mpv 停止读取。
+                    // 喂给故障切换的 CacheIdle 抑制——预读满时 cache-speed 归零是健康的，不是慢节点。
+                    var cacheIdle = string.Equals(ReadNativeString(_client, "demuxer-cache-idle"), "yes", StringComparison.OrdinalIgnoreCase);
                     // 设备证据（#264）：掉帧计数/音画偏移/容器帧率/真实解码器，
                     // 设备窗口与编码键控的记忆封顶以此判定解码过载。
                     long? frameDrops = long.TryParse(ReadNativeString(_client, "frame-drop-count"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var drops)
@@ -780,6 +755,7 @@ public sealed partial class PlayerViewModel
                         playerState == MpvPlayerState.Buffering,
                         playerState == MpvPlayerState.Seeking,
                         playerState == MpvPlayerState.Idle,
+                        cacheIdle,
                         position.IsSuccess ? position.Value : 0,
                         duration.IsSuccess ? duration.Value : 0,
                         speed.IsSuccess && speed.Value > 0 ? speed.Value : 1,

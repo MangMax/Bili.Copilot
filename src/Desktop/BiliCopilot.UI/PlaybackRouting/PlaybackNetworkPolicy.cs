@@ -115,34 +115,6 @@ internal static class PlaybackNetworkPolicy
     public static readonly TimeSpan PredictionSettle = TimeSpan.FromSeconds(20);
 
     /// <summary>
-    /// After a switch inside the relay, the separate audio stream is not checked for this long.
-    /// It covers the time the relay itself takes to leave an address that does not answer
-    /// (its connect and read timeouts), so one dead address is not answered with two switches.
-    /// </summary>
-    public static readonly TimeSpan InPlaceSwitchSettle = TimeSpan.FromSeconds(6);
-
-    /// <summary>
-    /// The separate audio stream has stalled once, with no audio buffered ahead, the audio position
-    /// stands still this long while the playback position moves on.
-    /// </summary>
-    public static readonly TimeSpan AudioStallTimeout = TimeSpan.FromSeconds(2);
-
-    /// <summary>
-    /// How far the playback position must have moved during <see cref="AudioStallTimeout"/>, in seconds.
-    /// </summary>
-    public const double AudioStallAdvanceSeconds = 1;
-
-    /// <summary>
-    /// The audio position stands still while it changes by less than this many seconds.
-    /// </summary>
-    public const double AudioStallTolerance = 0.05;
-
-    /// <summary>
-    /// The audio is not checked for this long after a start, a seek or an audio switch.
-    /// </summary>
-    public static readonly TimeSpan AudioStallSettle = TimeSpan.FromSeconds(2);
-
-    /// <summary>
     /// The audio is not checked this close to the end, where it may end before the picture.
     /// </summary>
     public static readonly TimeSpan AudioStallEndMargin = TimeSpan.FromSeconds(10);

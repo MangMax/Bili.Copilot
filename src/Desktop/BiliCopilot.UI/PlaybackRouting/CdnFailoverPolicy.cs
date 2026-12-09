@@ -85,10 +85,6 @@ internal readonly record struct CdnFailoverDecision(
 /// Bytes per second playback takes from the main file at the current speed; 0 when unknown.
 /// </param>
 /// <param name="Position">The playback position in seconds (time-pos).</param>
-/// <param name="AudioPosition">The position of the audio that is being played (audio-pts); null when there is none.</param>
-/// <param name="AudioCacheSeconds">
-/// Seconds of audio buffered ahead; null when mpv does not report the cache of the audio stream.
-/// </param>
 /// <param name="Duration">The duration of the media in seconds; 0 when unknown.</param>
 internal readonly record struct PlaybackCacheSample(
     bool UserPaused,
@@ -100,8 +96,6 @@ internal readonly record struct PlaybackCacheSample(
     double DownloadRate,
     double RequiredRate,
     double Position,
-    double? AudioPosition,
-    double? AudioCacheSeconds,
     double Duration)
 {
     public PlaybackStreamKind? SelectedRelayStalled { get; init; }
@@ -143,8 +137,6 @@ internal sealed class CdnFailoverPolicy
     private bool _predictionOver;
     private bool _nodeKeptUp;
     private TimeSpan? _noPredictionBefore;
-    private (TimeSpan Time, double Position, double AudioPosition)? _audioMark;
-    private TimeSpan? _noAudioCheckBefore;
     private int _refreshes;
     private bool _candidatesUsedUp;
     private PlaybackStreamKind? _lastSwitched;
@@ -205,7 +197,6 @@ internal sealed class CdnFailoverPolicy
         _predictionOver = false;
         _nodeKeptUp = false;
         _noPredictionBefore = null;
-        _noAudioCheckBefore = null;
         _downloadRates.Clear();
         ResetClocks();
     }
@@ -239,7 +230,6 @@ internal sealed class CdnFailoverPolicy
 
         _phase = Phase.Loaded;
         _cacheTrend.Clear();
-        SettleAudio(now);
         _waitStarted = now;
         StartWaiting(now, default);
     }
@@ -279,7 +269,6 @@ internal sealed class CdnFailoverPolicy
         _waitingSince = null;
         _waitStarted = null;
         _cacheTrend.Clear();
-        SettleAudio(now);
         ResetRebuffering();
     }
 
@@ -288,7 +277,6 @@ internal sealed class CdnFailoverPolicy
     {
         _downloadRates.Clear();
         ResetClocks();
-        SettleAudio(now);
         _noPredictionBefore = now + PlaybackNetworkPolicy.PredictionWindow;
     }
 
@@ -303,7 +291,6 @@ internal sealed class CdnFailoverPolicy
         _waitingSince = null;
         _waitStarted = null;
         _cacheTrend.Clear();
-        SettleAudio(now);
     }
 
     /// <summary>
@@ -323,8 +310,6 @@ internal sealed class CdnFailoverPolicy
 
         // Nothing was emptied, so there is nothing to wait for beyond the window of the prediction.
         _noPredictionBefore = null;
-        _audioMark = null;
-        _noAudioCheckBefore = now + PlaybackNetworkPolicy.InPlaceSwitchSettle;
     }
 
     /// <summary>
@@ -383,13 +368,10 @@ internal sealed class CdnFailoverPolicy
         {
             _waitingSince = null;
             _waitStarted = null;
-            return IsAudioStalled(now, sample, availability)
-                ? Decide(CdnFailoverReason.AudioStall, PlaybackStreamKind.Audio, availability, now)
-                : Predict(now, sample, availability);
+            return Predict(now, sample, availability);
         }
 
         _cacheTrend.Clear();
-        _audioMark = null;
         // Opening and restarting need both streams; a pause for the cache is about the main file.
         PlaybackStreamKind? suspect = _phase == Phase.Loaded && sample.PausedForCache && !sample.Seeking ? main : null;
         var reason = _phase == Phase.Opening ? CdnFailoverReason.OpenTimeout : CdnFailoverReason.Stall;
@@ -411,38 +393,6 @@ internal sealed class CdnFailoverPolicy
         return now - since < PlaybackNetworkPolicy.StallTimeout
             ? CdnFailoverDecision.None
             : Decide(reason, suspect, availability, now);
-    }
-
-    // Playback is running. True once the picture has moved on for a while with no audio buffered
-    // and none played: mpv only pauses for the cache of the main file, so a dry audio stream goes
-    // unnoticed there. Without the cache of the audio stream nothing is concluded: silence with
-    // audio still buffered is a matter of the audio output, which no other node can cure.
-    private bool IsAudioStalled(TimeSpan now, PlaybackCacheSample sample, StreamAvailability availability)
-    {
-        var nearEnd = sample.Duration > 0 && sample.Duration - sample.Position < PlaybackNetworkPolicy.AudioStallEndMargin.TotalSeconds;
-        if (_phase != Phase.Loaded || !availability.HasVideo || !availability.HasAudio
-            || sample.AudioCacheSeconds is not <= 0 || sample.AudioPosition is not { } audio
-            || now < _noAudioCheckBefore || nearEnd)
-        {
-            _audioMark = null;
-            return false;
-        }
-
-        if (_audioMark is not { } mark || Math.Abs(audio - mark.AudioPosition) > PlaybackNetworkPolicy.AudioStallTolerance
-            || sample.Position < mark.Position)
-        {
-            _audioMark = (now, sample.Position, audio);
-            return false;
-        }
-
-        return now - mark.Time >= PlaybackNetworkPolicy.AudioStallTimeout
-            && sample.Position - mark.Position >= PlaybackNetworkPolicy.AudioStallAdvanceSeconds;
-    }
-
-    private void SettleAudio(TimeSpan now)
-    {
-        _audioMark = null;
-        _noAudioCheckBefore = now + PlaybackNetworkPolicy.AudioStallSettle;
     }
 
     // Playback is running. Decides whether the cache is being used up faster than it is filled,
@@ -562,7 +512,6 @@ internal sealed class CdnFailoverPolicy
         _waitingSince = null;
         _waitStarted = null;
         _lastSample = null;
-        _audioMark = null;
         _cacheTrend.Clear();
         ResetRebuffering();
     }

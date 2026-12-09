@@ -19,7 +19,7 @@ public sealed class CdnFailoverPolicyTests
     private static PlaybackCacheSample Playing(double cacheSeconds = 20, double rate = 1_000_000, double position = 60)
         => new(UserPaused: false, PausedForCache: false, Seeking: false, CacheIdle: false,
             cacheSeconds, ForwardBytes: 5_000_000, rate, RequiredRate: 500_000, position,
-            AudioPosition: null, AudioCacheSeconds: null, Duration: 1800);
+            Duration: 1800);
 
     [Fact]
     public void OpenFailure_SwitchesToNextNodeOncePerMedia()
@@ -50,7 +50,7 @@ public sealed class CdnFailoverPolicyTests
         policy.OnFileLoading(T0);
         var availability = Full();
         var waiting = new PlaybackCacheSample(UserPaused: false, PausedForCache: false, Seeking: false, CacheIdle: false,
-            0, 0, 0, 0, 0, null, null, 0);
+            0, 0, 0, 0, 0, 0);
         for (var second = 1; second <= PlaybackNetworkPolicy.StallTimeout.TotalSeconds; second++)
         {
             var decision = policy.OnSample(T0 + TimeSpan.FromSeconds(second), waiting, availability);
