@@ -19,16 +19,17 @@ internal sealed class AppLinkActivationGate
     {
         lock (_sync)
         {
-            var superseded = _pending?.Kind;
-            _pending = null;
-            _version++;
             var resolution = TextLinkResolver.ResolveAppLink(address);
             if (!resolution.IsValid || _closed)
             {
-                return new(resolution.Kind, "dropped", superseded);
+                // 被丢弃的激活没有用户可识别的目标，不得取代信箱中等待派发的有效激活，
+                // 也不得作废正在派发的请求：只有真实的新意图才能替换旧意图。
+                return new(resolution.Kind, "dropped", null);
             }
 
+            var superseded = _pending?.Kind;
             _pending = resolution;
+            _version++;
             return new(resolution.Kind, "pending", superseded);
         }
     }
