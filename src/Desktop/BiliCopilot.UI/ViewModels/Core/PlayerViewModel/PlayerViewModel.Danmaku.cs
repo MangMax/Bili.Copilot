@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Richasy.BiliKernel.Bili.Media;
 using Richasy.BiliKernel.Models.Media;
+using System.ComponentModel;
 
 namespace BiliCopilot.UI.ViewModels.Core;
 
@@ -14,6 +15,43 @@ public sealed partial class PlayerViewModel
     private DanmakuLoadSession? _danmakuLoadSession;
     private bool _isDanmakuClosed;
     private int _danmakuPlaybackVersion;
+    private bool _isDanmakuViewModelObserved;
+
+    private void ObserveDanmakuVisibility()
+    {
+        if (_isDanmakuViewModelObserved)
+        {
+            return;
+        }
+
+        _isDanmakuViewModelObserved = true;
+        Danmaku.PropertyChanged += OnDanmakuRenderPropertyChanged;
+    }
+
+    private void OnDanmakuRenderPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(DanmakuRenderViewModel.IsShowDanmaku))
+        {
+            return;
+        }
+
+        if (!Danmaku.IsShowDanmaku)
+        {
+            // Hiding danmaku stops pending segment downloads; the network cost of a
+            // hidden pool is never paid. Re-showing reloads only when nothing is cached.
+            _danmakuLoadSession?.Cancel();
+            IsDanmakuLoading = false;
+            return;
+        }
+
+        if (_isDanmakuClosed || Window?.IsClosed != false || Player?.IsPlaybackInitialized != true
+            || !LiveCapabilities.SupportsDanmakuTimeline || Danmaku.GetCachedDanmakus().Count > 0)
+        {
+            return;
+        }
+
+        InitializeDanmakuCommand.Execute(default);
+    }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task InitializeDanmakuAsync()
@@ -21,6 +59,16 @@ public sealed partial class PlayerViewModel
         _danmakuLoadSession?.Cancel();
         if (_isDanmakuClosed || Window is null || Window.IsClosed)
         {
+            return;
+        }
+
+        ObserveDanmakuVisibility();
+        if (!SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.IsShowDanmaku, true))
+        {
+            // 弹幕开关关闭时不发起任何弹幕网络下载（首次进入时视图模型尚未回读设置，
+            // 因此这里直接读设置存储）；控制条保持可用，
+            // 重新打开时由属性监听触发补载.
+            IsDanmakuLoading = false;
             return;
         }
 

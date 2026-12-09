@@ -36,7 +36,12 @@ public sealed partial class PlayerViewModel
                 _longPauseSeverMonitor?.CancelTimer();
                 CancelPlaybackRefresh();
             },
-            disposePlayerAsync: DisposeDeadPlayerAsync,
+            disposePlayerAsync: async () =>
+            {
+                // 字幕轨渲染器引用死 client：先排空并释放，再释放播放核心本体。
+                await DisposeMpvDanmakuAsync();
+                await DisposeDeadPlayerAsync();
+            },
             disposeClientAsync: DisposeDeadClientAsync,
             reinitializeAsync: () => InitializeAsync(snapshot));
 

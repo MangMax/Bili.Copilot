@@ -44,6 +44,7 @@
             SelectionChanged="OnRendererChanged">
             <ComboBoxItem Content="DirectX" />
             <ComboBoxItem Content="Win2D" />
+            <ComboBoxItem Content="{ext:Locale Name=DanmakuRendererMpv}" />
         </ComboBox>
         <Slider
             x:Name="OpacitySlider"
