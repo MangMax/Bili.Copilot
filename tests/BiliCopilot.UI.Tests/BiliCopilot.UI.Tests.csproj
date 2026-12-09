@@ -38,6 +38,13 @@
     <Compile Include="../../src/Desktop/BiliCopilot.UI/PlaybackRouting/*.cs" Link="PlaybackRouting/%(Filename)%(Extension)" />
     <!-- 与 UI 工程的 GlobalUsing.cs 对齐：链接的 AI 源文件直接使用 StringBuilder 等类型。 -->
     <Using Include="System.Text" />
+    <!-- 低配预设/显卡适配器/后台功耗的触发条件是纯逻辑，直接链接源文件测试（#268）。 -->
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/Resolvers/MpvRenderProfilePolicy.cs" Link="Power/MpvRenderProfilePolicy.cs" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/Resolvers/MpvGpuAdapterPolicy.cs" Link="Power/MpvGpuAdapterPolicy.cs" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/Resolvers/BackgroundPowerPolicy.cs" Link="Power/BackgroundPowerPolicy.cs" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/Resolvers/BackgroundPowerManager.cs" Link="Power/BackgroundPowerManager.cs" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI.Models/Constants/MpvBuiltInProfile.cs" Link="Power/MpvBuiltInProfile.cs" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI.Models/Constants/PreferDecodeType.cs" Link="Power/PreferDecodeType.cs" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Controls\Markdown\MarkdownImageLoader.cs" Link="Markdown\MarkdownImageLoader.cs" />
     <ProjectReference Include="..\..\externals\bili-kernel\src\Services\Services.Media\Services.Media.csproj" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Danmaku\*.cs" Link="Danmaku\%(Filename)%(Extension)" />

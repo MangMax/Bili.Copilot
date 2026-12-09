@@ -106,6 +106,16 @@ public sealed partial class PlayerViewModel
                 configPath = await AppToolkit.EnsureMpvConfigExistAsync();
             }
 
+            var hasCustomConfig = !string.IsNullOrEmpty(configPath);
+            var d3d11AdapterSetting = SettingsToolkit.ReadLocalSetting(SettingNames.D3D11AdapterName, "Auto");
+            var vulkanDeviceSetting = SettingsToolkit.ReadLocalSetting(SettingNames.VulkanDeviceName, "Auto");
+            var preferredAdapterName = MpvGpuAdapterPolicy.SelectPreferredAdapterName(
+                decodeType, hasCustomConfig, d3d11AdapterSetting, vulkanDeviceSetting);
+            var adapterSelection = await DxgiRenderAdapterQuery.TryQueryAdapterAsync(preferredAdapterName);
+            var gpuAdapterPlan = MpvGpuAdapterPolicy.Resolve(
+                decodeType, hasCustomConfig, d3d11AdapterSetting, vulkanDeviceSetting, adapterSelection);
+            var renderAdapter = adapterSelection.Adapter;
+
             var options = new MpvInitializeOptions
             {
                 UseConfig = false,
@@ -161,6 +171,16 @@ public sealed partial class PlayerViewModel
                 await Client.SetHardwareDecodeAsync(HardwareDecodeType.None);
             }
 
+            if (gpuAdapterPlan.EffectiveD3D11Adapter is not null)
+            {
+                await Client.SetD3D11AdapterAsync(gpuAdapterPlan.EffectiveD3D11Adapter);
+            }
+
+            if (gpuAdapterPlan.EffectiveVulkanDevice is not null)
+            {
+                await Client.SetVulkanDeviceAsync(gpuAdapterPlan.EffectiveVulkanDevice);
+            }
+
             await Client.SetMuteAsync(IsMute);
 
             if (!string.IsNullOrEmpty(configPath))
@@ -200,11 +220,31 @@ public sealed partial class PlayerViewModel
 
                 await ApplyDemuxerCacheProfileAsync(Client);
 
-                var profile = SettingsToolkit.ReadLocalSetting(SettingNames.MpvBuiltInProfile, MpvBuiltInProfile.HighQuality);
-                if (profile != MpvBuiltInProfile.HighQuality)
+                var profile = SettingsToolkit.ReadMpvBuiltInProfile();
+                var renderProfile = MpvRenderProfilePolicy.Decide(profile, renderAdapter, hasCustomConfig: false);
+                if (renderProfile.UseFast)
                 {
                     await Client.SetLoadAutoProfilesAsync(true);
-                    await Client.SetBuiltInProfileAsync(profile.ToString().ToLowerInvariant());
+                    await Client.SetBuiltInProfileAsync("fast");
+                }
+
+                if (logger.IsEnabled(LogLevel.Information))
+                {
+                    var adapterApplied = gpuAdapterPlan.EffectiveD3D11Adapter is not null
+                        ? "d3d11"
+                        : gpuAdapterPlan.EffectiveVulkanDevice is not null
+                            ? "vulkan"
+                            : "none";
+                    logger.LogInformation(
+                        "Playback | render-profile setting={Setting} applied={Applied} vendor=0x{Vendor:x4} dedicated-mb={DedicatedMb} reason={Reason} adapter-requested={AdapterRequested} adapter-matched={AdapterMatched} adapter-applied={AdapterApplied}",
+                        profile.ToString().ToLowerInvariant(),
+                        renderProfile.UseFast ? "fast" : "default",
+                        renderAdapter.VendorId,
+                        renderAdapter.DedicatedMebibytes,
+                        renderProfile.Reason,
+                        adapterSelection.WasPreferredRequested ? "true" : "false",
+                        adapterSelection.AdapterMatched ? "true" : "false",
+                        adapterApplied);
                 }
 
                 var hrSeek = SettingsToolkit.ReadLocalSetting(SettingNames.HrSeek, HrSeekType.Default);
@@ -981,6 +1021,8 @@ public sealed partial class PlayerViewModel
         }
         else if (e.PropertyName == nameof(Player.PlaybackState))
         {
+            this.Get<AppViewModel>().NotifyPlaybackActivityChanged();
+
             if (Player.PlaybackState is MpvPlayerState.Buffering or MpvPlayerState.Seeking && !string.IsNullOrEmpty(ErrorMessage))
             {
                 ErrorMessage = default;

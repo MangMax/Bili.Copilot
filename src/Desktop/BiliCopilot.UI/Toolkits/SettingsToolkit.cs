@@ -1,6 +1,7 @@
 ﻿// Copyright (c) Bili Copilot. All rights reserved.
 
 using BiliCopilot.UI.Models.Constants;
+using BiliCopilot.UI.Resolvers;
 using Richasy.WinUIKernel.Share.Toolkits;
 
 namespace BiliCopilot.UI.Toolkits;
@@ -16,7 +17,35 @@ internal sealed class SettingsToolkit : SharedSettingsToolkit
         () => ReadLocalSetting(SettingNames.AutoCompactOverlayRatio, true),
         value => WriteLocalSetting(SettingNames.AutoCompactOverlayRatio, value)));
 
+    private static readonly object _mpvProfileMigrationLock = new();
+
     internal static CompactOverlayRatioPreference CompactOverlayRatio => _compactOverlayRatio.Value;
+
+    /// <summary>
+    /// 读取 mpv 内置配置档位。
+    /// 旧版本默认写入“高质量”并不代表用户手动选择过，一次性迁移为“自动”；
+    /// 手动选过“快速”的用户保持不变.
+    /// </summary>
+    internal static MpvBuiltInProfile ReadMpvBuiltInProfile()
+    {
+        lock (_mpvProfileMigrationLock)
+        {
+            var profile = ReadLocalSetting(SettingNames.MpvBuiltInProfile, MpvBuiltInProfile.Auto);
+            if (!ReadLocalSetting(SettingNames.MpvBuiltInProfileAutoMigrated, false))
+            {
+                var migrated = MpvRenderProfilePolicy.MigrateLegacyProfile(profile);
+                if (migrated != profile)
+                {
+                    profile = migrated;
+                    WriteLocalSetting(SettingNames.MpvBuiltInProfile, profile);
+                }
+
+                WriteLocalSetting(SettingNames.MpvBuiltInProfileAutoMigrated, true);
+            }
+
+            return profile;
+        }
+    }
 
     /// <summary>
     /// Read local setting.

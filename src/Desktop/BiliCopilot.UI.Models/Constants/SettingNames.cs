@@ -143,6 +143,7 @@ public enum SettingNames
     D3D11AdapterName,
     VulkanDeviceName,
     MaxBackCacheSize,
+    MpvBuiltInProfileAutoMigrated,
     SponsorBlockEnabled,
     SponsorBlockMarkerVisible,
     SponsorBlockBehaviorSponsor,
