@@ -3410,6 +3410,81 @@
   <data name="SponsorBlockMarkerVisibleDescription" xml:space="preserve">
     <value>关闭后进度条上不再绘制片段色块，跳过、静音与跳过按钮不受影响</value>
   </data>
+  <data name="SponsorBlockHttpMirror" xml:space="preserve">
+    <value>允许只读回退官方 HTTP 镜像</value>
+  </data>
+  <data name="SponsorBlockHttpMirrorDescription" xml:space="preserve">
+    <value>当官方 HTTPS 节点全部不可用时，允许回退到官方明文 HTTP 镜像只读查询片段；写入操作在任何情况下都不会经过明文节点</value>
+  </data>
+  <data name="SponsorBlockCustomServer" xml:space="preserve">
+    <value>自定义服务器地址</value>
+  </data>
+  <data name="SponsorBlockCustomServerDescription" xml:space="preserve">
+    <value>留空即自动使用官方节点并按需故障切换；如需使用自建或第三方镜像，可填写完整的 http:// 或 https:// 地址</value>
+  </data>
+  <data name="SponsorBlockCustomServerPlaceholder" xml:space="preserve">
+    <value>默认自动（https://bsbsb.top）</value>
+  </data>
+  <data name="SponsorBlockApplyCustomServer" xml:space="preserve">
+    <value>应用</value>
+  </data>
+  <data name="SponsorBlockResetCustomServer" xml:space="preserve">
+    <value>恢复默认</value>
+  </data>
+  <data name="SponsorBlockServerNodes" xml:space="preserve">
+    <value>服务器节点与动态更新</value>
+  </data>
+  <data name="SponsorBlockRefreshServerList" xml:space="preserve">
+    <value>更新节点清单</value>
+  </data>
+  <data name="SponsorBlockServerRefreshing" xml:space="preserve">
+    <value>正在检查最新官方服务器清单…</value>
+  </data>
+  <data name="SponsorBlockServerStatusAuto" xml:space="preserve">
+    <value>自动（官方清单 v{0}）：{1}</value>
+  </data>
+  <data name="SponsorBlockServerStatusMirrorSuffix" xml:space="preserve">
+    <value>（仅只读兜底）</value>
+  </data>
+  <data name="SponsorBlockServerStatusCooledSuffix" xml:space="preserve">
+    <value>（冷却中）</value>
+  </data>
+  <data name="SponsorBlockServerStatusCustomHttps" xml:space="preserve">
+    <value>自定义节点（HTTPS）：{0}</value>
+  </data>
+  <data name="SponsorBlockServerStatusCustomHttp" xml:space="preserve">
+    <value>自定义节点（明文 HTTP）：{0}</value>
+  </data>
+  <data name="SponsorBlockCustomServerInvalid" xml:space="preserve">
+    <value>地址格式无效：请输入完整的 http:// 或 https:// 服务器地址（不含参数和账号信息），或留空恢复默认。</value>
+  </data>
+  <data name="SponsorBlockCustomServerAppliedHttps" xml:space="preserve">
+    <value>已切换到自定义 HTTPS 服务器。</value>
+  </data>
+  <data name="SponsorBlockCustomServerAppliedHttp" xml:space="preserve">
+    <value>已切换到自定义明文 HTTP 服务器，请注意该服务器能看到你的查询内容。</value>
+  </data>
+  <data name="SponsorBlockCustomServerRestored" xml:space="preserve">
+    <value>已恢复自动使用官方节点。</value>
+  </data>
+  <data name="SponsorBlockServerListUpdatedTemplate" xml:space="preserve">
+    <value>已更新官方节点清单至 v{0}（来源：{1}）。</value>
+  </data>
+  <data name="SponsorBlockServerListUpToDateTemplate" xml:space="preserve">
+    <value>当前已是最新官方节点清单（v{0}，来源：{1}）。</value>
+  </data>
+  <data name="SponsorBlockServerListRateLimited" xml:space="preserve">
+    <value>刚刚检查过清单，请稍后再试。</value>
+  </data>
+  <data name="SponsorBlockServerListUnreachable" xml:space="preserve">
+    <value>暂时无法获取服务器清单，请稍后重试。</value>
+  </data>
+  <data name="SponsorBlockServerSourceOfficial" xml:space="preserve">
+    <value>官方 OTA</value>
+  </data>
+  <data name="SponsorBlockServerSourceSnapshot" xml:space="preserve">
+    <value>上游仓库快照</value>
+  </data>
   <data name="Advanced" xml:space="preserve">
     <value>高级</value>
   </data>

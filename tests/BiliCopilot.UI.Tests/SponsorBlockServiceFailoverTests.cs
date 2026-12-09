@@ -1,0 +1,363 @@
+// Copyright (c) Bili Copilot. All rights reserved.
+
+using System.Net;
+using System.Text;
+using BiliCopilot.UI.SponsorBlock;
+
+namespace BiliCopilot.UI.Tests;
+
+/// <summary>
+/// 空降助手服务的多节点故障切换行为：冷却、切换顺序、自定义隔离与写入目标安全边界.
+/// </summary>
+public class SponsorBlockServiceFailoverTests
+{
+    private const string ValidJson = """
+        [
+          {
+            "cid": "168885122",
+            "category": "sponsor",
+            "actionType": "skip",
+            "segment": [300.019, 600.014],
+            "UUID": "d0f1e2a3",
+            "videoDuration": 1801
+          }
+        ]
+        """;
+
+    [Fact]
+    public async Task GetSegments_PrimaryServerError_FailsOverToAlias()
+    {
+        // 阻断主节点（5xx），查询应自动切换到备用节点并成功返回片段.
+        var handler = new HostRoutingHandler()
+            .Fail("bsbsb.top", HttpStatusCode.InternalServerError)
+            .Respond("bsbsb.cc", HttpStatusCode.OK, ValidJson);
+        using var client = new HttpClient(handler);
+        var registry = new SponsorServerRegistry();
+        var service = new SponsorBlockService(client, serverRegistry: registry);
+
+        var segments = await service.GetSegmentsAsync("BV1xx", "168885122");
+
+        Assert.Single(segments);
+        Assert.Equal(2, handler.RequestedHosts.Count);
+        Assert.Equal("bsbsb.top", handler.RequestedHosts[0]);
+        Assert.Equal("bsbsb.cc", handler.RequestedHosts[1]);
+
+        // 异常节点进入冷却：下一轮请求直接从备用节点开始.
+        handler.Clear();
+        _ = await service.GetSegmentsAsync("BV1yy", "168885122");
+        var first = Assert.Single(handler.RequestedHosts);
+        Assert.Equal("bsbsb.cc", first);
+    }
+
+    [Fact]
+    public async Task GetSegments_CooledNodeRecovered_AfterCooldownBecomesPrimaryAgain()
+    {
+        var clock = new FakeTimeProvider();
+        var handler = new HostRoutingHandler()
+            .Fail("bsbsb.top", HttpStatusCode.InternalServerError)
+            .Respond("bsbsb.cc", HttpStatusCode.OK, ValidJson);
+        using var client = new HttpClient(handler);
+        var registry = new SponsorServerRegistry(clock);
+        var service = new SponsorBlockService(client, serverRegistry: registry);
+
+        _ = await service.GetSegmentsAsync("BV1xx", "168885122");
+        Assert.Equal("bsbsb.cc", handler.RequestedHosts[1]);
+
+        // 冷却期内主节点降权；冷却结束后恢复健康顺序.
+        clock.Advance(TimeSpan.FromMinutes(5).Add(TimeSpan.FromTicks(1)));
+        handler.Clear();
+        handler.Respond("bsbsb.top", HttpStatusCode.OK, ValidJson);
+
+        _ = await service.GetSegmentsAsync("BV1zz", "168885122");
+        Assert.Equal("bsbsb.top", handler.RequestedHosts[0]);
+    }
+
+    [Fact]
+    public async Task GetSegments_RateLimited_FailsOver()
+    {
+        var handler = new HostRoutingHandler()
+            .Fail("bsbsb.top", (HttpStatusCode)429)
+            .Respond("bsbsb.cc", HttpStatusCode.OK, ValidJson);
+        using var client = new HttpClient(handler);
+        var service = new SponsorBlockService(client, serverRegistry: new SponsorServerRegistry());
+
+        Assert.Single(await service.GetSegmentsAsync("BV1xx", "168885122"));
+        Assert.Equal(2, handler.RequestedHosts.Count);
+    }
+
+    [Fact]
+    public async Task GetSegments_NotFound_DoesNotFailover()
+    {
+        // 404 是节点明确应答「无数据」，不是节点故障，不应触发切换.
+        var handler = new HostRoutingHandler()
+            .Fail("bsbsb.top", HttpStatusCode.NotFound)
+            .Respond("bsbsb.cc", HttpStatusCode.OK, ValidJson);
+        using var client = new HttpClient(handler);
+        var registry = new SponsorServerRegistry();
+        var service = new SponsorBlockService(client, serverRegistry: registry);
+
+        Assert.Empty(await service.GetSegmentsAsync("BV1xx", "168885122"));
+
+        var host = Assert.Single(handler.RequestedHosts);
+        Assert.Equal("bsbsb.top", host);
+        Assert.Empty(registry.GetCooledNodeAddresses());
+    }
+
+    [Fact]
+    public async Task GetSegments_TransportError_FailsOverAndCools()
+    {
+        var handler = new HostRoutingHandler()
+            .Throw("bsbsb.top")
+            .Respond("bsbsb.cc", HttpStatusCode.OK, ValidJson);
+        using var client = new HttpClient(handler);
+        var registry = new SponsorServerRegistry();
+        var service = new SponsorBlockService(client, serverRegistry: registry);
+
+        Assert.Single(await service.GetSegmentsAsync("BV1xx", "168885122"));
+        Assert.Contains(registry.GetCooledNodeAddresses(), key => key.Contains("bsbsb.top"));
+    }
+
+    [Fact]
+    public async Task GetSegments_AllNodesDown_ReturnsEmpty()
+    {
+        var handler = new HostRoutingHandler()
+            .Fail("bsbsb.top", HttpStatusCode.InternalServerError)
+            .Fail("bsbsb.cc", HttpStatusCode.InternalServerError);
+        using var client = new HttpClient(handler);
+        var service = new SponsorBlockService(client, serverRegistry: new SponsorServerRegistry());
+
+        Assert.Empty(await service.GetSegmentsAsync("BV1xx", "168885122"));
+        Assert.Equal(2, handler.RequestedHosts.Count);
+    }
+
+    [Fact]
+    public async Task GetSegments_AllHttpsDown_MirrorDisabled_DoesNotUsePlaintext()
+    {
+        // 默认（镜像关闭）：官方 HTTPS 节点全部失联时查询失败，但绝不触碰明文镜像.
+        var handler = new HostRoutingHandler().FailAll(HttpStatusCode.InternalServerError);
+        using var client = new HttpClient(handler);
+        var registry = new SponsorServerRegistry();
+        var service = new SponsorBlockService(client, serverRegistry: registry);
+
+        Assert.Empty(await service.GetSegmentsAsync("BV1xx", "168885122"));
+        Assert.All(handler.RequestedUris, uri => Assert.Equal("https", uri.Scheme));
+    }
+
+    [Fact]
+    public async Task GetSegments_AllHttpsDown_MirrorEnabled_ReadsViaMirror()
+    {
+        // 镜像开关开启后，只读查询允许回退到官方明文镜像兜底.
+        var handler = new HostRoutingHandler()
+            .Fail("bsbsb.top", HttpStatusCode.InternalServerError)
+            .Fail("bsbsb.cc", HttpStatusCode.InternalServerError)
+            .Respond("103.236.70.57", HttpStatusCode.OK, ValidJson);
+        using var client = new HttpClient(handler);
+        var registry = new SponsorServerRegistry();
+        var service = new SponsorBlockService(
+            client,
+            serverRegistry: registry,
+            optionsProvider: () => new SponsorServerOptions(null, AllowHttpMirrorFallback: true));
+
+        Assert.Single(await service.GetSegmentsAsync("BV1xx", "168885122"));
+        Assert.Equal("http", handler.RequestedUris[^1].Scheme);
+
+        // 关键安全边界：同一份注册表状态下，写入目标仍是 HTTPS（处于冷却的节点），
+        // 明文镜像在任何配置组合下都不会成为写入目标.
+        var writeTarget = registry.GetWriteTarget(null);
+        Assert.Equal("https", writeTarget.Scheme);
+    }
+
+    [Fact]
+    public async Task GetSegments_WriteTargetNeverPlaintext_AcrossCooldownPermutations()
+    {
+        // 遍历所有节点冷却组合，写入目标在任何情况下都不是明文 HTTP 节点.
+        var nodes = new[]
+        {
+            new Uri(SponsorServerRegistry.DefaultPrimaryUrl),
+            new Uri(SponsorServerRegistry.OfficialAliasUrl),
+            new Uri(SponsorServerRegistry.OfficialHttpMirrorUrl),
+        };
+        for (var mask = 0; mask < 8; mask++)
+        {
+            var registry = new SponsorServerRegistry();
+            for (var bit = 0; bit < nodes.Length; bit++)
+            {
+                if ((mask & (1 << bit)) != 0)
+                {
+                    registry.MarkNodeFailed(nodes[bit]);
+                }
+            }
+
+            var target = registry.GetWriteTarget(null);
+            Assert.True(
+                string.Equals(target.Scheme, "https", StringComparison.OrdinalIgnoreCase),
+                $"冷却组合 {mask} 下写入目标必须保持 HTTPS，实际为 {target}");
+        }
+
+        using var client = new HttpClient(new HostRoutingHandler().FailAll(HttpStatusCode.InternalServerError));
+        var service = new SponsorBlockService(client, serverRegistry: new SponsorServerRegistry());
+        Assert.Empty(await service.GetSegmentsAsync("BV1xx", "168885122"));
+    }
+
+    [Fact]
+    public async Task GetSegments_CustomServer_IsolatesRequests()
+    {
+        // 自定义服务器模式下请求只发往该服务器，失败也不回退到官方节点、不进入冷却.
+        var handler = new HostRoutingHandler().FailAll(HttpStatusCode.InternalServerError);
+        using var client = new HttpClient(handler);
+        var registry = new SponsorServerRegistry();
+        var service = new SponsorBlockService(
+            client,
+            serverRegistry: registry,
+            optionsProvider: () => new SponsorServerOptions("https://sponsor.example.com", false));
+
+        Assert.Empty(await service.GetSegmentsAsync("BV1xx", "168885122"));
+
+        var host = Assert.Single(handler.RequestedHosts);
+        Assert.Equal("sponsor.example.com", host);
+        Assert.Empty(registry.GetCooledNodeAddresses());
+    }
+
+    [Fact]
+    public async Task GetSegments_CustomServer_ServesSegments()
+    {
+        var handler = new HostRoutingHandler().Respond("sponsor.example.com", HttpStatusCode.OK, ValidJson);
+        using var client = new HttpClient(handler);
+        var service = new SponsorBlockService(
+            client,
+            serverRegistry: new SponsorServerRegistry(),
+            optionsProvider: () => new SponsorServerOptions("https://sponsor.example.com/", false));
+
+        Assert.Single(await service.GetSegmentsAsync("BV1xx", "168885122"));
+    }
+
+    [Fact]
+    public async Task GetSegments_CallerCancellation_DoesNotCoolNodes()
+    {
+        // 切换视频导致的取消是调用方行为，不应被记为节点故障.
+        var handler = new HostRoutingHandler(async (_, cancellationToken) =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+        using var client = new HttpClient(handler);
+        var registry = new SponsorServerRegistry();
+        var service = new SponsorBlockService(client, serverRegistry: registry);
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(60));
+
+        Assert.Empty(await service.GetSegmentsAsync("BV1xx", "168885122", cancellation.Token));
+        Assert.Empty(registry.GetCooledNodeAddresses());
+    }
+
+    [Fact]
+    public async Task GetSegments_Timeout_FailsOverToNextNode()
+    {
+        // 单节点超时应冷却该节点并切换，而不是直接放弃整个查询.
+        var handler = new HostRoutingHandler(async (uri, cancellationToken) =>
+        {
+            if (uri.Host == "bsbsb.top")
+            {
+                await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
+                return new HttpResponseMessage(HttpStatusCode.OK);
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(ValidJson, Encoding.UTF8, "application/json"),
+            };
+        });
+        using var client = new HttpClient(handler);
+        var registry = new SponsorServerRegistry();
+        var service = new SponsorBlockService(
+            client,
+            serverRegistry: registry,
+            requestTimeout: TimeSpan.FromMilliseconds(50));
+
+        Assert.Single(await service.GetSegmentsAsync("BV1xx", "168885122"));
+        Assert.Equal(2, handler.RequestedHosts.Count);
+        Assert.Contains(registry.GetCooledNodeAddresses(), key => key.Contains("bsbsb.top"));
+    }
+
+    private sealed class FakeTimeProvider : TimeProvider
+    {
+        private DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => _now;
+
+        public void Advance(TimeSpan span) => _now += span;
+    }
+
+    /// <summary>
+    /// 按主机名路由的测试处理器：未显式配置的主机默认返回 404.
+    /// </summary>
+    private sealed class HostRoutingHandler : HttpMessageHandler
+    {
+        private readonly Dictionary<string, Func<CancellationToken, Task<HttpResponseMessage>>> _routes = new(StringComparer.OrdinalIgnoreCase);
+        private Func<Uri, CancellationToken, Task<HttpResponseMessage>>? _customHandler;
+
+        public List<string> RequestedHosts { get; } = [];
+
+        public List<Uri> RequestedUris { get; } = [];
+
+        public HostRoutingHandler()
+        {
+        }
+
+        public HostRoutingHandler(Func<Uri, CancellationToken, Task<HttpResponseMessage>> handler)
+        {
+            _customHandler = handler;
+        }
+
+        public HostRoutingHandler Respond(string host, HttpStatusCode statusCode, string content)
+        {
+            _routes[host] = _ => Task.FromResult(new HttpResponseMessage(statusCode)
+            {
+                Content = new StringContent(content, Encoding.UTF8, "application/json"),
+            });
+            return this;
+        }
+
+        public HostRoutingHandler Fail(string host, HttpStatusCode statusCode)
+        {
+            _routes[host] = _ => Task.FromResult(new HttpResponseMessage(statusCode));
+            return this;
+        }
+
+        public HostRoutingHandler Throw(string host)
+        {
+            _routes[host] = _ => throw new HttpRequestException("连接被重置");
+            return this;
+        }
+
+        public HostRoutingHandler FailAll(HttpStatusCode statusCode)
+        {
+            _customHandler = (_, _) => Task.FromResult(new HttpResponseMessage(statusCode));
+            return this;
+        }
+
+        public void Clear()
+        {
+            RequestedHosts.Clear();
+            RequestedUris.Clear();
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var uri = request.RequestUri!;
+            RequestedHosts.Add(uri.Host);
+            RequestedUris.Add(uri);
+
+            if (_customHandler is not null)
+            {
+                return _customHandler(uri, cancellationToken);
+            }
+
+            if (_routes.TryGetValue(uri.Host, out var route))
+            {
+                return route(cancellationToken);
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        }
+    }
+}
