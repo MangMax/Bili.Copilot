@@ -343,39 +343,70 @@ public sealed partial class PlayerViewModel
     }
 
     /// <summary>
-    /// 降级重载兜底：钉住自适应目标档位后重播当前位置——取源重新运行即按目标档位出流，
-    /// 内核 PrepareRelayedLoad 注册中转，播放留在中转通道内；位置/倍速/音量由播放器保留。
+    /// 降级重载兜底：与故障切换重载共用 <see cref="PlaybackRefreshController"/> 的单飞准入（#270），
+    /// 任一重载在途时后到的一方被挡下丢弃——不排队。
+    /// 丢弃对双方都安全：故障切换重载在途说明网络证据即将被新节点改写，
+    /// 自适应错过本次降级后由下一采样周期按新证据重新评估；
+    /// 自适应重载在途时故障切换决策本就在 <see cref="ApplyFailoverDecision"/> 被放弃。
+    /// 钉档与沉淀窗是副作用，只在取源代理里于准入后生效，被挡下的尝试不留痕迹。
+    /// 重载汇入 UI 线程执行：纯状态机由每秒采样在 UI 线程喂入，后台直接改状态会与采样竞争。
     /// </summary>
     private async Task ReloadForAdaptiveAsync(AdaptiveQualityDecision decision, Func<bool> isCurrent, long version)
     {
         await Task.Yield();
-        if (!isCurrent() || version != Interlocked.Read(ref _networkEpoch)
-            || _sourceResolver is not MediaSourceResolverBase resolver)
+        if (!isCurrent() || version != Interlocked.Read(ref _networkEpoch))
         {
             return;
         }
 
-        resolver.SetAdaptiveTargetQuality(decision.ToQuality);
-        _seamlessVideoActive = false;
-        _adaptiveDeviceWindow.OnDiscontinuity(NetworkNow);
-        _adaptiveDeviceStability.Reset();
-        // 重载的重放链路跨两次线程交接：在重放真正让播放器进入加载之前，
-        // 用不连续性沉淀窗压住采样循环，避免同一降档证据重复触发第二次重载。
-        _adaptiveQuality.OnDiscontinuity(NetworkNow);
-        queue.TryEnqueue(() => _ = CompleteAdaptiveReloadAsync(decision, isCurrent, version));
+        // 完成源把切换任务链到重载真正结束：重载期间采样保持 switching，
+        // 状态机不会在同一证据上再产出第二次重载决策。
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!queue.TryEnqueue(() => _ = CompleteAdaptiveReloadAsync(decision, isCurrent, version, completion)))
+        {
+            completion.TrySetResult();
+        }
+
+#pragma warning disable VSTHRD003 // 切换任务由本会话持有，等待它不阻塞 UI 线程。
+        await completion.Task;
+#pragma warning restore VSTHRD003
     }
 
-    private async Task CompleteAdaptiveReloadAsync(AdaptiveQualityDecision decision, Func<bool> isCurrent, long version)
+    private async Task CompleteAdaptiveReloadAsync(AdaptiveQualityDecision decision, Func<bool> isCurrent, long version, TaskCompletionSource completion)
     {
         try
         {
-            if (!isCurrent() || version != Interlocked.Read(ref _networkEpoch))
+            if (!isCurrent() || version != Interlocked.Read(ref _networkEpoch)
+                || _sourceResolver is not MediaSourceResolverBase resolver)
             {
                 return;
             }
 
-            await ReplayCurrentPositionAsync(isCurrent);
-            if (!isCurrent() || version != Interlocked.Read(ref _networkEpoch))
+            var reloaded = false;
+            await _playbackRefresh.RefreshAsync(
+                token =>
+                {
+                    // 重放链路跨取源与原生加载：在播放器真正进入加载之前，
+                    // 用不连续性沉淀窗压住采样循环，避免同一降档证据重复触发第二次重载。
+                    _adaptiveQuality.OnDiscontinuity(NetworkNow);
+                    _adaptiveDeviceWindow.OnDiscontinuity(NetworkNow);
+                    _adaptiveDeviceStability.Reset();
+                    // 钉档必须在取源之前：刷新克隆继承该档位后按它出流（#264）。
+                    resolver.SetAdaptiveTargetQuality(decision.ToQuality);
+                    return resolver.RefreshSourceAsync(token);
+                },
+                async (source, ct) =>
+                {
+                    reloaded = await ReopenPlaybackAsync(source, ct,
+                        () => isCurrent() && version == Interlocked.Read(ref _networkEpoch), explicitStartPosition: null);
+                },
+                () => isCurrent() && version == Interlocked.Read(ref _networkEpoch) && ReferenceEquals(resolver, _sourceResolver),
+                ex =>
+                {
+                    logger.LogWarning("Playback | adaptive reload failed error={Error}", ex.GetType().Name);
+                    _adaptiveQuality.OnDiscontinuity(NetworkNow);
+                });
+            if (!reloaded || !isCurrent() || version != Interlocked.Read(ref _networkEpoch))
             {
                 return;
             }
@@ -389,8 +420,12 @@ public sealed partial class PlayerViewModel
         }
         catch (Exception ex)
         {
-            logger.LogWarning("Playback | adaptive reload failed error={Error}", ex.GetType().Name);
+            logger.LogWarning("Playback | adaptive reload crashed error={Error}", ex.GetType().Name);
             _adaptiveQuality.OnDiscontinuity(NetworkNow);
+        }
+        finally
+        {
+            completion.TrySetResult();
         }
     }
 

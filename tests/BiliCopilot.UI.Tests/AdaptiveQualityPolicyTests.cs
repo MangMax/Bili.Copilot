@@ -362,4 +362,52 @@ public sealed class AdaptiveQualityPolicyTests
         var decision = policy.SelectStart(T(5), levels, 150_000, 1);
         Assert.NotEqual(127, decision.ToQuality);
     }
+
+    [Fact]
+    public void BlockedReloadLeavesNoTraceAndEvidenceReproducesDownshift()
+    {
+        // #270 挡下安全性：重载被单飞控制器挡下时连钉档前的沉淀窗都不执行，
+        // 策略层零副作用。粘性带宽不足证据不依赖完成记账——
+        // 决策在下一采样周期直接重新产出，被挡下的降级永远不会丢。
+        var policy = Create();
+        policy.SetAutomatic(true);
+        var first = policy.OnSample(T(1), Sample(112, bandwidthLimited: true, limitedRate: 1_000_000), Levels);
+        Assert.Equal(AdaptiveQualityAction.Down, first.Action);
+
+        // 挡下场景：没有任何 OnDiscontinuity/OnSelectionCompleted——策略层完全不知道这次尝试。
+        for (var i = 2; i < 30; i++)
+        {
+            var decision = policy.OnSample(T(i), Sample(112, bandwidthLimited: true, limitedRate: 1_000_000), Levels);
+            Assert.Equal(AdaptiveQualityAction.Down, decision.Action);
+            Assert.Equal(80, decision.ToQuality);
+        }
+    }
+
+    [Fact]
+    public void AdmittedReloadSettleWindowSuppressesThenEvidenceReproducesDownshift()
+    {
+        // 准入场景的对照：钉档代理先开沉淀窗压住采样循环，重载确认完成才记账。
+        var policy = Create();
+        policy.SetAutomatic(true);
+        var first = policy.OnSample(T(1), Sample(112, bandwidthLimited: true, limitedRate: 1_000_000), Levels);
+        Assert.Equal(AdaptiveQualityAction.Down, first.Action);
+
+        policy.OnDiscontinuity(T(2));
+        for (var i = 3; i <= 6; i++)
+        {
+            var settling = policy.OnSample(T(i), Sample(112, bandwidthLimited: true, limitedRate: 1_000_000), Levels);
+            Assert.Equal(AdaptiveQualityAction.Hold, settling.Action);
+            Assert.Equal(AdaptiveQualityReason.Settling, settling.Reason);
+        }
+
+        // 沉淀窗结束（DiscontinuitySettle=5 秒）后同一证据重新产出降级，不依赖完成记账。
+        var resumed = policy.OnSample(T(7), Sample(112, bandwidthLimited: true, limitedRate: 1_000_000), Levels);
+        Assert.Equal(AdaptiveQualityAction.Down, resumed.Action);
+        Assert.Equal(80, resumed.ToQuality);
+
+        // 重载确认完成后记账：扳机清除，回到静默（恢复冷却内 Hold）。
+        policy.OnSelectionCompleted(T(8), 112, 80);
+        var settled = policy.OnSample(T(9), Sample(80), Levels);
+        Assert.Equal(AdaptiveQualityAction.Hold, settled.Action);
+    }
 }

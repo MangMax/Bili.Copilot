@@ -219,7 +219,11 @@ public sealed partial class PlayerViewModel
         }
     }
 
-    private async Task ReopenPlaybackAsync(MpvMediaSource source, CancellationToken cancellationToken, Func<bool> isCurrent, double? explicitStartPosition)
+    /// <summary>
+    /// 点播原位重开：汇入 seek 队列后读当前位置/倍速/音量，经中转注册通道重新 loadfile。
+    /// </summary>
+    /// <returns>原生加载被接纳且确认完成时为 true；提前退出（会话失效/命令受阻）为 false。</returns>
+    private async Task<bool> ReopenPlaybackAsync(MpvMediaSource source, CancellationToken cancellationToken, Func<bool> isCurrent, double? explicitStartPosition)
     {
         var previousPosition = _positionChangesDrained;
         var previousSpeed = WaitForSpeedChangesAsync();
@@ -236,7 +240,7 @@ public sealed partial class PlayerViewModel
             cancellationToken.ThrowIfCancellationRequested();
             if (!isCurrent() || IsPlaybackCommandBlocked())
             {
-                return;
+                return false;
             }
 
             var client = Client!;
@@ -246,7 +250,7 @@ public sealed partial class PlayerViewModel
             cancellationToken.ThrowIfCancellationRequested();
             if (!isCurrent())
             {
-                return;
+                return false;
             }
 
             if (!position.IsSuccess || !speed.IsSuccess || !volume.IsSuccess)
@@ -285,6 +289,8 @@ public sealed partial class PlayerViewModel
                 client.ReachFileLoaded -= OnLoaded;
                 client.ErrorOccurred -= OnError;
             }
+
+            return true;
         }
         finally
         {
