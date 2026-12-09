@@ -14,8 +14,9 @@ public sealed class DanmakuRenderer : IDisposable
 {
     public const uint DefaultDanmakuLayerCount = DanmakuDefaultLayerDef.DefaultLayerCount;
 
-    private readonly DanmakuDirectXRender _render;
-    private readonly DanmakuScheduler _scheduler;
+    // 初始化失败/延迟时保持 null,所有公开方法必须容忍(惰性实例语义)。
+    private DanmakuDirectXRender _render;
+    private DanmakuScheduler _scheduler;
     private bool _isDisposed;
 
     /// <summary>
@@ -23,8 +24,14 @@ public sealed class DanmakuRenderer : IDisposable
     /// </summary>
     public bool DebugMode
     {
-        get => _render.DebugMode;
-        set => _render.DebugMode = value;
+        get => _render?.DebugMode ?? false;
+        set
+        {
+            if (_render is not null)
+            {
+                _render.DebugMode = value;
+            }
+        }
     }
 
     /// <summary>
@@ -40,6 +47,25 @@ public sealed class DanmakuRenderer : IDisposable
             throw new ArgumentNullException(nameof(rootGrid));
         }
 
+        Logger.SetLogger(logger);
+
+        try
+        {
+            InitializeCore(rootGrid, initialConfig);
+        }
+        catch (Exception ex)
+        {
+            // 构造函数必须成为全函数:本类的实例一定是在 DispatcherQueue 回调里
+            // 创建的(应用层 WithRenderer/RedrawSession),任何逃逸的异常都会被
+            // CoreMessaging 包成 stowed exception 0xc000027b 直接杀死进程。
+            // 布局/XamlRoot 时序不满足时宁可得到一个惰性实例(所有公开方法本就
+            // 对 _render/_scheduler 做空检查,调用方无感),重开播放即获重试机会。
+            Logger.Log($"DanmakuRenderer construction deferred/failed; danmaku is inert for this instance: {ex.Message}");
+        }
+    }
+
+    private void InitializeCore(Grid rootGrid, DanmakuConfiguration initialConfig)
+    {
         // 关键修复：不要直接调用 Children.Clear()，可能触发其他控件的 Unloaded 事件导致崩溃
         // 只清理非 SwapChainPanel 的子元素
         for (int i = rootGrid.Children.Count - 1; i >= 0; i--)
@@ -52,7 +78,7 @@ public sealed class DanmakuRenderer : IDisposable
 
         if (rootGrid.XamlRoot is null)
         {
-            throw new InvalidOperationException("rootGrid.XamlRoot is null - make sure the Grid is attached to the visual tree");
+            throw new InvalidOperationException("rootGrid.XamlRoot is null - the Grid is not attached to the visual tree yet");
         }
 
         var swapChainPanel = new SwapChainPanel
@@ -61,8 +87,6 @@ public sealed class DanmakuRenderer : IDisposable
             VerticalAlignment = VerticalAlignment.Stretch
         };
         rootGrid.Children.Add(swapChainPanel);
-
-        Logger.SetLogger(logger);
 
         // 创建渲染引擎
         _render = new DanmakuDirectXRender(swapChainPanel, rootGrid, initialConfig);

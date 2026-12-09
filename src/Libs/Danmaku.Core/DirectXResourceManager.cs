@@ -30,6 +30,15 @@ internal sealed class DirectXResourceManager : IDisposable
     private CancellationTokenSource _delayedResizeCts;
     private readonly object _resizeLock = new object();
 
+    // DirectX 资源初始化必须先等面板完成首轮布局(ActualWidth>0)且处在 UI 线程。
+    // 上游在构造函数里立即初始化,新建尚未布局的 SwapChainPanel 会以 0x0/未就绪的
+    // 合成表面进入 ISwapChainPanelNative COM 互操作,在播放窗口重开/会话恢复等
+    // XamlRoot 时序下使进程崩溃(stowed exception 0xc000027b,无托管栈).
+    private readonly object _initLock = new object();
+    private bool _initialized;
+    private bool _initializePending;
+    private bool _initFailed;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="DirectXResourceManager"/> class.
     /// </summary>
@@ -49,9 +58,87 @@ internal sealed class DirectXResourceManager : IDisposable
         _swapChainPanel.CompositionScaleChanged += OnCompositionScaleChanged;
         _swapChainPanel.SizeChanged += OnSizeChanged;
 
-        InitializeDirectX();
-        CreateCaches();
+        // 已经具备有效尺寸(例如面板复用)就立即初始化,否则等首轮布局。
+        if (_logicalWidth > 0 && _logicalHeight > 0)
+        {
+            EnsureInitializedOnUiThread();
+        }
     }
+
+    /// <summary>
+    /// 面板完成首轮有效布局后初始化 DirectX 资源。幂等,可重复调用。
+    /// 初始化必须在 UI 线程执行(交换链与合成表面的关联是线程敏感的).
+    /// </summary>
+    /// <returns>初始化完成后为 <see langword="true"/>.</returns>
+    public bool EnsureInitializedOnUiThread()
+    {
+        if (_initialized)
+        {
+            return true;
+        }
+
+        // 初始化失败不可逆(本实例):设备/交换链互操作失败时宁可无弹幕,
+        // 也绝不能让异常逃出 DispatcherQueue 回调——那正是 stowed exception
+        // 0xc000027b 让进程崩溃的机制。用户重开播放即创建新实例重获重试机会。
+        if (_isDisposed || _initFailed || _logicalWidth < 1 || _logicalHeight < 1)
+        {
+            return false;
+        }
+
+        var dispatcher = _swapChainPanel.DispatcherQueue;
+        if (dispatcher is not null && !dispatcher.HasThreadAccess)
+        {
+            // 不在 UI 线程:只排一次队,避免重复调度。
+            lock (_initLock)
+            {
+                if (_initializePending)
+                {
+                    return false;
+                }
+
+                _initializePending = true;
+            }
+
+            dispatcher.TryEnqueue(DispatcherQueuePriority.Normal, () =>
+            {
+                lock (_initLock)
+                {
+                    _initializePending = false;
+                }
+
+                EnsureInitializedOnUiThread();
+            });
+            return false;
+        }
+
+        lock (_initLock)
+        {
+            if (_initialized || _isDisposed)
+            {
+                return _initialized;
+            }
+
+            try
+            {
+                InitializeDirectX();
+                CreateCaches();
+                _initialized = true;
+                Logger.Log($"DirectX initialized after layout: Logical={_logicalWidth}x{_logicalHeight}, Scale={_scale}");
+            }
+            catch (Exception ex)
+            {
+                _initFailed = true;
+                Logger.Log($"DirectX initialization failed; danmaku disabled for this renderer instance: {ex.Message}");
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// DirectX 资源是否已经完成初始化.
+    /// </summary>
+    public bool IsInitialized => _initialized;
 
     #region DirectX Resources
 
@@ -415,6 +502,9 @@ internal sealed class DirectXResourceManager : IDisposable
     /// <param name="height">新高度（逻辑像素）.</param>
     public void ResizeSwapChain(float width, float height)
     {
+        if (!_initialized)
+            return;
+
         if (SwapChain == null)
             return;
 
@@ -453,6 +543,9 @@ internal sealed class DirectXResourceManager : IDisposable
     /// </summary>
     private void OnCompositionScaleChanged(SwapChainPanel sender, object args)
     {
+        if (!_initialized)
+            return;
+
         var newScale = (float)(sender.CompositionScaleX + sender.CompositionScaleY) / 2f;
         if (Math.Abs(newScale - _scale) < 0.001f)
             return;
@@ -482,7 +575,19 @@ internal sealed class DirectXResourceManager : IDisposable
     {
         var newWidth = (float)e.NewSize.Width * _scale;
         var newHeight = (float)e.NewSize.Height * _scale;
-        if (Math.Abs(newWidth - _canvasWidth) < 0.1f && Math.Abs(newHeight - _canvasHeight) < 0.1f)
+        var justInitialized = false;
+
+        // 首轮有效布局到达:此时才具备创建交换链的条件,先完成初始化。
+        if (!_initialized && e.NewSize.Width >= 1 && e.NewSize.Height >= 1)
+        {
+            _canvasWidth = newWidth;
+            _canvasHeight = newHeight;
+            _logicalWidth = e.NewSize.Width;
+            _logicalHeight = e.NewSize.Height;
+            justInitialized = EnsureInitializedOnUiThread();
+        }
+
+        if (!justInitialized && Math.Abs(newWidth - _canvasWidth) < 0.1f && Math.Abs(newHeight - _canvasHeight) < 0.1f)
             return;
 
         _canvasWidth = newWidth;
@@ -492,7 +597,11 @@ internal sealed class DirectXResourceManager : IDisposable
 
         _swapChainPanel.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
-            ResizeSwapChain((float)_logicalWidth, (float)_logicalHeight);
+            // 刚刚初始化时交换链已按当前尺寸创建,无需再 resize。
+            if (!justInitialized)
+            {
+                ResizeSwapChain((float)_logicalWidth, (float)_logicalHeight);
+            }
 
             Logger.Log($"Size changed: Logical={_logicalWidth}x{_logicalHeight}, Canvas={_canvasWidth}x{_canvasHeight}");
 
