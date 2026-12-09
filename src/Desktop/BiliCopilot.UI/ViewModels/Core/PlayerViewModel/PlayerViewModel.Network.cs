@@ -66,6 +66,7 @@ public sealed partial class PlayerViewModel
         if (Player is { } player)
         {
             player.RelayUpstreamFailed += OnRelayUpstreamFailed;
+            player.SeamlessRelayUpstreamFailed += OnRelayUpstreamFailed;
         }
 
         _networkSampler = new NetworkSampler(client, () => Player, sample => PostNetworkEvent(() => TakeNetworkSample(sample)));
@@ -91,6 +92,7 @@ public sealed partial class PlayerViewModel
         if (Player is { } player)
         {
             player.RelayUpstreamFailed -= OnRelayUpstreamFailed;
+            player.SeamlessRelayUpstreamFailed -= OnRelayUpstreamFailed;
         }
 
         // 采样器字段保留：释放路径的 JoinNetworkSamplerAsync 还要等它退出，
@@ -153,6 +155,8 @@ public sealed partial class PlayerViewModel
             _networkCacheState = null;
             _deferredLoadError = null;
             _failover.OnFileLoading(NetworkNow);
+            // 整源加载一律离开无缝选中态：新文件的视频走原始中转键。
+            _seamlessVideoActive = false;
         });
 
     private void OnNetworkFileLoaded(object? sender, EventArgs e)
@@ -160,6 +164,7 @@ public sealed partial class PlayerViewModel
         {
             _deferredLoadError = null;
             _failover.OnFileLoaded(NetworkNow);
+            _adaptiveHasLoadedOnce = true;
             ScheduleAudioMissingCheck();
         });
 
@@ -264,6 +269,9 @@ public sealed partial class PlayerViewModel
         if (sample.Seeking && !_wasSeekingSample)
         {
             _failover.OnSeek(NetworkNow);
+            _adaptiveQuality.OnDiscontinuity(NetworkNow);
+            _adaptiveDeviceWindow.OnDiscontinuity(NetworkNow);
+            _adaptiveDeviceStability.Reset();
         }
 
         _wasSeekingSample = sample.Seeking;
@@ -297,6 +305,7 @@ public sealed partial class PlayerViewModel
         };
         var decision = _failover.OnSample(NetworkNow, playback, BuildStreamAvailability());
         ApplyFailoverDecision(decision, playback);
+        ObserveAdaptiveQuality(NetworkNow, sample, playback, decision);
     }
 
     private double DeriveCacheSeconds(MpvCacheStateEventArgs? cache, double position)
@@ -401,7 +410,9 @@ public sealed partial class PlayerViewModel
             return;
         }
 
-        if (player.GetRelayStatistics(MpvRelayStreamKind.Video) is { } video)
+        // 无缝切换生效后视频走在选中轨的中继键上：对账必须读选中键统计，
+        // 原始键在提交后不再轮换，读它会把选择快照拖回旧地址。
+        if ((player.GetSelectedRelayStatistics(MpvRelayStreamKind.Video) ?? player.GetRelayStatistics(MpvRelayStreamKind.Video)) is { } video)
         {
             resolver.NoteRelayFailover(PlaybackStreamKind.Video, video.Current.Url, video.Current.Url, blame: false);
         }
@@ -512,7 +523,12 @@ public sealed partial class PlayerViewModel
         // 先推进本地选择：切换前在用的节点被放弃（记入已试表与冷却），
         // 无论内核切换成败，重载取址都不再选它。
         var next = resolver.MoveToNextStream(decision.Stream);
-        if (next is not null && player.TrySwitchRelayNode(kind, next.Url))
+        // 无缝切换生效后视频走在虚拟轨的中继键上：原地换节点必须路选中流，
+        // 否则内核查无原始键地址，静默失败退化成重载打断播放。
+        var switched = next is not null && (_seamlessVideoActive && kind == MpvRelayStreamKind.Video
+            ? player.TrySwitchSelectedRelayNode(kind, next.Url)
+            : player.TrySwitchRelayNode(kind, next.Url));
+        if (switched)
         {
             _failover.OnSwitchedInPlace(NetworkNow);
             if (logger.IsEnabled(LogLevel.Information))
@@ -567,7 +583,10 @@ public sealed partial class PlayerViewModel
         var updated = false;
         try
         {
-            updated = await player.TryUpdateRelayAsync(fresh, token);
+            // 无缝切换生效后视频走在虚拟轨上：整体替换原始键的上游表
+            // 触不到实际在播的流，假成功会让刷新决策落空——此时直接走重载，
+            // 重载经 PrepareRelayedLoad 注册中转且不丢播放位置。
+            updated = !_seamlessVideoActive && await player.TryUpdateRelayAsync(fresh, token);
         }
         catch (Exception ex)
         {
@@ -663,7 +682,8 @@ public sealed partial class PlayerViewModel
         double Duration,
         double PlaybackRate,
         double DownloadRate,
-        double? CacheDuration);
+        double? CacheDuration,
+        BiliCopilot.UI.Resolvers.AdaptiveDeviceReading DeviceReading = default);
 
     /// <summary>
     /// 后台采样循环：typed 异步 API 为主，同步原生字符串属性补足缓存时长与暂停标志。
@@ -746,6 +766,15 @@ public sealed partial class PlayerViewModel
 
                     var userPaused = playerState == MpvPlayerState.Paused
                         || string.Equals(ReadNativeString(_client, "pause"), "yes", StringComparison.OrdinalIgnoreCase);
+                    // 设备证据（#264）：掉帧计数/音画偏移/容器帧率/真实解码器，
+                    // 设备窗口与编码键控的记忆封顶以此判定解码过载。
+                    long? frameDrops = long.TryParse(ReadNativeString(_client, "frame-drop-count"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var drops)
+                        ? drops : null;
+                    double? avsync = double.TryParse(ReadNativeString(_client, "avsync"), NumberStyles.Float, CultureInfo.InvariantCulture, out var sync)
+                        && double.IsFinite(sync) ? sync : null;
+                    double? containerFps = double.TryParse(ReadNativeString(_client, "container-fps"), NumberStyles.Float, CultureInfo.InvariantCulture, out var fps)
+                        && double.IsFinite(fps) ? fps : null;
+                    var hardwareDecoder = ReadNativeString(_client, "hwdec-current");
                     var sample = new NetworkSample(
                         userPaused,
                         playerState == MpvPlayerState.Buffering,
@@ -755,7 +784,8 @@ public sealed partial class PlayerViewModel
                         duration.IsSuccess ? duration.Value : 0,
                         speed.IsSuccess && speed.Value > 0 ? speed.Value : 1,
                         cacheSpeed,
-                        cacheDuration);
+                        cacheDuration,
+                        new(frameDrops, avsync, containerFps, hardwareDecoder, TimeSpan.FromMilliseconds(Environment.TickCount64)));
                     _publish(sample);
                 }
             }

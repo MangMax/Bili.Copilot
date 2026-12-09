@@ -126,6 +126,7 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
     {
         _mediaDisplaySource?.Dispose();
         _mediaDisplaySource = null;
+        SuspendAdaptiveCaps();
         // 采样器是对 mpv 原生句柄的最后接触：客户端销毁前必须等它退出。
         StopNetworkMonitor();
         await JoinNetworkSamplerAsync();
@@ -587,6 +588,10 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
             Player.UpdateResolvers(_sourceResolver, _historyResolver);
         }
 
+        // 自适应清晰度（#264）：每媒体重置状态机与预算，自动模式下挂接四维决策，
+        // 必须在 Player.InitializeAsync 触发首次取源之前完成。
+        PrepareAdaptivePlayback();
+
         await ApplyPlaybackProfileAsync(_snapshot.Type);
         if (Window.IsClosed)
         {
@@ -846,6 +851,8 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
         // 选择可能被关闭或换集追上：先捕获会话，重播前复查。
         var isCurrent = CapturePlaybackValidity();
         _continuePosition = Player?.Position;
+        // 手动选择清晰度即退出本媒体的自动调档（#264）：钉档清空、状态机挂起。
+        ExitAdaptiveAutomatic();
         if (_sourceResolver is VideoMediaSourceResolver videoResolver)
         {
             _snapshot.PreferQuality = selected.Data.Quality;

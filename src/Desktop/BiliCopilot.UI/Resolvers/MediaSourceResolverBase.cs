@@ -2,6 +2,7 @@
 
 using BiliCopilot.UI.PlaybackRouting;
 using Microsoft.Extensions.Logging;
+using Richasy.BiliKernel.Models.Media;
 using Richasy.MpvKernel.Player;
 using Richasy.MpvKernel.Player.Models;
 using Richasy.MpvKernel.Relay;
@@ -39,6 +40,43 @@ internal abstract class MediaSourceResolverBase : IMpvMediaSourceResolver
 
     public abstract IMpvMediaSourceResolver Clone();
 
+    // 自适应清晰度（#264）的目标档位：起播四维决策与无感切换/降级重载共用，
+    // 换集或手动选择清晰度时清空。与手动指定互斥——快照 PreferQuality 始终优先。
+    private int? _adaptiveTargetQuality;
+
+    /// <summary>
+    /// 记录自适应决策的目标档位：其后取源/重载都按该档位出流，
+    /// 但不写入「上次清晰度」设置，也不构成用户手动偏好。
+    /// </summary>
+    internal void SetAdaptiveTargetQuality(int? quality)
+    {
+        lock (_streamSync)
+        {
+            _adaptiveTargetQuality = quality;
+        }
+    }
+
+    /// <summary>读取自适应目标档位（不修改状态）。</summary>
+    internal int? GetAdaptiveTargetQuality()
+    {
+        lock (_streamSync)
+        {
+            return _adaptiveTargetQuality;
+        }
+    }
+
+    /// <summary>把自适应目标档位迁移给刷新克隆（同一媒体的重载不丢档位）。</summary>
+    protected void CopyAdaptiveTargetTo(MediaSourceResolverBase target)
+    {
+        lock (_streamSync)
+        {
+            lock (target._streamSync)
+            {
+                target._adaptiveTargetQuality = _adaptiveTargetQuality;
+            }
+        }
+    }
+
     /// <summary>
     /// 换新媒体时重置候选状态：已试地址表清空，候选表与选择快照归零。
     /// 子类在 Initialize 时调用；刷新（RefreshSourceAsync）属于同一媒体，不重置。
@@ -52,6 +90,7 @@ internal abstract class MediaSourceResolverBase : IMpvMediaSourceResolver
             _audioCandidates = [];
             _ignoreDeadline = false;
             _freshPlayDetail = true;
+            _adaptiveTargetQuality = null;
             Volatile.Write(ref _streams, null);
         }
     }
@@ -214,6 +253,81 @@ internal abstract class MediaSourceResolverBase : IMpvMediaSourceResolver
 
             SetCurrentStream(kind, current);
             return true;
+        }
+    }
+
+    /// <summary>
+    /// 为目标清晰度流的地址表构造无缝切换候选：排序规则与手动单选一致，
+    /// 起始下标指向第一个未试过的地址；不支持中转的地址排除在外，
+    /// 全部不支持或目标流缺失时返回 null（调用方走传统重载）。
+    /// 候选与上游表一一对应，供内核目标与切换后的状态迁移共用。
+    /// </summary>
+    protected (IReadOnlyList<StreamCandidate> Candidates, IReadOnlyList<RelayUpstream> Upstreams, int Current)? SelectSeamlessCandidates(
+        DashSegmentInformation segment, PlaybackRoutePreference preference, bool withoutP2P)
+    {
+        var ordered = PlaybackRouteSelector.SelectOrdered(segment.BaseUrl, segment.BackupUrls, preference, withoutP2P, null, CdnHostHealth.Session);
+        lock (_streamSync)
+        {
+            var candidates = new List<StreamCandidate>(ordered.Count);
+            foreach (var candidate in ordered)
+            {
+                if (RelayUpstream.IsSupported(candidate.Url))
+                {
+                    candidates.Add(candidate);
+                }
+            }
+
+            if (candidates.Count == 0)
+            {
+                return null;
+            }
+
+            var upstreams = new List<RelayUpstream>(candidates.Count);
+            foreach (var candidate in candidates)
+            {
+                upstreams.Add(new(candidate.Url, candidate.Category));
+            }
+
+            var current = 0;
+            for (var i = 0; i < candidates.Count; i++)
+            {
+                if (!_triedStreamUrls.Contains(candidates[i].Url))
+                {
+                    current = i;
+                    break;
+                }
+            }
+
+            return (candidates, upstreams, current);
+        }
+    }
+
+    /// <summary>
+    /// 无缝切换内核提交后迁移取流侧状态：视频候选表换成目标流的地址表，
+    /// 当前项指向第一个未试过的地址；选择快照的清晰度与码率同步，
+    /// 自适应目标档位记录为已生效档位。返回新当前候选。
+    /// </summary>
+    protected StreamCandidate? AdoptSeamlessVideoSelection(
+        DashSegmentInformation segment, IReadOnlyList<StreamCandidate> candidates, int quality)
+    {
+        lock (_streamSync)
+        {
+            if (Volatile.Read(ref _streams) is not { } streams || candidates.Count == 0)
+            {
+                return null;
+            }
+
+            _videoCandidates = candidates;
+            var current = candidates.FirstOrDefault(candidate => !_triedStreamUrls.Contains(candidate.Url)) ?? candidates[0];
+            Volatile.Write(ref _streams, streams with
+            {
+                Video = current,
+                Quality = quality,
+                VideoBandwidth = segment.Bandwidth,
+                VideoRemaining = CountUntried(candidates, current),
+            });
+            _adaptiveTargetQuality = quality;
+            return current;
         }
     }
 
