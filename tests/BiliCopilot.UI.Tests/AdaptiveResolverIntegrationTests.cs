@@ -211,6 +211,89 @@ public sealed class AdaptiveResolverIntegrationTests
         Assert.Null(adaptive.BuildSeamlessVideoTarget(32));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AdoptSeamlessVideoStream_KernelSelectedUrlTakesPriority(bool pgc)
+    {
+        NavigationTestServices.Settings.Value = new();
+        NavigationTestServices.Current.Value = new() { [typeof(AccountViewModel)] = new AccountViewModel() };
+        var service = PlaybackRoutingResolverTests.CreateService(
+            [IndexedSegment("80", "https://v.example/high", []), IndexedSegment("64", "https://v.example/mid", ["https://backup.example/mid"])],
+            [Segment("30280", "https://a.example/audio")],
+            [new(80, "1080P", false, false), new(64, "720P", false, false)]);
+        var resolver = PlaybackRoutingResolverTests.CreateResolver(pgc, service);
+        await resolver.GetSourceAsync();
+        var adaptive = Assert.IsAssignableFrom<IAdaptiveQualityResolver>(resolver);
+        Assert.NotNull(adaptive.BuildSeamlessVideoTarget(64));
+
+        // 内核预取阶段首个节点失败、轮换到备份节点：提交时目标流注册在备份上，
+        // 选择快照必须跟随内核事实而非候选表首个未试项。
+        adaptive.AdoptSeamlessVideoStream(64, "https://backup.example/mid");
+
+        var streams = resolver.CurrentStreams;
+        Assert.Equal("https://backup.example/mid", streams?.Video?.Url);
+        Assert.Equal(64, streams?.Quality);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AdoptSeamlessVideoStream_UnknownOrMissingKernelUrl_FallsBackToUntriedGuess(bool pgc)
+    {
+        NavigationTestServices.Settings.Value = new();
+        NavigationTestServices.Current.Value = new() { [typeof(AccountViewModel)] = new AccountViewModel() };
+        var service = PlaybackRoutingResolverTests.CreateService(
+            [IndexedSegment("80", "https://v.example/high", []), IndexedSegment("64", "https://v.example/mid", ["https://backup.example/mid"])],
+            [Segment("30280", "https://a.example/audio")],
+            [new(80, "1080P", false, false), new(64, "720P", false, false)]);
+        var resolver = PlaybackRoutingResolverTests.CreateResolver(pgc, service);
+        await resolver.GetSourceAsync();
+        var adaptive = Assert.IsAssignableFrom<IAdaptiveQualityResolver>(resolver);
+        Assert.NotNull(adaptive.BuildSeamlessVideoTarget(64));
+
+        // 中继统计不可用（null）或地址不属于本候选表：回退既有猜测，对账循环兜底。
+        adaptive.AdoptSeamlessVideoStream(64, "https://stranger.example/not-in-table");
+        Assert.Equal("https://v.example/mid", resolver.CurrentStreams?.Video?.Url);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AdoptSeamlessVideoStream_KernelUrlInTriedSet_StillHonored(bool pgc)
+    {
+        NavigationTestServices.Settings.Value = new();
+        NavigationTestServices.Current.Value = new() { [typeof(AccountViewModel)] = new AccountViewModel() };
+        var service = PlaybackRoutingResolverTests.CreateService(
+            [IndexedSegment("80", "https://v.example/high", []), IndexedSegment("64", "https://v.example/mid", ["https://backup.example/mid"])],
+            [Segment("30280", "https://a.example/audio")],
+            [new(80, "1080P", false, false), new(64, "720P", false, false)]);
+        var resolver = PlaybackRoutingResolverTests.CreateResolver(pgc, service);
+        await resolver.GetSourceAsync();
+        var adaptive = Assert.IsAssignableFrom<IAdaptiveQualityResolver>(resolver);
+        Assert.NotNull(adaptive.BuildSeamlessVideoTarget(64));
+
+        // 应用侧已试表留有备份地址的失败记录（预取失败先于内核轮换发生）：
+        // 已试表只约束应用侧自己的选择，内核已验证可用的节点不受其否决。
+        var tried = typeof(MediaSourceResolverBase).GetField("_triedStreamUrls", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .GetValue(resolver) as System.Collections.Generic.HashSet<string>;
+        tried!.Add("https://backup.example/mid");
+
+        adaptive.AdoptSeamlessVideoStream(64, "https://backup.example/mid");
+        Assert.Equal("https://backup.example/mid", resolver.CurrentStreams?.Video?.Url);
+
+        // 对照：同一已试记录下不提供内核选中，猜测避开已试地址。
+        var control = PlaybackRoutingResolverTests.CreateResolver(pgc, service);
+        await control.GetSourceAsync();
+        var controlAdaptive = Assert.IsAssignableFrom<IAdaptiveQualityResolver>(control);
+        Assert.NotNull(controlAdaptive.BuildSeamlessVideoTarget(64));
+        var controlTried = typeof(MediaSourceResolverBase).GetField("_triedStreamUrls", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .GetValue(control) as System.Collections.Generic.HashSet<string>;
+        controlTried!.Add("https://v.example/mid");
+        controlAdaptive.AdoptSeamlessVideoStream(64);
+        Assert.Equal("https://backup.example/mid", control.CurrentStreams?.Video?.Url);
+    }
+
     private static DashSegmentInformation Segment(string id, string url, IList<string>? backups = null, int width = 1920, int height = 1080)
         => new(id, url, 1000, "video/mp4", "avc1.640028", width, height, "", "", backups ?? [], frameRate: "30");
 

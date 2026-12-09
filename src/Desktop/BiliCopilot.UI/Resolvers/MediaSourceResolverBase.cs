@@ -346,11 +346,13 @@ internal abstract class MediaSourceResolverBase : IMpvMediaSourceResolver
 
     /// <summary>
     /// 无缝切换内核提交后迁移取流侧状态：视频候选表换成目标流的地址表，
-    /// 当前项指向第一个未试过的地址；选择快照的清晰度与码率同步，
+    /// 当前项优先对齐内核中继实际选中的地址（selectedUrl，预取轮换后与第一个未试项可能不同），
+    /// 不在候选表或未提供时回退第一个未试过的地址，由采样循环的中继对账兜底校正；
+    /// 选择快照的清晰度与码率同步，
     /// 自适应目标档位记录为已生效档位。返回新当前候选。
     /// </summary>
     protected StreamCandidate? AdoptSeamlessVideoSelection(
-        DashSegmentInformation segment, IReadOnlyList<StreamCandidate> candidates, int quality)
+        DashSegmentInformation segment, IReadOnlyList<StreamCandidate> candidates, int quality, string? selectedUrl = null)
     {
         lock (_streamSync)
         {
@@ -360,7 +362,11 @@ internal abstract class MediaSourceResolverBase : IMpvMediaSourceResolver
             }
 
             _videoCandidates = candidates;
-            var current = candidates.FirstOrDefault(candidate => !_triedStreamUrls.Contains(candidate.Url)) ?? candidates[0];
+            // 内核中继的选中是播放事实：即使该地址在已试表中（预取失败的应用侧记录先于内核轮换发生），
+            // 也以它为准——已试表只约束应用侧自己的选择，不否决内核已验证可用的节点。
+            var current = selectedUrl is not null && candidates.FirstOrDefault(candidate => string.Equals(candidate.Url, selectedUrl, StringComparison.Ordinal)) is { } kernel
+                ? kernel
+                : candidates.FirstOrDefault(candidate => !_triedStreamUrls.Contains(candidate.Url)) ?? candidates[0];
             Volatile.Write(ref _streams, streams with
             {
                 Video = current,
@@ -556,8 +562,8 @@ internal abstract class MediaSourceResolverBase : IMpvMediaSourceResolver
         return target;
     }
 
-    /// <inheritdoc cref="IAdaptiveQualityResolver.AdoptSeamlessVideoStream(int)"/>
-    public void AdoptSeamlessVideoStream(int quality)
+    /// <inheritdoc cref="IAdaptiveQualityResolver.AdoptSeamlessVideoStream(int, string)"/>
+    public void AdoptSeamlessVideoStream(int quality, string? selectedUrl = null)
     {
         var cached = _seamlessCache;
         _seamlessCache = null;
@@ -582,7 +588,7 @@ internal abstract class MediaSourceResolverBase : IMpvMediaSourceResolver
             candidates = selection.Candidates;
         }
 
-        if (AdoptSeamlessVideoSelection(segment, candidates, quality) is { } current)
+        if (AdoptSeamlessVideoSelection(segment, candidates, quality, selectedUrl) is { } current)
         {
             _selectedQuality = quality;
             _selectedCodec = segment.Codecs;

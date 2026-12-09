@@ -37,8 +37,11 @@ internal interface IAdaptiveQualityResolver
     /// 无感切换内核提交后把取流侧状态对齐到目标流：
     /// 候选表与选择快照换新清晰度的地址，清晰度/编码/主机字段同步，
     /// 此后的刷新与原地换节点都按新档位进行。
+    /// selectedUrl 为内核中继实际选中的地址（预取阶段故障轮换后与候选表首个未试项可能不同）；
+    /// 提供时优先以它为当前项——内核状态是事实，即使该地址在应用侧已试表中；
+    /// 为空或不在候选表时回退既有猜测，由采样循环的中继对账兜底校正。
     /// </summary>
-    void AdoptSeamlessVideoStream(int quality);
+    void AdoptSeamlessVideoStream(int quality, string? selectedUrl = null);
 }
 
 /// <summary>

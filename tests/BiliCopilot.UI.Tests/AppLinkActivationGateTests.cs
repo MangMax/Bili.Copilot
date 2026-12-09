@@ -177,4 +177,75 @@ public sealed class AppLinkActivationGateTests
         gate.Capture("bilibili://video/170001");
         Assert.NotNull(gate.TakePending());
     }
+
+    [Fact]
+    public void InvalidCaptureDoesNotDisplacePendingValidActivation()
+    {
+        var gate = CreateReady(out _);
+        gate.Capture("bilibili://video/170001");
+        var noise = gate.Capture("not a link at all");
+        Assert.Equal("dropped", noise.Result);
+        Assert.Null(noise.SupersededKind);
+        Assert.True(gate.HasPending);
+        var request = gate.TakePending();
+        Assert.NotNull(request);
+        Assert.Equal(TextLinkDestinationKind.Video, request!.Resolution.Destination?.Kind);
+    }
+
+    [Fact]
+    public void InvalidCaptureDoesNotInvalidateInFlightRequest()
+    {
+        var gate = CreateReady(out _);
+        gate.Capture("bilibili://video/170001");
+        var request = gate.TakePending()!;
+        Assert.True(gate.TryConsume(request));
+        gate.Capture("javascript:alert(1)");
+        Assert.True(gate.IsCurrent(request));
+    }
+
+    [Fact]
+    public void ValidCaptureStillSupersedesInFlightRequest()
+    {
+        // Only a real new intent replaces the old one: the version bump is reserved for it.
+        var gate = CreateReady(out _);
+        gate.Capture("bilibili://video/170001");
+        var request = gate.TakePending()!;
+        Assert.True(gate.TryConsume(request));
+        gate.Capture("bilibili://video/170002");
+        Assert.False(gate.IsCurrent(request));
+    }
+
+    [Fact]
+    public void CaptureAfterMailboxHandoutIsVisibleToTheNextDrain()
+    {
+        // The capture-write sits inside the gate lock, so a capture that lands after the
+        // dispatcher drained the mailbox is guaranteed visible to the dispatcher's final
+        // pending check: this is the mailbox half of the no-lost-window invariant (#272).
+        var gate = CreateReady(out _);
+        gate.Capture("bilibili://video/170001");
+        Assert.NotNull(gate.TakePending());
+        Assert.False(gate.HasPending);
+        gate.Capture("bilibili://video/170002");
+        Assert.True(gate.HasPending);
+        Assert.True(gate.CanDispatchPending);
+        var next = gate.TakePending();
+        Assert.NotNull(next);
+        Assert.Equal(TextLinkDestinationKind.Video, next!.Resolution.Destination?.Kind);
+    }
+
+    [Fact]
+    public void CaptureWhileUnreadyIsStillPendingWhenReadinessArrives()
+    {
+        // Activations captured while the shell is not ready are not at the mercy of a
+        // dispatch attempt that finds nothing to do: they stay in the mailbox.
+        var gate = new AppLinkActivationGate();
+        gate.Capture("bilibili://video/170001");
+        Assert.Null(gate.TakePending());
+        var root = new object();
+        gate.BeginRoot(root);
+        gate.UpdateReadiness(signedIn: true, initialLoading: false, closed: false, currentMainRoot: true);
+        gate.CompleteNavigation(root);
+        Assert.True(gate.CanDispatchPending);
+        Assert.NotNull(gate.TakePending());
+    }
 }

@@ -566,4 +566,38 @@ public sealed class PlaybackRefreshTests
         Assert.Equal(0, reloads);
         Assert.False(controller.IsRefreshing);
     }
+
+    [Fact]
+    public async Task Refresh_SecondAdmissionInFlightIsDroppedNotQueued()
+    {
+        // #270：故障切换与自适应降级重载共用此控制器后，后到的一方必须被挡下丢弃而不是排队——
+        // 排队会让过时决策在第一次重载完成后复活，造成连续的第二次整源重载。
+        var controller = new PlaybackRefreshController();
+        var pending = new TaskCompletionSource<string>();
+        var fetches = 0;
+        var reloads = 0;
+        Task<string> Fetch(CancellationToken token) { fetches++; return pending.Task; }
+        Task Reload(string source, CancellationToken token) { reloads++; return Task.CompletedTask; }
+        var first = controller.RefreshAsync(Fetch, Reload, () => true, _ => Assert.Fail("Unexpected error"));
+        Assert.True(controller.IsRefreshing);
+
+        // 第一次重载在途时第二次调用（模拟自适应降级到达）：同步在准入处返回，
+        // 任务立即完成是「丢弃而非排队」的直接证据。
+        var second = controller.RefreshAsync(Fetch, Reload, () => true, _ => Assert.Fail("Unexpected error"));
+        await second;
+        Assert.True(second.IsCompletedSuccessfully);
+        Assert.True(controller.IsRefreshing);
+        Assert.Equal(1, fetches);
+        Assert.Equal(0, reloads);
+
+        pending.SetResult("done");
+        await first;
+        Assert.Equal(1, fetches);
+        Assert.Equal(1, reloads);
+        Assert.False(controller.IsRefreshing);
+
+        // 第一次完成后准入恢复：后续重载正常执行。
+        await controller.RefreshAsync(_ => Task.FromResult("next"), Reload, () => true, _ => Assert.Fail("Unexpected error"));
+        Assert.Equal(2, reloads);
+    }
 }

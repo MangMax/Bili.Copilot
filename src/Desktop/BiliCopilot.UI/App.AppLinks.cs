@@ -184,6 +184,10 @@ public partial class App
         }
         finally
         {
+            // 顺序是协议：先把队列标志清零，再读信箱。激活线程的写入在门控锁内完成，
+            // 所以任一交错下「新 pending」要么在检查时已可见（此处重排），
+            // 要么其入队发生在清零之后（捕获方自行入队）——不存在既不重排也不入队的窗口。
+            // 反转这个顺序会重新打开丢失窗口，请勿调整。
             Volatile.Write(ref _appLinkDispatchQueued, 0);
             if (_appLinks.CanDispatchPending)
             {
