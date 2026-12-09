@@ -3930,4 +3930,28 @@
   <data name="DownloadContinue" xml:space="preserve"><value>继续</value></data>
   <data name="DownloadInvalidTag" xml:space="preserve"><value>失效</value></data>
   <data name="DownloadCleanupFailed" xml:space="preserve"><value>临时文件清理失败，可再次取消。</value></data>
+  <data name="TextLinkUser" xml:space="preserve"><value>查看用户空间</value></data>
+  <data name="TextLinkTopic" xml:space="preserve"><value>在应用内搜索这个话题</value></data>
+  <data name="TextLinkSearch" xml:space="preserve"><value>在应用内搜索</value></data>
+  <data name="TextLinkVideo" xml:space="preserve"><value>播放视频</value></data>
+  <data name="TextLinkPgc" xml:space="preserve"><value>播放剧集</value></data>
+  <data name="TextLinkLive" xml:space="preserve"><value>进入直播间</value></data>
+  <data name="TextLinkArticle" xml:space="preserve"><value>阅读专栏</value></data>
+  <data name="TextLinkBrowserTemplate" xml:space="preserve"><value>在浏览器中打开 {0}</value></data>
+  <data name="TextLinkGoodsTemplate" xml:space="preserve"><value>商品或推广链接 · 在浏览器中打开 {0}</value></data>
+  <data name="TextLinkNote" xml:space="preserve"><value>查看笔记</value></data>
+  <data name="TextLinkNameTemplate" xml:space="preserve"><value>{0}，{1}</value></data>
+  <data name="TextLinkShortLink" xml:space="preserve"><value>打开哔哩哔哩短链接</value></data>
+  <data name="TextLinkOpenFailed" xml:space="preserve"><value>链接没有打开，请再试一次</value></data>
+  <data name="AppLinkUnsupported" xml:space="preserve"><value>暂不支持在应用内打开这个链接</value></data>
+  <data name="AppLinkDefaultSetting" xml:space="preserve"><value>打开 bilibili:// 链接</value></data>
+  <data name="AppLinkDefaultSettingDescription" xml:space="preserve"><value>网页或其他程序里的“在 App 打开”用的是这种链接。https:// 网址不在其中，仍由浏览器打开。</value></data>
+  <data name="AppLinkDefaultThisApp" xml:space="preserve"><value>当前由本应用打开</value></data>
+  <data name="AppLinkDefaultOtherApp" xml:space="preserve"><value>当前由“{0}”打开</value></data>
+  <data name="AppLinkDefaultOtherAppUnnamed" xml:space="preserve"><value>当前由其他程序打开</value></data>
+  <data name="AppLinkDefaultRegisteredOnly" xml:space="preserve"><value>本应用已注册，但未确认是默认程序</value></data>
+  <data name="AppLinkDefaultUnknown" xml:space="preserve"><value>查不到当前由谁打开</value></data>
+  <data name="AppLinkDefaultOpenSettings" xml:space="preserve"><value>默认应用设置</value></data>
+  <data name="AppLinkDefaultOpenSettingsFailed" xml:space="preserve"><value>没能打开系统设置</value></data>
+  <data name="SettingsSubsectionLinks" xml:space="preserve"><value>链接与协议</value></data>
 </root>

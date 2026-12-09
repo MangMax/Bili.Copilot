@@ -59,6 +59,12 @@
         <uap:SplashScreen Image="Assets\Logo\SplashScreen.png"  BackgroundColor="#FF7EB1"/>
       </uap:VisualElements>
       <Extensions>
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="bilibili">
+            <uap:DisplayName>ms-resource:AppName</uap:DisplayName>
+          </uap:Protocol>
+        </uap:Extension>
+
         <!--Specify which CLSID to activate when notification is clicked-->
         <desktop:Extension Category="windows.toastNotificationActivation">
           <desktop:ToastNotificationActivation ToastActivatorCLSID="E3D99E22-57A2-41B9-BB2D-E1547E68DEBA" />
