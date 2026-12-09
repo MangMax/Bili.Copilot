@@ -17,26 +17,15 @@ namespace BiliCopilot.UI.Resolvers;
 
 internal sealed partial class PgcMediaSourceResolver(IPlayerService playerService, IBiliCookiesResolver cookiesResolver, ILogger<PgcMediaSourceResolver> logger) : MediaSourceResolverBase, IAdaptiveQualityResolver
 {
-    private MediaSnapshot _snapshot;
+    protected override IBiliCookiesResolver CookiesResolver => cookiesResolver;
+
     private EpisodeInformation _episode;
     private CancellationTokenSource? _initCts;
     private Task? _loadTask;
-    private DashMediaInformation? _playbackInfo;
     private int _sourceGeneration;
-    private int? _requiredQuality;
-    private int? _selectedQuality;
-    private string? _selectedCodec;
-    private string? _codec;
     private string? _previousVideoHost;
     private string? _previousAudioHost;
-    private string? _videoHost;
     private string? _audioHost;
-
-    /// <inheritdoc/>
-    public Func<IReadOnlyList<AdaptiveQualityCandidate>, int, double, int?>? AdaptiveStartQualityProvider { get; set; }
-
-    // 无缝目标的候选缓存：构建与采纳之间状态不能重排，避免候选表漂移。
-    private (int Quality, DashSegmentInformation Segment, IReadOnlyList<StreamCandidate> Candidates)? _seamlessCache;
 
     /// <summary>
     /// 上一次播放信息请求被判定为不可用的原因.
@@ -46,8 +35,6 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
     /// <summary>
     /// 当前拿到的是否只能是试看结果.
     /// </summary>
-    internal bool IsPreviewPlayback => _playbackInfo?.IsPreview == true;
-
     internal bool IsDashPlayback => _videoHost is not null;
 
     public void Initialize(MediaSnapshot snapshot, EpisodeInformation episode)
@@ -73,100 +60,9 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
         _snapshot = snapshot;
     }
 
-    /// <inheritdoc/>
-    IReadOnlyList<AdaptiveQualityCandidate> IAdaptiveQualityResolver.GetAdaptiveCandidates()
-        => AdaptiveQualitySelection.BuildCandidates(GetEntitledFormats(), _playbackInfo?.Videos, _codec ?? AppToolkit.GetPreferCodecId());
 
-    /// <summary>账号权益过滤后的清晰度表：PGC 没有作者例外，与手动选择的过滤同一来源。</summary>
-    private IReadOnlyList<PlayerFormatInformation> GetEntitledFormats()
-    {
-        var formats = _playbackInfo?.Formats;
-        if (formats is null || formats.Count == 0)
-        {
-            return [];
-        }
 
-        var entitled = new List<PlayerFormatInformation>(formats.Count);
-        foreach (var format in formats)
-        {
-            if (new ViewModels.Items.SourceItemViewModel(format, default).IsEnabled)
-            {
-                entitled.Add(format);
-            }
-        }
 
-        return entitled;
-    }
-
-    /// <inheritdoc/>
-    public MpvSeamlessTarget? BuildSeamlessVideoTarget(int quality)
-    {
-        var segments = _playbackInfo?.Videos;
-        var segment = AdaptiveQualitySelection.SelectVideoSegment(segments, quality, _codec ?? AppToolkit.GetPreferCodecId());
-        if (segment is null || string.IsNullOrEmpty(segment.Initialization) || string.IsNullOrEmpty(segment.IndexRange))
-        {
-            return null;
-        }
-
-        var preference = PlaybackRouteSettings.ReadPreference();
-        var withoutP2P = SettingsToolkit.ReadLocalSetting(SettingNames.PlayWithoutP2P, false);
-        if (SelectSeamlessCandidates(segment, preference, withoutP2P) is not { } selection)
-        {
-            return null;
-        }
-
-        var cookies = cookiesResolver.GetCookieString();
-        var headers = new Dictionary<string, string>(InternalHttpExtensions.CreateVideoPlaybackHeaders(cookies), StringComparer.OrdinalIgnoreCase)
-        {
-            ["User-Agent"] = InternalHttpExtensions.VideoUserAgent,
-        };
-        var audioId = _playbackInfo?.Audios?.Max(p => Convert.ToInt32(p.Id)) ?? 0;
-        var restrictions = AdaptiveQualitySelection.GetRestrictions(quality, isHdr: false,
-            AdaptiveQualitySelection.IsDolbyAudioId(audioId), AdaptiveQualitySelection.IsHiResAudioId(audioId), segment.Codecs);
-        var target = AdaptiveQualitySelection.BuildSeamlessTarget(segment, selection.Upstreams, selection.Current, headers,
-            _snapshot.Episode?.Identifier.Title ?? _snapshot.Season?.Identifier.Title, restrictions);
-        if (target is null)
-        {
-            return null;
-        }
-
-        _seamlessCache = (quality, segment, selection.Candidates);
-        return target;
-    }
-
-    /// <inheritdoc/>
-    public void AdoptSeamlessVideoStream(int quality)
-    {
-        var cached = _seamlessCache;
-        _seamlessCache = null;
-        var (segment, candidates) = cached is { } cache && cache.Quality == quality
-            ? (cache.Segment, cache.Candidates)
-            : (AdaptiveQualitySelection.SelectVideoSegment(_playbackInfo?.Videos, quality, _codec ?? AppToolkit.GetPreferCodecId()),
-                (IReadOnlyList<StreamCandidate>?)null);
-        if (segment is null)
-        {
-            return;
-        }
-
-        if (candidates is null)
-        {
-            var preference = PlaybackRouteSettings.ReadPreference();
-            var withoutP2P = SettingsToolkit.ReadLocalSetting(SettingNames.PlayWithoutP2P, false);
-            if (SelectSeamlessCandidates(segment, preference, withoutP2P) is not { } selection)
-            {
-                return;
-            }
-
-            candidates = selection.Candidates;
-        }
-
-        if (AdoptSeamlessVideoSelection(segment, candidates, quality) is { } current)
-        {
-            _selectedQuality = quality;
-            _selectedCodec = segment.Codecs;
-            _videoHost = new Uri(current.Url).Host;
-        }
-    }
 
     internal PlayerFormatInformation? GetCurrentFormat()
     {
@@ -297,23 +193,6 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
         };
     }
 
-    private MpvRelaySource? CreateRelaySourceForPreview(string previewUrl, string cookies)
-    {
-        if (!Richasy.MpvKernel.Relay.RelayUpstream.IsSupported(previewUrl))
-        {
-            return null;
-        }
-
-        var headers = new Dictionary<string, string>(InternalHttpExtensions.CreateVideoPlaybackHeaders(cookies), StringComparer.OrdinalIgnoreCase)
-        {
-            ["User-Agent"] = InternalHttpExtensions.VideoUserAgent,
-        };
-        return new MpvRelaySource
-        {
-            Video = new(new Richasy.MpvKernel.Relay.RelayUpstream[] { new(previewUrl, CdnHost.Classify(previewUrl)) }),
-            Headers = headers,
-        };
-    }
 
     /// <summary>
     /// 预取播放信息，把“不可用”的原因留给调用方决定如何提示.
@@ -456,7 +335,7 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
         // 后续候选供内核中转自动换节点；已试过的地址从头就被绕开。
         var videoUrl = SelectStreamUrl(PlaybackStreamKind.Video, vSeg?.BaseUrl, vSeg?.BackupUrls, preference, withoutP2P, _previousVideoHost);
         var audioUrl = SelectStreamUrl(PlaybackStreamKind.Audio, aSeg?.BaseUrl, aSeg?.BackupUrls, preference, withoutP2P, _previousAudioHost);
-        PublishStreamSelection(selectedFormat.Quality, vSeg?.Bandwidth ?? 0, aSeg?.Bandwidth ?? 0);
+        PublishStreamSelection(selectedFormat.Quality, vSeg?.Bandwidth ?? 0, aSeg?.Bandwidth ?? 0, StandardAudioBandwidthOf(audioSegments));
 
         if (!adaptiveQuality.HasValue)
         {
@@ -475,28 +354,4 @@ internal sealed partial class PgcMediaSourceResolver(IPlayerService playerServic
         return (videoUrl, audioUrl, vSeg);
     }
 
-    /// <summary>
-    /// 自适应档位的取源内解析：已生效/钉住的档位直接采用；
-    /// 起播在「自动」偏好、无手动指定、无强制档位且非试看时询问宿主四维决策。
-    /// 任何一条不满足返回 null，按既有偏好规则选择。
-    /// </summary>
-    private int? ResolveAdaptiveQuality(int audioBandwidth)
-    {
-        if (GetAdaptiveTargetQuality() is { } pinned)
-        {
-            return pinned;
-        }
-
-        if (AdaptiveStartQualityProvider is not { } provider
-            || SettingsToolkit.ReadLocalSetting(SettingNames.PreferQuality, PreferQualityType.Auto) != PreferQualityType.Auto
-            || _snapshot.PreferQuality is > 0
-            || _requiredQuality.HasValue
-            || IsPreviewPlayback)
-        {
-            return null;
-        }
-
-        var speed = SettingsToolkit.ReadLocalSetting(SettingNames.PlayerSpeed, 1d);
-        return provider(((IAdaptiveQualityResolver)this).GetAdaptiveCandidates(), audioBandwidth, speed);
-    }
 }

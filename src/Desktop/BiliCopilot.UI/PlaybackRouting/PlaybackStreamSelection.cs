@@ -12,6 +12,10 @@ namespace BiliCopilot.UI.PlaybackRouting;
 /// <param name="Quality">The id of the video quality.</param>
 /// <param name="VideoBandwidth">The bandwidth of the video stream, in bits per second.</param>
 /// <param name="AudioBandwidth">The bandwidth of the audio stream, in bits per second.</param>
+/// <param name="StandardAudioBandwidth">
+/// The bandwidth of the best non-premium audio stream, in bits per second. Dolby and Hi-Res tracks
+/// are premium audio: their extra bandwidth must not count against the video quality.
+/// </param>
 /// <param name="Deadline">The earliest time one of the two URLs stops working; null when unknown.</param>
 internal sealed record PlaybackStreamSelection(
     StreamCandidate? Video,
@@ -21,4 +25,5 @@ internal sealed record PlaybackStreamSelection(
     int Quality,
     int VideoBandwidth,
     int AudioBandwidth,
+    int StandardAudioBandwidth,
     DateTimeOffset? Deadline);

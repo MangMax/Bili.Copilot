@@ -20,6 +20,8 @@ public sealed class ResolverStreamSelectionTests
     private static string Host()
         => "h" + Interlocked.Increment(ref _hostSerial).ToString(System.Globalization.CultureInfo.InvariantCulture) + ".bilivideo.com";
 
+    private static string KeyOf(string url) => new Uri(url).Host.TrimEnd('.').ToLowerInvariant();
+
     private static string Url(string host, int index = 0)
         => $"https://{host}/video/{index}?deadline=4102444800";
 
@@ -33,7 +35,7 @@ public sealed class ResolverStreamSelectionTests
             => SelectStreamUrl(kind, baseUrl, backups, preference, withoutP2P: false, previousHost);
 
         public void Publish(int quality = 80, int videoBandwidth = 0, int audioBandwidth = 0)
-            => PublishStreamSelection(quality, videoBandwidth, audioBandwidth);
+            => PublishStreamSelection(quality, videoBandwidth, audioBandwidth, standardAudioBandwidth: 0);
 
         public void ResetSelection() => ResetStreamSelection();
 
@@ -88,7 +90,7 @@ public sealed class ResolverStreamSelectionTests
         Assert.Equal(v2, resolver.CurrentStreams?.Video?.Url);
         Assert.Equal(0, resolver.CurrentStreams?.VideoRemaining);
         // 被放弃的主机进入会话级冷却。
-        Assert.True(CdnHostHealth.Session.IsCoolingDown(CdnHost.GetKey(v1), DateTimeOffset.UtcNow));
+        Assert.True(CdnHostHealth.Session.IsCoolingDown(KeyOf(v1), DateTimeOffset.UtcNow));
     }
 
     [Fact]
@@ -101,7 +103,7 @@ public sealed class ResolverStreamSelectionTests
         resolver.Publish();
         var next = resolver.MoveToNextStream(PlaybackStreamKind.Video);
         Assert.Null(next);
-        Assert.True(CdnHostHealth.Session.IsCoolingDown(CdnHost.GetKey(v1), DateTimeOffset.UtcNow));
+        Assert.True(CdnHostHealth.Session.IsCoolingDown(KeyOf(v1), DateTimeOffset.UtcNow));
     }
 
     [Fact]
@@ -133,7 +135,7 @@ public sealed class ResolverStreamSelectionTests
         var reconciled = resolver.NoteRelayFailover(PlaybackStreamKind.Video, v1, v2, blame: true);
         Assert.True(reconciled);
         Assert.Equal(v2, resolver.CurrentStreams?.Video?.Url);
-        Assert.True(CdnHostHealth.Session.IsCoolingDown(CdnHost.GetKey(v1), DateTimeOffset.UtcNow));
+        Assert.True(CdnHostHealth.Session.IsCoolingDown(KeyOf(v1), DateTimeOffset.UtcNow));
     }
 
     [Fact]
@@ -149,7 +151,7 @@ public sealed class ResolverStreamSelectionTests
         // 过期地址不算节点的错：只跟随，不冷却。
         var reconciled = resolver.NoteRelayFailover(PlaybackStreamKind.Video, v1, v2, blame: false);
         Assert.True(reconciled);
-        Assert.False(CdnHostHealth.Session.IsCoolingDown(CdnHost.GetKey(v1), DateTimeOffset.UtcNow));
+        Assert.False(CdnHostHealth.Session.IsCoolingDown(KeyOf(v1), DateTimeOffset.UtcNow));
     }
 
     [Fact]

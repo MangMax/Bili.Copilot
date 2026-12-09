@@ -138,7 +138,7 @@ public sealed partial class PlayerViewModel
         var limitedRate = bandwidthLimited && _failover.DownloadRate is { } mainRate
             ? (mainRate + audioRate) * AdaptiveQualityThresholds.BitsPerByte
             : (double?)null;
-        var observation = new AdaptiveQualitySample(streams.Quality, streams.AudioBandwidth, streams.AudioBandwidth, sample.PlaybackRate,
+        var observation = new AdaptiveQualitySample(streams.Quality, streams.AudioBandwidth, streams.StandardAudioBandwidth, sample.PlaybackRate,
             cache.CacheSeconds, throughput, videoStats?.ThroughputObservation, sample.PausedForCache, sample.UserPaused, sample.Seeking,
             switching, reloading, nodeSettling, bandwidthLimited, limitedRate, nodeChanged);
         var candidates = adaptive.GetAdaptiveCandidates();
@@ -272,7 +272,7 @@ public sealed partial class PlayerViewModel
             }
 
             var stablePlayback = player.IsPlaybackInitialized && player.PlaybackState != Richasy.MpvKernel.Core.Enums.MpvPlayerState.Paused;
-            var action = SeamlessSwitchPolicy.Decide(result, true, _seamlessRetries, true, true, stablePlayback);
+            var action = SeamlessSwitchPolicy.Decide(result, true, _seamlessRetries, stablePlayback);
             switch (action)
             {
                 case SeamlessSwitchAction.Commit:
@@ -314,6 +314,8 @@ public sealed partial class PlayerViewModel
         _seamlessVideoActive = true;
         _adaptiveDeviceWindow.OnDiscontinuity(NetworkNow);
         _adaptiveDeviceStability.Reset();
+        // 换档后 cache-speed 的码率含义变化：速率窗与缓存趋势不重置会污染故障切换的预测。
+        _failover.OnStreamsChanged(NetworkNow);
         if (decision.FromQuality != decision.ToQuality)
         {
             _adaptiveQuality.OnSelectionCompleted(NetworkNow, decision.FromQuality, decision.ToQuality, _adaptiveSwitchReason);

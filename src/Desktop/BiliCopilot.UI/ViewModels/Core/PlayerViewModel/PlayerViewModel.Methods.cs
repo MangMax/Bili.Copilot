@@ -673,18 +673,16 @@ public sealed partial class PlayerViewModel
     {
         var cacheSize = SettingsToolkit.ReadLocalSetting(SettingNames.MaxCacheSize, 300d);
         var cacheSeconds = SettingsToolkit.ReadLocalSetting(SettingNames.MaxCacheSeconds, 360d);
-        var backCacheSize = SettingsToolkit.ReadLocalSetting(SettingNames.MaxBackCacheSize, 0d);
+        var backCacheSize = SettingsToolkit.ReadLocalSetting(SettingNames.MaxBackCacheSize, PlaybackRouting.PlaybackNetworkPolicy.DefaultBackCacheMebibytes);
         await client.SetDemuxerMaxBytesAsync($"{Convert.ToInt32(cacheSize)}MiB");
         await client.SetDemuxerReadheadSecondsAsync(Convert.ToInt32(cacheSeconds));
 
         // 缓冲耗尽后多攒几秒再续播（#263）：mpv 默认 1 秒恢复太快，慢节点上会反复
         // 播一秒停一秒。直播走独立的 mpv 配置，不经过这里。
-        _ = client.SetPropertyString("cache-pause-wait",
-            PlaybackRouting.PlaybackNetworkPolicy.CachePauseWaitSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        if (Convert.ToInt32(backCacheSize) > 0)
-        {
-            await client.SetDemuxerMaxBackBytesAsync($"{Convert.ToInt32(backCacheSize)}MiB");
-        }
+        await client.SetCachePauseWaitAsync(PlaybackRouting.PlaybackNetworkPolicy.CachePauseWaitSeconds);
+        // 后向缓存默认 32MiB（#263）：不留后向缓存时，音频输出重建后的对齐 seek 会从网络重读并丢弃前向缓存。
+        // 用户显式设置 0 表示不要后向缓存，遵从。
+        await client.SetDemuxerMaxBackBytesAsync($"{Convert.ToInt32(backCacheSize)}MiB");
 
         var useCacheOnDisk = SettingsToolkit.ReadLocalSetting(SettingNames.CacheOnDisk, false);
         await client.SetCacheOnDiskAsync(useCacheOnDisk);
