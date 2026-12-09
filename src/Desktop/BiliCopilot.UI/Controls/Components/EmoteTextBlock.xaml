@@ -11,6 +11,34 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
+    <UserControl.Resources>
+        <!--
+            链接旁的小标记，从这里加载，颜色才能像链接本身一样跟随主题.
+        -->
+        <DataTemplate x:Key="ExternalLinkMark">
+            <!--  此链接离开应用并在浏览器中打开.  -->
+            <FontIcon
+                Margin="2,0,2,-2"
+                VerticalAlignment="Center"
+                AutomationProperties.AccessibilityView="Raw"
+                FontFamily="{StaticResource BiliIconsFontFamily}"
+                FontSize="11"
+                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                Glyph="{StaticResource IconGlobe}" />
+        </DataTemplate>
+        <DataTemplate x:Key="GoodsLinkMark">
+            <!--  此链接是商品或其他付费推广内容.  -->
+            <FontIcon
+                Margin="2,0,3,-2"
+                VerticalAlignment="Center"
+                AutomationProperties.AccessibilityView="Raw"
+                FontFamily="{StaticResource BiliIconsFontFamily}"
+                FontSize="12"
+                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                Glyph="{StaticResource IconTag}" />
+        </DataTemplate>
+    </UserControl.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -29,6 +57,15 @@
             MaxLines="{x:Bind MaxLines, Mode=OneWay}"
             TextTrimming="CharacterEllipsis"
             TextWrapping="Wrap" />
+
+        <!--
+            永不显示。它持有短链接在查明去向期间的颜色，使颜色跟随此控件的主题.
+        -->
+        <TextBlock
+            x:Name="PendingLinkTone"
+            AutomationProperties.AccessibilityView="Raw"
+            Foreground="{ThemeResource AccentTextFillColorDisabledBrush}"
+            Visibility="Collapsed" />
 
         <ItemsRepeater
             x:Name="Gallery"

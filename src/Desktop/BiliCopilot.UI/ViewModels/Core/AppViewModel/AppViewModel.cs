@@ -63,6 +63,7 @@ public sealed partial class AppViewModel : ViewModelBase
     [RelayCommand]
     private static void Restart()
     {
+        BiliCopilot.UI.App.DiscardPendingAppLinkForRestart();
         Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().UnregisterKey();
         Microsoft.Windows.AppLifecycle.AppInstance.Restart(default);
     }

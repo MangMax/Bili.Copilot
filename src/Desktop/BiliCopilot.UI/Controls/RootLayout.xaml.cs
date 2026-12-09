@@ -1,6 +1,7 @@
 ﻿// Copyright (c) Bili Copilot. All rights reserved.
 
 using BiliCopilot.UI.Accounts;
+using BiliCopilot.UI.Forms;
 using BiliCopilot.UI.Pages;
 using BiliCopilot.UI.Pages.Overlay;
 using BiliCopilot.UI.ViewModels.Components;
@@ -20,6 +21,7 @@ public sealed partial class RootLayout : RootLayoutBase
     /// 应用视图模型，XAML 中绑定初始加载状态.
     /// </summary>
     private readonly AppViewModel _appViewModel;
+    private readonly object _appLinkScope = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RootLayout"/> class.
@@ -31,6 +33,7 @@ public sealed partial class RootLayout : RootLayoutBase
         var owner = AccountSession.Find(this);
         owner?.Bind(MainFrame);
         owner?.Bind(OverlayFrame);
+        Unloaded += OnRootLayoutUnloaded;
     }
 
     /// <summary>
@@ -62,6 +65,7 @@ public sealed partial class RootLayout : RootLayoutBase
     /// <inheritdoc/>
     protected override void OnControlLoaded()
     {
+        ((App)Application.Current).BeginAppLinkRoot(_appLinkScope, IsCurrentAppLinkRoot);
         ViewModel.Initialize(NavView, MainFrame, OverlayFrame);
         if (this.Get<AccountViewModel>() is { MyProfile: not null } account)
         {
@@ -81,7 +85,16 @@ public sealed partial class RootLayout : RootLayoutBase
             RestoreAccountRoute = null;
             ViewModel.NavigateToOver(route.Page, route.Parameter);
         }
+
+        ((App)Application.Current).CompleteAppLinkNavigation(_appLinkScope);
     }
+
+    private bool IsCurrentAppLinkRoot()
+        => IsLoaded && XamlRoot is { } root
+            && _appViewModel.Windows.OfType<MainWindow>().Any(window => ReferenceEquals(window.Content?.XamlRoot, root));
+
+    private void OnRootLayoutUnloaded(object sender, RoutedEventArgs e)
+        => ((App)Application.Current).RetireAppLinkRoot(_appLinkScope);
 
     private void OnNavigationItemLoaded(object sender, RoutedEventArgs args)
     {

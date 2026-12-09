@@ -153,28 +153,9 @@ public sealed partial class VideoConnectorViewModel : ViewModelBase, IPlayerConn
 
     private VideoPart? FindInitialPart(string? initialPartId = default)
     {
-        if (_view.Parts?.Count == 1)
-        {
-            return _view.Parts[0];
-        }
-
-        VideoPart? part = default;
-        if (!string.IsNullOrEmpty(initialPartId))
-        {
-            part = _view.Parts.FirstOrDefault(p => p.Identifier.Id == initialPartId);
-        }
-
-        if (part == null)
-        {
-            var historyPartId = _view.Progress?.Cid;
-            var autoLoadHistory = SettingsToolkit.ReadLocalSetting(SettingNames.AutoLoadHistory, true);
-            if (!string.IsNullOrEmpty(historyPartId) && autoLoadHistory)
-            {
-                part = _view.Parts.FirstOrDefault(p => p.Identifier.Id == historyPartId);
-            }
-        }
-
-        return part ?? _view.Parts.FirstOrDefault();
+        var autoLoadHistory = SettingsToolkit.ReadLocalSetting(SettingNames.AutoLoadHistory, true);
+        var historyPartId = autoLoadHistory ? _view.Progress?.Cid : null;
+        return VideoPartSelection.SelectInitialPart(_view.Parts, initialPartId, _snapshot.PreferPartNumber, historyPartId);
     }
 
     private void UpdateProperties()

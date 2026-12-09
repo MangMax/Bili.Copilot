@@ -81,6 +81,9 @@
   -->
   <ItemGroup>
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Toolkits\Pure\*.cs" Link="Toolkits\Pure\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Toolkits\IdToolkit.cs" Link="Toolkits\IdToolkit.cs" />
+    <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Services\AppLinks\AppLinkActivationGate.cs" Link="AppLinks\AppLinkActivationGate.cs" />
+    <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Services\AppLinks\AppLinkDefaultApp.cs" Link="AppLinks\AppLinkDefaultApp.cs" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Services\MomentNotifications\MomentNotificationScan.cs" Link="MomentNotifications\MomentNotificationScan.cs" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Services\MomentNotifications\MomentNotificationState.cs" Link="MomentNotifications\MomentNotificationState.cs" />
   </ItemGroup>
