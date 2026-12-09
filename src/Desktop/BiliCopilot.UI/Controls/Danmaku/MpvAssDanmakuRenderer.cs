@@ -14,8 +14,8 @@ namespace BiliCopilot.UI.Controls.Danmaku;
 /// composited by libass with the video frames at zero XAML/composition cost.
 /// Native calls, file IO and document generation run off the UI thread.
 /// Player transitions drain this owner before loading another file or destroying the client.
-/// Native access goes through <see cref="MpvNative"/> on the client handle, the same
-/// escape hatch <c>MpvMediaDisplaySource</c> already uses; the renderer state machine
+/// Native access goes through the client's blocking raw APIs (the same surface the
+/// BiliFluent reference uses); the renderer state machine
 /// is adapted from the BiliFluent fork's proven implementation.
 /// </summary>
 internal sealed class MpvAssDanmakuRenderer : IMpvDanmakuRenderer, IAsyncDisposable
@@ -655,13 +655,13 @@ internal sealed class MpvAssDanmakuRenderer : IMpvDanmakuRenderer, IAsyncDisposa
         => double.TryParse(GetPropertyString(property), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : double.NaN;
 
     private string? GetPropertyString(string name)
-        => MpvNative.GetPropertyString(_client.Handle, name);
+        => _client.GetPropertyString(name);
 
     private void SetProperty(string name, string value)
-        => RequireSuccess(MpvNative.SetPropertyString(_client.Handle, name, value), name);
+        => RequireSuccess(_client.SetPropertyString(name, value), name);
 
     private void Command(params string[] arguments)
-        => RequireSuccess(MpvNative.SetCommand(_client.Handle, arguments), arguments[0]);
+        => RequireSuccess(_client.Command(arguments), arguments[0]);
 
     private static void RequireSuccess(MpvError error, string operation)
     {
