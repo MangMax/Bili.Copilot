@@ -219,7 +219,10 @@ internal static partial class TextLinkResolver
     /// The browser destination of an address, or null when it is not a plain http(s) address.
     /// </summary>
     public static TextLinkDestination? ResolveBrowser(string? address)
-        => ParseUri(address?.Trim()) is { } uri && uri.Scheme != "bilibili" ? new(TextLinkDestinationKind.Browser, null, uri) : null;
+        => ParseUri(address?.Trim()) is { IsAbsoluteUri: true } uri
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+            ? new(TextLinkDestinationKind.Browser, null, uri)
+            : null;
 
     /// <summary>
     /// Whether an address is a short link of the site: http(s) on the usual port, nothing before the

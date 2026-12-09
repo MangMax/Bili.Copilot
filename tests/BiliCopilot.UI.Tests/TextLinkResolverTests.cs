@@ -292,4 +292,21 @@ public sealed class TextLinkResolverTests
     [InlineData("javascript:alert(1)")]
     public void NonLinkAddressesLeadNowhere(string address)
         => Assert.Null(TextLinkResolver.ResolveAddress(address));
+
+    [Theory]
+    [InlineData("https://example.com/page", true)]
+    [InlineData("http://example.com/page", true)]
+    [InlineData("bilibili://video/av170001", false)]
+    [InlineData("ftp://example.com/file", false)]
+    [InlineData("javascript:alert(1)", false)]
+    [InlineData("file:///c:/temp/x.html", false)]
+    public void ResolveBrowserOnlyAcceptsPlainWebAddresses(string address, bool accepted)
+    {
+        var destination = TextLinkResolver.ResolveBrowser(address);
+        Assert.Equal(accepted, destination is not null);
+        if (accepted)
+        {
+            Assert.Equal(TextLinkDestinationKind.Browser, destination?.Kind);
+        }
+    }
 }
