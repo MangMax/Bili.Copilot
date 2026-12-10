@@ -66,8 +66,9 @@ public sealed partial class PlayerViewModel
         if (!SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.IsShowDanmaku, true))
         {
             // 弹幕开关关闭时不发起任何弹幕网络下载（首次进入时视图模型尚未回读设置，
-            // 因此这里直接读设置存储）；控制条保持可用，
-            // 重新打开时由属性监听触发补载.
+            // 因此这里直接读设置存储）；控制条必须保持可用——否则用户没有任何 UI 路径
+            // 能重新打开弹幕（#280），重新打开时由属性监听触发补载.
+            IsDanmakuControlVisible = true;
             IsDanmakuLoading = false;
             return;
         }
