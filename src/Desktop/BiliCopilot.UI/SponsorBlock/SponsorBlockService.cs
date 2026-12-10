@@ -170,7 +170,16 @@ public sealed partial class SponsorBlockService : IDisposable
                 }
 
                 var json = await response.Content.ReadAsStringAsync(timeoutSource.Token).ConfigureAwait(false);
-                var segments = SponsorBlockSegmentParser.Parse(json, cid);
+                var parsed = SponsorBlockSegmentParser.ParseWithStatus(json, cid);
+                if (parsed.IsCorrupt)
+                {
+                    // 200 但返回坏数据：与 5xx/超时的节点故障同质，冷却并切换下一节点，
+                    // 否则受污染/损坏的节点响应会被永久当作「该视频无片段」（#279）.
+                    ReportNodeFailed(isOfficialMode, candidate);
+                    continue;
+                }
+
+                var segments = parsed.Segments;
                 ReportNodeSucceeded(isOfficialMode, candidate, isHttps, ref anyHttpsSucceeded);
 
                 // 只缓存有片段的结果，避免把「暂无数据」长期锁住.

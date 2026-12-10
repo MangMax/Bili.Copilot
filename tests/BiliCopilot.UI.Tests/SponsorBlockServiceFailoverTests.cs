@@ -104,6 +104,45 @@ public class SponsorBlockServiceFailoverTests
     }
 
     [Fact]
+    public async Task GetSegments_CorruptJson_FailsOverAndCools()
+    {
+        // #279：200 但 JSON 畸形是节点返回坏数据（CDN 污染/中间人篡改/节点 bug），
+        // 与 5xx/超时同质——必须冷却并切换，否则受污染节点被永久当作「该视频无片段」.
+        var handler = new HostRoutingHandler()
+            .Respond("bsbsb.top", HttpStatusCode.OK, "{ not valid json [truncated")
+            .Respond("bsbsb.cc", HttpStatusCode.OK, ValidJson);
+        using var client = new HttpClient(handler);
+        var registry = new SponsorServerRegistry();
+        var service = new SponsorBlockService(client, serverRegistry: registry);
+
+        var segments = await service.GetSegmentsAsync("BV1xx", "168885122");
+
+        Assert.Single(segments);
+        Assert.Equal(2, handler.RequestedHosts.Count);
+        Assert.Equal("bsbsb.top", handler.RequestedHosts[0]);
+        Assert.Equal("bsbsb.cc", handler.RequestedHosts[1]);
+        Assert.Contains(registry.GetCooledNodeAddresses(), key => key.Contains("bsbsb.top"));
+    }
+
+    [Fact]
+    public async Task GetSegments_EmptyJsonArray_DoesNotFailover()
+    {
+        // 200 + 空数组 [] 是合法的「该视频无片段」应答，不是节点故障，不应触发切换（既有正确行为保持）.
+        var handler = new HostRoutingHandler()
+            .Respond("bsbsb.top", HttpStatusCode.OK, "[]")
+            .Respond("bsbsb.cc", HttpStatusCode.OK, ValidJson);
+        using var client = new HttpClient(handler);
+        var registry = new SponsorServerRegistry();
+        var service = new SponsorBlockService(client, serverRegistry: registry);
+
+        Assert.Empty(await service.GetSegmentsAsync("BV1xx", "168885122"));
+
+        var host = Assert.Single(handler.RequestedHosts);
+        Assert.Equal("bsbsb.top", host);
+        Assert.Empty(registry.GetCooledNodeAddresses());
+    }
+
+    [Fact]
     public async Task GetSegments_TransportError_FailsOverAndCools()
     {
         var handler = new HostRoutingHandler()

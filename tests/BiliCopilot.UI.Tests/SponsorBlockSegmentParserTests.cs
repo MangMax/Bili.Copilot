@@ -164,4 +164,52 @@ public class SponsorBlockSegmentParserTests
     {
         Assert.Empty(SponsorBlockSegmentParser.Parse(json));
     }
+
+    [Theory]
+    [InlineData("{ not valid json [truncated")]
+    [InlineData("[{\"cid\": broken")]
+    public void ParseWithStatus_CorruptJson_MarksCorrupt(string json)
+    {
+        // #279：200 但 JSON 畸形必须标记为坏数据，与「无数据」区分开.
+        var result = SponsorBlockSegmentParser.ParseWithStatus(json);
+
+        Assert.True(result.IsCorrupt);
+        Assert.Empty(result.Segments);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("[]")]
+    [InlineData("null")]
+    public void ParseWithStatus_EmptyOrNoSegments_IsSuccessNotCorrupt(string json)
+    {
+        // 空响应体/空数组/null 都是合法的「无数据」，不是坏数据，不应触发切换.
+        var result = SponsorBlockSegmentParser.ParseWithStatus(json);
+
+        Assert.False(result.IsCorrupt);
+        Assert.Empty(result.Segments);
+    }
+
+    [Fact]
+    public void ParseWithStatus_ValidSegments_IsSuccessWithData()
+    {
+        const string json = """
+            [
+              { "cid": "168885122", "category": "sponsor", "actionType": "skip", "segment": [10, 20], "UUID": "a" }
+            ]
+            """;
+
+        var result = SponsorBlockSegmentParser.ParseWithStatus(json, "168885122");
+
+        Assert.False(result.IsCorrupt);
+        Assert.Single(result.Segments);
+    }
+
+    [Fact]
+    public void Parse_LegacyShape_UnchangedForCorruptInput()
+    {
+        // 原 Parse 形状保持向后兼容：坏数据仍返回空列表（调用方不感知状态时用旧契约）.
+        Assert.Empty(SponsorBlockSegmentParser.Parse("{ not json"));
+    }
 }
