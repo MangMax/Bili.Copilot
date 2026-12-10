@@ -10,16 +10,17 @@ namespace BiliCopilot.UI.SponsorBlock;
 public static class SponsorBlockSegmentParser
 {
     /// <summary>
-    /// 解析接口返回的平铺片段数组.
+    /// 解析接口返回的平铺片段数组，并区分「无数据」与「坏数据」.
     /// </summary>
     /// <param name="json">接口返回的 JSON 文本.</param>
     /// <param name="expectedCid">当前分 P 的 cid，用于过滤其他分 P 的片段.</param>
-    /// <returns>按开始时间排序的有效可处理片段，解析失败时返回空列表.</returns>
-    public static IReadOnlyList<SponsorBlockSegment> Parse(string? json, string? expectedCid = null)
+    /// <returns>解析结果：成功时含按开始时间排序的有效片段（可为空），失败时标记节点返回了坏数据.</returns>
+    public static SponsorBlockParseResult ParseWithStatus(string? json, string? expectedCid = null)
     {
         if (string.IsNullOrWhiteSpace(json))
         {
-            return Array.Empty<SponsorBlockSegment>();
+            // 空响应体等同无数据（200+空体不应惩罚节点）.
+            return SponsorBlockParseResult.Success(Array.Empty<SponsorBlockSegment>());
         }
 
         List<SponsorBlockSegmentDto>? items;
@@ -29,14 +30,29 @@ public static class SponsorBlockSegmentParser
         }
         catch (JsonException)
         {
-            return Array.Empty<SponsorBlockSegment>();
+            // 200 但 JSON 畸形：节点返回了坏数据，与「该视频无片段」是两回事（#279）.
+            return SponsorBlockParseResult.Corrupt();
         }
 
         if (items is null || items.Count == 0)
         {
-            return Array.Empty<SponsorBlockSegment>();
+            return SponsorBlockParseResult.Success(Array.Empty<SponsorBlockSegment>());
         }
 
+        return SponsorBlockParseResult.Success(CollectSegments(items, expectedCid));
+    }
+
+    /// <summary>
+    /// 解析接口返回的平铺片段数组.
+    /// </summary>
+    /// <param name="json">接口返回的 JSON 文本.</param>
+    /// <param name="expectedCid">当前分 P 的 cid，用于过滤其他分 P 的片段.</param>
+    /// <returns>按开始时间排序的有效可处理片段，解析失败时返回空列表.</returns>
+    public static IReadOnlyList<SponsorBlockSegment> Parse(string? json, string? expectedCid = null)
+        => ParseWithStatus(json, expectedCid).Segments;
+
+    private static IReadOnlyList<SponsorBlockSegment> CollectSegments(List<SponsorBlockSegmentDto> items, string? expectedCid)
+    {
         var segments = new List<SponsorBlockSegment>(items.Count);
         foreach (var item in items)
         {
