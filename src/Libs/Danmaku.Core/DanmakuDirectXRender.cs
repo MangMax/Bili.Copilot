@@ -266,7 +266,7 @@ internal sealed partial class DanmakuDirectXRender : IDisposable, IGameLoopClien
         }
         catch (Exception ex)
         {
-            Logger.Log($"Error rendering danmaku: {ex.Message}");
+            Logger.Log($"Error rendering danmaku: {ex}");
         }
         finally
         {
@@ -794,61 +794,28 @@ internal sealed partial class DanmakuDirectXRender : IDisposable, IGameLoopClien
             // 更新性能统计
             UpdatePerformanceStats(elapsedTime);
 
-            // 🚀 GC 优化：尝试进入 NoGC 区域以确保流畅渲染
-            var enteredNoGCRegion = false;
-            if (!_isInNoGCRegion)
-            {
-                try
-                {
-                    // 30MB 用于 Update + Render
-                    if (GC.TryStartNoGCRegion(30_000_000, true))
-                    {
-                        _isInNoGCRegion = true;
-                        enteredNoGCRegion = true;
-                    }
-                }
-                catch
-                {
-                    // 忽略异常
-                }
-            }
+            // 渲染循环本身不做 GC 区域管理：原先每帧 TryStartNoGCRegion/EndNoGCRegion
+            // 是上游继承的误用——NoGCRegion 设计意图是在一小段分配密集的关键区间内
+            // 进入一次、退出一次，而每帧进出会让 GC 在退出帧立即补偿性全量回收，
+            // 实测渲染时每帧至多 2 次全量 GC（#281）。移除后与 Legacy/Win2D 重写版对齐。
 
-            try
-            {
-                // 更新弹幕位置
-                UpdateDanmaku(elapsedTime, _totalTime);
+            // 更新弹幕位置
+            UpdateDanmaku(elapsedTime, _totalTime);
 
-                // 渲染弹幕
-                RenderDanmaku();
+            // 渲染弹幕
+            RenderDanmaku();
 
-                var presentResult = _resourceManager.SwapChain?.Present(1, PresentFlags.None);
-                if (presentResult.HasValue && presentResult.Value.Failure)
-                {
-                    Logger.Log($"Present failed: {presentResult.Value}");
-                }
-            }
-            finally
+            var presentResult = _resourceManager.SwapChain?.Present(1, PresentFlags.None);
+            if (presentResult.HasValue && presentResult.Value.Failure)
             {
-                // 确保退出 NoGC 区域
-                if (enteredNoGCRegion && _isInNoGCRegion)
-                {
-                    try
-                    {
-                        GC.EndNoGCRegion();
-                        _isInNoGCRegion = false;
-                    }
-                    catch
-                    {
-                        _isInNoGCRegion = false;
-                    }
-                }
+                Logger.Log($"Present failed: {presentResult.Value}");
             }
         }
         catch (Exception ex)
         {
-            Logger.Log($"Render error: {ex.Message}");
+            Logger.Log($"Render error: {ex}");
 
-            // 确保退出 NoGC 区域
+            // 兜底：渲染器 Dispose 路径仍可能处于历史遗留的 NoGC 区域内，退出以防泄漏
             if (_isInNoGCRegion)
             {
                 try
