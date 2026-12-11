@@ -41,6 +41,7 @@ public sealed partial class PlayerInteractivePanel : PlayerControlBase
         // The base detaches its lifecycle handlers on the first unload.
         Loaded += OnPanelLoaded;
         Unloaded += OnPanelUnloaded;
+        PointerCaptureLost += OnPanelPointerCaptureLost;
     }
 
     internal static string GetPanscanText(bool usingPanscan)
@@ -83,6 +84,18 @@ public sealed partial class PlayerInteractivePanel : PlayerControlBase
     protected override void OnPointerPressed(PointerRoutedEventArgs e)
     {
         var point = e.GetCurrentPoint(this);
+        // 点击弹幕输入框后焦点会永久滞留：XAML 不会因点击非可聚焦区域而移出焦点，
+        // 之后空格/方向键等全部被 IsTextInputFocused 吞掉，快捷键整体失效。
+        // 用户点击视频区即意味着结束输入。面板本身不接受焦点，Focus() 无效，
+        // 只能把焦点导航到下一个可交互元素；Pointer 语义下不显示焦点框。
+        if (XamlRoot is { } root && Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(root) is Microsoft.UI.Xaml.Controls.TextBox)
+        {
+            if (!Microsoft.UI.Xaml.Input.FocusManager.TryMoveFocus(FocusNavigationDirection.Next, new Microsoft.UI.Xaml.Input.FindNextElementOptions { SearchRoot = root.Content }))
+            {
+                Microsoft.UI.Xaml.Input.FocusManager.TryMoveFocus(FocusNavigationDirection.Previous, new Microsoft.UI.Xaml.Input.FindNextElementOptions { SearchRoot = root.Content });
+            }
+        }
+
         CheckPointerType(e);
         _isLeftButton = e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse &&
                         point.Properties.IsLeftButtonPressed;
@@ -132,6 +145,40 @@ public sealed partial class PlayerInteractivePanel : PlayerControlBase
         _isInteractionActive = false;
         _tempControlTimer.Stop();
         CleanupInteractionState();
+    }
+
+    // 捕获可能因非释放路径丢失（窗口失活、presenter 切换、系统夺还）。
+    // 只要捕获结束，手势状态就必须复位，否则面板会把后续的移动事件全部 Handled 掉，
+    // 播放器窗口表现为悬停不唤起控制层、按钮点击无响应的输入死区。
+    private void OnPanelPointerCaptureLost(object sender, PointerRoutedEventArgs e)
+    {
+        // 正常释放也会随后触发本事件：OnPointerReleased 已结清手势时这里没有未完成状态，
+        // 直接返回。尤其不能碰 _isLeftButton/_tapCount，否则单击暂停永远等不到 tap 判定。
+        if (!_isManipulating && !_isHolding && !_holdTimer.IsRunning)
+        {
+            return;
+        }
+
+        _holdTimer.Stop();
+        if (_isHolding)
+        {
+            ViewModel?.RestoreSpeedCommand?.Execute(default);
+            _isHolding = false;
+        }
+
+        if (ViewModel is not null && ViewModel.IsPreviewProgressChanging)
+        {
+            ViewModel.IsPreviewProgressChanging = false;
+        }
+
+        _isManipulating = false;
+        _isLeftButton = false;
+        _isRightButton = false;
+        _tapCount = 0;
+        _tapTimer.Stop();
+        _totalDeltaX = 0;
+        _startPoint = new(0, 0);
+        _interactiveArea = InteractiveArea.None;
     }
 
     /// <inheritdoc/>
@@ -281,7 +328,9 @@ public sealed partial class PlayerInteractivePanel : PlayerControlBase
                 ViewModel.ToggleFullScreenCommand.Execute(default);
             }
         }
-        else if (_tapCount == 1 && !ViewModel.IsEnd && (!ViewModel.IsControlsVisible || (_startPoint.Y >= 50 && ActualHeight - _startPoint.Y >= 150)))
+        // 播完（IsEnd）不再把单击整体吞掉：停止态下单击走 PlayPauseAsync→ReplayAsync 重播，
+        // 与键盘空格语义一致，否则黑屏之后用户没有任何指针恢复路径。
+        else if (_tapCount == 1 && (!ViewModel.IsControlsVisible || (_startPoint.Y >= 50 && ActualHeight - _startPoint.Y >= 150)))
         {
             if (_isTouch)
             {
