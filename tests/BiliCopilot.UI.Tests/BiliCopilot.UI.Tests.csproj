@@ -41,7 +41,6 @@
     <!-- 低配预设/显卡适配器/后台功耗的触发条件是纯逻辑，直接链接源文件测试（#268）。 -->
     <Compile Include="../../src/Desktop/BiliCopilot.UI/Resolvers/MpvRenderProfilePolicy.cs" Link="Power/MpvRenderProfilePolicy.cs" />
     <Compile Include="../../src/Desktop/BiliCopilot.UI/Resolvers/MpvGpuAdapterPolicy.cs" Link="Power/MpvGpuAdapterPolicy.cs" />
-    <Compile Include="../../src/Desktop/BiliCopilot.UI/Resolvers/BackgroundPowerPolicy.cs" Link="Power/BackgroundPowerPolicy.cs" />
     <Compile Include="../../src/Desktop/BiliCopilot.UI/Resolvers/BackgroundPowerManager.cs" Link="Power/BackgroundPowerManager.cs" />
     <Compile Include="../../src/Desktop/BiliCopilot.UI.Models/Constants/MpvBuiltInProfile.cs" Link="Power/MpvBuiltInProfile.cs" />
     <Compile Include="../../src/Desktop/BiliCopilot.UI.Models/Constants/PreferDecodeType.cs" Link="Power/PreferDecodeType.cs" />

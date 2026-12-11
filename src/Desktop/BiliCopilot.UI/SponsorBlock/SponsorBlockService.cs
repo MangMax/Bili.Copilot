@@ -16,7 +16,7 @@ namespace BiliCopilot.UI.SponsorBlock;
 /// 不参与冷却。明文 HTTP 镜像只在用户显式允许时承载只读查询.
 /// </para>
 /// </summary>
-public sealed partial class SponsorBlockService : IDisposable
+public sealed class SponsorBlockService : IDisposable
 {
     private static readonly TimeSpan DefaultRequestTimeout = TimeSpan.FromSeconds(5);
 

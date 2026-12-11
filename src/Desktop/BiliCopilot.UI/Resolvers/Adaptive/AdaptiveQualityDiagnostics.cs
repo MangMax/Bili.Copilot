@@ -31,7 +31,6 @@ internal static class AdaptiveQualityDiagnostics
             AdaptiveQualityReason.RebufferDuration => "rebuffer-duration",
             AdaptiveQualityReason.BandwidthLimited => "bandwidth-limited",
             AdaptiveQualityReason.Initial => "initial",
-            AdaptiveQualityReason.Direct => "direct",
             AdaptiveQualityReason.DisplayCap => "display-cap",
             AdaptiveQualityReason.DeviceCap => "device-cap",
             _ => "affordable",
@@ -78,6 +77,6 @@ internal static class AdaptiveQualityDiagnostics
     {
         if (!logger.IsEnabled(LogLevel.Information)) return;
         logger.LogInformation("Playback | abr device memory action={Action} codec={Codec} hw={Hardware} pixel-rate={PixelRate}",
-        item.Action, item.Codec, item.Hardware ? "hw" : "sw", Number(item.PixelRate));
+            item.Action, item.Codec, item.Hardware ? "hw" : "sw", Number(item.PixelRate));
     }
 }

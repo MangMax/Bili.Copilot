@@ -5,12 +5,29 @@ using BiliCopilot.UI.Models.Constants;
 namespace BiliCopilot.UI.Resolvers;
 
 /// <summary>
+/// DXGI 枚举出的一个适配器条目.
+/// </summary>
+internal readonly record struct DxgiAdapterEntry(string Description, uint VendorId, ulong DedicatedVideoMemory, bool IsSoftware)
+{
+    internal RenderAdapterInfo ToRenderAdapterInfo()
+        => new(true, VendorId, DedicatedVideoMemory);
+}
+
+/// <summary>
+/// 适配器选择结果：最终用于档位判定的适配器、用户偏好是否命中、命中时的适配器名.
+/// </summary>
+internal readonly record struct RenderAdapterSelection(
+    RenderAdapterInfo Adapter,
+    string? MatchedAdapterName,
+    bool AdapterMatched,
+    bool WasPreferredRequested);
+
+/// <summary>
 /// 显卡适配器传递计划：按解码偏好决定要传给 mpv 的 D3D11 适配器或 Vulkan 设备名.
 /// </summary>
 internal readonly record struct MpvGpuAdapterPlan(
     string? EffectiveD3D11Adapter,
-    string? EffectiveVulkanDevice,
-    RenderAdapterSelection Selection);
+    string? EffectiveVulkanDevice);
 
 /// <summary>
 /// 显卡适配器选择策略：用户偏好优先，偏好不可用（设备已移除）时安全回退 mpv 自动选择.
@@ -53,8 +70,7 @@ internal static class MpvGpuAdapterPolicy
 
         return new MpvGpuAdapterPlan(
             EffectiveD3D11Adapter: applies && !isVulkan ? effectiveName : null,
-            EffectiveVulkanDevice: applies && isVulkan ? effectiveName : null,
-            Selection: selection);
+            EffectiveVulkanDevice: applies && isVulkan ? effectiveName : null);
     }
 
     /// <summary>

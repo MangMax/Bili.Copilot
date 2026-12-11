@@ -1,3 +1,5 @@
+// Copyright (c) Bili Copilot. All rights reserved.
+
 using BiliCopilot.UI.Resolvers;
 using Richasy.MpvKernel.Player.Models;
 
@@ -15,7 +17,7 @@ public sealed class SeamlessSwitchPolicyTests
     public void SwitchedResultCommits()
     {
         var action = SeamlessSwitchPolicy.Decide(Result(MpvSeamlessSwitchStatus.Switched, MpvSeamlessSwitchReason.None),
-            video: true, retries: 0, stablePlayback: true);
+            retries: 0, stablePlayback: true);
         Assert.Equal(SeamlessSwitchAction.Commit, action);
     }
 
@@ -25,7 +27,7 @@ public sealed class SeamlessSwitchPolicyTests
         foreach (var reason in new[] { MpvSeamlessSwitchReason.RestrictedFormat, MpvSeamlessSwitchReason.MissingMetadata, MpvSeamlessSwitchReason.RelayUnavailable })
         {
             var action = SeamlessSwitchPolicy.Decide(Result(MpvSeamlessSwitchStatus.NotSupported, reason),
-                video: true, retries: 0, stablePlayback: true);
+                retries: 0, stablePlayback: true);
             Assert.Equal(SeamlessSwitchAction.Reload, action);
         }
     }
@@ -34,7 +36,7 @@ public sealed class SeamlessSwitchPolicyTests
     public void PausedDefersInsteadOfReload()
     {
         var action = SeamlessSwitchPolicy.Decide(Result(MpvSeamlessSwitchStatus.NotSupported, MpvSeamlessSwitchReason.Paused),
-            video: true, retries: 0, stablePlayback: true);
+            retries: 0, stablePlayback: true);
         Assert.Equal(SeamlessSwitchAction.Defer, action);
     }
 
@@ -44,7 +46,7 @@ public sealed class SeamlessSwitchPolicyTests
         foreach (var reason in new[] { MpvSeamlessSwitchReason.Superseded, MpvSeamlessSwitchReason.CallerCancelled, MpvSeamlessSwitchReason.Disposed })
         {
             var action = SeamlessSwitchPolicy.Decide(Result(MpvSeamlessSwitchStatus.Cancelled, reason),
-                video: true, retries: 0, stablePlayback: true);
+                retries: 0, stablePlayback: true);
             Assert.Equal(SeamlessSwitchAction.Ignore, action);
         }
     }
@@ -53,7 +55,7 @@ public sealed class SeamlessSwitchPolicyTests
     public void SeekInvalidationDefers()
     {
         var action = SeamlessSwitchPolicy.Decide(Result(MpvSeamlessSwitchStatus.Cancelled, MpvSeamlessSwitchReason.Seeked),
-            video: true, retries: 0, stablePlayback: true);
+            retries: 0, stablePlayback: true);
         Assert.Equal(SeamlessSwitchAction.Defer, action);
     }
 
@@ -61,7 +63,7 @@ public sealed class SeamlessSwitchPolicyTests
     public void MissedBoundaryRetriesVideoOnceWhenStable()
     {
         var action = SeamlessSwitchPolicy.Decide(Result(MpvSeamlessSwitchStatus.Failed, MpvSeamlessSwitchReason.MissedBoundary),
-            video: true, retries: 0, stablePlayback: true);
+            retries: 0, stablePlayback: true);
         Assert.Equal(SeamlessSwitchAction.RetryVideo, action);
     }
 
@@ -69,7 +71,7 @@ public sealed class SeamlessSwitchPolicyTests
     public void MissedBoundarySecondFailureReloads()
     {
         var action = SeamlessSwitchPolicy.Decide(Result(MpvSeamlessSwitchStatus.Failed, MpvSeamlessSwitchReason.MissedBoundary),
-            video: true, retries: 1, stablePlayback: true);
+            retries: 1, stablePlayback: true);
         Assert.Equal(SeamlessSwitchAction.Reload, action);
     }
 
@@ -77,7 +79,7 @@ public sealed class SeamlessSwitchPolicyTests
     public void MissedBoundaryWithoutStablePlaybackReloads()
     {
         var action = SeamlessSwitchPolicy.Decide(Result(MpvSeamlessSwitchStatus.Failed, MpvSeamlessSwitchReason.MissedBoundary),
-            video: true, retries: 0, stablePlayback: false);
+            retries: 0, stablePlayback: false);
         Assert.Equal(SeamlessSwitchAction.Reload, action);
     }
 
@@ -85,7 +87,7 @@ public sealed class SeamlessSwitchPolicyTests
     public void GenericFailureReloads()
     {
         var action = SeamlessSwitchPolicy.Decide(Result(MpvSeamlessSwitchStatus.Failed, MpvSeamlessSwitchReason.PreparationFailed),
-            video: true, retries: 0, stablePlayback: true);
+            retries: 0, stablePlayback: true);
         Assert.Equal(SeamlessSwitchAction.Reload, action);
     }
 
@@ -93,9 +95,9 @@ public sealed class SeamlessSwitchPolicyTests
     public void SilentUpgradeFailureDefersInsteadOfInterrupting()
     {
         var result = Result(MpvSeamlessSwitchStatus.Failed, MpvSeamlessSwitchReason.PreparationFailed);
-        var action = SeamlessSwitchPolicy.Decide(result, video: true, retries: 0, stablePlayback: true);
+        var action = SeamlessSwitchPolicy.Decide(result, retries: 0, stablePlayback: true);
         Assert.Equal(SeamlessSwitchAction.Reload, action);
-        Assert.True(SeamlessSwitchPolicy.ShouldDeferUpgrade(result, action, silent: true, video: true, fromQuality: 64, toQuality: 116));
-        Assert.False(SeamlessSwitchPolicy.ShouldDeferUpgrade(result, action, silent: true, video: true, fromQuality: 116, toQuality: 64));
+        Assert.True(SeamlessSwitchPolicy.ShouldDeferUpgrade(result, action, fromQuality: 64, toQuality: 116));
+        Assert.False(SeamlessSwitchPolicy.ShouldDeferUpgrade(result, action, fromQuality: 116, toQuality: 64));
     }
 }

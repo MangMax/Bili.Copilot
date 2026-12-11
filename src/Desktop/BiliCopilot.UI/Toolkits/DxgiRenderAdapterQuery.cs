@@ -14,11 +14,8 @@ internal static partial class DxgiRenderAdapterQuery
     private const uint DxgiAdapterFlagSoftware = 2;
     private static readonly Lazy<DxgiAdapterEntry[]> _adapters = new(EnumerateAdapters);
 
-    internal static RenderAdapterSelection TryQueryAdapter(string? preferredAdapterName)
-        => MpvGpuAdapterPolicy.SelectAdapter(_adapters.Value, preferredAdapterName);
-
     internal static Task<RenderAdapterSelection> TryQueryAdapterAsync(string? preferredAdapterName)
-        => Task.Run(() => TryQueryAdapter(preferredAdapterName));
+        => Task.Run(() => MpvGpuAdapterPolicy.SelectAdapter(_adapters.Value, preferredAdapterName));
 
     private static unsafe DxgiAdapterEntry[] EnumerateAdapters()
     {

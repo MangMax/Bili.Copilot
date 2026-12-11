@@ -12,13 +12,13 @@ public sealed class BackgroundPowerPolicyTests
     [InlineData(false, true, false)]
     [InlineData(false, false, true)]
     public void EfficiencyOnlyWhenBackgroundedWithoutPlayback(bool visible, bool playing, bool expected)
-        => Assert.Equal(expected, BackgroundPowerPolicy.ShouldUseEfficiencyMode(visible, playing));
+        => Assert.Equal(expected, BackgroundPowerManager.ShouldUseEfficiencyMode(visible, playing));
 
     [Fact]
     public void BackgroundAudioPlaybackPreventsEfficiencyMode()
     {
         // 后台听视频：窗口不可见但有活动播放，绝不能进效率模式.
-        Assert.False(BackgroundPowerPolicy.ShouldUseEfficiencyMode(isWindowVisible: false, hasActivePlayback: true));
+        Assert.False(BackgroundPowerManager.ShouldUseEfficiencyMode(isWindowVisible: false, hasActivePlayback: true));
     }
 
     [Fact]

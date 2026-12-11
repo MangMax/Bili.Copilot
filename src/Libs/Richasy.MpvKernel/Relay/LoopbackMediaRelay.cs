@@ -603,8 +603,6 @@ public sealed partial class LoopbackMediaRelay : IAsyncDisposable
         private readonly RelayPreload[] _preloaded;
         private readonly RelayVirtualOffsetMap? _virtualMap;
         private readonly RelayRateMeter _rate = new(RelayDefaults.RateWindow);
-        private readonly RelayRateMeter _deliveryRate = new(RelayDefaults.RateWindow);
-        private readonly RelayDeliveryTracker _deliveryCoverage = new();
 #pragma warning disable CA2213 // Both are cancelled and disposed on the pool, see Dispose and Signal.
         private readonly CancellationTokenSource _removed = new();
         private CancellationTokenSource _changed = new();
@@ -616,7 +614,6 @@ public sealed partial class LoopbackMediaRelay : IAsyncDisposable
         private long _firstByteTicks = -1;
         private long _forwardBytes;
         private long _lastReceivedTicks;
-        private long _lastDeliveredTicks;
         private RelayThroughputObservation? _throughputObservation;
         private int _disposed;
 
@@ -759,9 +756,8 @@ public sealed partial class LoopbackMediaRelay : IAsyncDisposable
             }
         }
 
-        public void NoteDelivery(long endOffset, int count)
+        public void NoteDelivery(long endOffset)
         {
-            _deliveryCoverage.Record(endOffset - count, endOffset);
             var previous = Interlocked.Read(ref _forwardBytes);
             while (endOffset > previous)
             {
@@ -769,9 +765,6 @@ public sealed partial class LoopbackMediaRelay : IAsyncDisposable
                 if (observed == previous) break;
                 previous = observed;
             }
-
-            Interlocked.Exchange(ref _lastDeliveredTicks, DateTimeOffset.UtcNow.Ticks);
-            _deliveryRate.Add(Environment.TickCount64, count);
         }
 
         public RelayPreload? FindPreload(long offset)
@@ -816,7 +809,6 @@ public sealed partial class LoopbackMediaRelay : IAsyncDisposable
             var length = Length;
             var forward = Interlocked.Read(ref _forwardBytes);
             var received = Interlocked.Read(ref _lastReceivedTicks);
-            var delivered = Interlocked.Read(ref _lastDeliveredTicks);
             return new(
                 Interlocked.Read(ref UpstreamBytes),
                 Interlocked.Read(ref PreloadedBytes),
@@ -830,12 +822,8 @@ public sealed partial class LoopbackMediaRelay : IAsyncDisposable
                 Volatile.Read(ref Handovers))
             {
                 ForwardBytes = forward,
-                ForwardUpstreamOffset = _virtualMap is null ? forward : _virtualMap.TryMapToUpstream(forward, out var original) ? original : null,
                 LastByteReceivedAt = received == 0 ? null : new DateTimeOffset(received, TimeSpan.Zero),
-                LastDeliveredAt = delivered == 0 ? null : new DateTimeOffset(delivered, TimeSpan.Zero),
-                DeliveredBytesPerSecond = _deliveryRate.GetRate(Environment.TickCount64),
                 ThroughputObservation = observation,
-                DeliveryCoverage = _deliveryCoverage.Snapshot(),
             };
         }
 
@@ -922,7 +910,7 @@ public sealed partial class LoopbackMediaRelay : IAsyncDisposable
                     if (_trace) TraceRead("memory", offset, count, 0, Stopwatch.GetElapsedTime(memoryStarted).TotalMilliseconds, null, null);
                     offset += count;
                     Interlocked.Add(ref entry.PreloadedBytes, count);
-                    entry.NoteDelivery(offset, count);
+                    entry.NoteDelivery(offset);
                     continue;
                 }
 
@@ -1006,7 +994,7 @@ public sealed partial class LoopbackMediaRelay : IAsyncDisposable
                 upstream.Delivered += read;
                 _failures = 0;
                 entry.AddUpstreamBytes(read);
-                entry.NoteDelivery(offset, read);
+                entry.NoteDelivery(offset);
             }
         }
 

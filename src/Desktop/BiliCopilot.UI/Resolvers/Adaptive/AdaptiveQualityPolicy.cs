@@ -76,7 +76,7 @@ internal readonly record struct AdaptiveQualityCap(AdaptiveQualityDisplayCap Dis
         var allowed = levels.Where(device.Allows).ToList();
         // Never fail startup solely because every available tier exceeds remembered device evidence.
         if (allowed.Count == 0 && (device.AvcMaximum > 0 || device.HevcMaximum > 0 || device.Av1Maximum > 0) && levels.Count > 0)
-            return (AdaptiveQualityCandidate[])[levels.OrderBy(candidate => candidate.PixelRate > 0 ? candidate.PixelRate : double.MaxValue)
+            return [levels.OrderBy(candidate => candidate.PixelRate > 0 ? candidate.PixelRate : double.MaxValue)
                 .ThenBy(candidate => candidate.Pixels).ThenBy(candidate => candidate.Quality).First()];
         return allowed;
     }
@@ -107,7 +107,6 @@ internal enum AdaptiveQualityReason
     UpgradePending,
     SwitchLimit,
     Initial,
-    Direct,
     DisplayCap,
     DeviceCap,
 }
@@ -146,7 +145,7 @@ internal readonly record struct AdaptiveDeviceReading(long? FrameDrops, double? 
     string? HardwareDecoder = null, TimeSpan Timestamp = default);
 
 internal readonly record struct AdaptiveDeviceSample(AdaptiveDeviceReading Reading, double Speed, double CacheSeconds,
-    bool OnDemand = true, bool Playing = true, bool Paused = false, bool Seeking = false,
+    bool Playing = true, bool Paused = false, bool Seeking = false,
     bool PausedForCache = false, bool Switching = false, bool Reloading = false, bool Minimized = false);
 
 internal readonly record struct AdaptiveDeviceWindowResult(AdaptiveDeviceVerdict Verdict, double DropPercent,
@@ -178,7 +177,7 @@ internal sealed class AdaptiveDeviceWindow
         _speed = sample.Speed;
         _interrupted = interrupted;
         var reading = sample.Reading;
-        if (!sample.OnDemand || interrupted || sample.PausedForCache || sample.Minimized || sample.CacheSeconds < 5
+        if (interrupted || sample.PausedForCache || sample.Minimized || sample.CacheSeconds < 5
             || now < _settleUntil || reading.FrameDrops is not >= 0 || reading.Avsync is not { } sync || !double.IsFinite(sync)
             || reading.FramesPerSecond is not > 0 || !double.IsFinite(reading.FramesPerSecond.Value)
             || !double.IsFinite(sample.Speed) || sample.Speed <= 0)
@@ -235,15 +234,10 @@ internal sealed class AdaptiveDeviceMemory
     private readonly Dictionary<string, bool> _observed = [];
     private int? _decode;
     private int? _profile;
-    private int _generation = SettingsGeneration;
-    private static int _settingsGeneration;
-    public static int SettingsGeneration => Volatile.Read(ref _settingsGeneration);
-    public static void InvalidateSettings() => Interlocked.Increment(ref _settingsGeneration);
 
     public bool SyncSettings(int decode, int profile, Action<AdaptiveDeviceMemoryEvent> notify)
     {
-        var changed = _generation != SettingsGeneration || (_decode is { } prior && (prior != decode || _profile != profile));
-        _generation = SettingsGeneration;
+        var changed = _decode is { } prior && (prior != decode || _profile != profile);
         _decode = decode;
         _profile = profile;
         if (!changed) return false;
@@ -448,21 +442,20 @@ internal sealed class AdaptiveQualityPolicy(AdaptiveBandwidthHistory history)
         var levels = cap.StartCandidates(Eligible(candidates)).ToList();
         var estimate = GetEstimate(now);
         if (levels.Count == 0) return new(AdaptiveQualityAction.Hold, 0, 0, AdaptiveQualityReason.NoCandidates, estimate, 0, 0);
+        var normalizedSpeed = NormalizeSpeed(speed);
         var selected = estimate.Source == AdaptiveBandwidthSource.None
             ? levels.Find(level => level.Quality <= AdaptiveQualityThresholds.InitialQuality) ?? levels[^1]
-            : Affordable(levels, estimate.BitsPerSecond, audioBandwidth, NormalizeSpeed(speed), AdaptiveQualityThresholds.InitialBandwidthRatio) ?? levels[^1];
+            : Affordable(levels, estimate.BitsPerSecond, audioBandwidth, normalizedSpeed, AdaptiveQualityThresholds.InitialBandwidthRatio) ?? levels[^1];
         var decision = new AdaptiveQualityDecision(AdaptiveQualityAction.Start, 0, selected.Quality,
             estimate.Source == AdaptiveBandwidthSource.None ? AdaptiveQualityReason.NoEvidence : AdaptiveQualityReason.Affordable,
-            estimate, selected.RequiredBandwidth(audioBandwidth, NormalizeSpeed(speed), AdaptiveQualityThresholds.InitialBandwidthRatio), 0);
-        OnStartSelected(decision);
-        return decision;
-    }
+            estimate, selected.RequiredBandwidth(audioBandwidth, normalizedSpeed, AdaptiveQualityThresholds.InitialBandwidthRatio), 0);
+        if (!_startSelected)
+        {
+            _startSelected = true;
+            _initialCorrectionPending = decision.Reason == AdaptiveQualityReason.NoEvidence && _switches == 0;
+        }
 
-    public void OnStartSelected(AdaptiveQualityDecision decision)
-    {
-        if (_startSelected || decision.Action != AdaptiveQualityAction.Start) return;
-        _startSelected = true;
-        _initialCorrectionPending = decision.Reason == AdaptiveQualityReason.NoEvidence && _switches == 0;
+        return decision;
     }
 
     public void SetAutomatic(bool automatic)
@@ -532,10 +525,13 @@ internal sealed class AdaptiveQualityPolicy(AdaptiveBandwidthHistory history)
         AdaptiveQualityDecision Hold(AdaptiveQualityReason reason, bool reportCap = false)
             => new(AdaptiveQualityAction.Hold, sample.CurrentQuality, sample.CurrentQuality, reason, estimate, 0, sample.ForwardCacheSeconds, reportCap);
 
-        if (_lastSample is { } last && now <= last) return Hold(AdaptiveQualityReason.Settling);
-        if (_lastSample is { } previous && now - previous > AdaptiveQualityThresholds.SampleGapReset)
+        if (_lastSample is { } previous)
         {
-            ResetContinuity();
+            if (now <= previous) return Hold(AdaptiveQualityReason.Settling);
+            if (now - previous > AdaptiveQualityThresholds.SampleGapReset)
+            {
+                ResetContinuity();
+            }
         }
 
         _lastSample = now;
@@ -655,14 +651,13 @@ internal sealed class AdaptiveQualityPolicy(AdaptiveBandwidthHistory history)
             _upgradeSince = now;
         }
 
-        _upgradeSince ??= now;
-        if (now - _upgradeSince.Value < duration) return Hold(AdaptiveQualityReason.UpgradePending);
+        if (now - _upgradeSince!.Value < duration) return Hold(AdaptiveQualityReason.UpgradePending);
         return new(AdaptiveQualityAction.Up, sample.CurrentQuality, upgrade.Quality, AdaptiveQualityReason.Affordable, estimate,
             upgrade.RequiredBandwidth(sample.SelectedAudioBandwidth, speed, ratio), sample.ForwardCacheSeconds);
     }
 
     /// <summary>Record video throughput even while playback decisions are settling or paused.</summary>
-    public bool ObserveThroughput(TimeSpan now, RelayThroughputObservation? observation, bool nodeChanged = false)
+    public void ObserveThroughput(TimeSpan now, RelayThroughputObservation? observation, bool nodeChanged = false)
     {
         if (nodeChanged)
         {
@@ -670,7 +665,7 @@ internal sealed class AdaptiveQualityPolicy(AdaptiveBandwidthHistory history)
         }
 
         if (observation is null || observation.Sequence <= _lastObservationSequence
-            || !double.IsFinite(observation.BytesPerSecond) || observation.BytesPerSecond <= 0) return false;
+            || !double.IsFinite(observation.BytesPerSecond) || observation.BytesPerSecond <= 0) return;
         _lastObservationSequence = observation.Sequence;
         var prior = GetEstimate(now);
         var next = UpdateEvidence(now, prior, observation);
@@ -682,7 +677,6 @@ internal sealed class AdaptiveQualityPolicy(AdaptiveBandwidthHistory history)
 
         if (_nodeUpgradeEvidence is { } node)
             _nodeUpgradeEvidence = UpdateEvidence(now, node.IsFresh(now) ? node : default, observation);
-        return next.BitsPerSecond != prior.BitsPerSecond;
     }
 
     private static AdaptiveBandwidthEstimate UpdateEvidence(TimeSpan now, AdaptiveBandwidthEstimate prior, RelayThroughputObservation observation)

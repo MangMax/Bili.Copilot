@@ -54,7 +54,7 @@ public sealed class SponsorBlockController
         Func<SponsorBlockCategory, SponsorBlockBehavior>? behaviorResolver = null,
         TimeSpan? promptTimeout = null)
     {
-        _behaviorResolver = behaviorResolver ?? SponsorBlockBehaviorDefaults.GetDefault;
+        _behaviorResolver = behaviorResolver ?? (static category => SponsorBlockCategoryCatalog.Get(category).DefaultBehavior);
         _promptTimeout = promptTimeout ?? PromptTimeout;
         if (_promptTimeout <= TimeSpan.Zero)
         {
@@ -89,7 +89,7 @@ public sealed class SponsorBlockController
         DateTimeOffset now)
     {
         if (segments is null || segments.Count == 0
-            || !IsFinite(position) || position < 0)
+            || !double.IsFinite(position) || position < 0)
         {
             return default;
         }
@@ -102,10 +102,9 @@ public sealed class SponsorBlockController
         _hasChecked = true;
         _lastCheckAt = now;
 
-        var effectiveDuration = IsFinite(duration) && duration > 0
+        var effectiveDuration = double.IsFinite(duration) && duration > 0
             ? duration
             : double.PositiveInfinity;
-        var segmentAtPosition = FindSegmentAt(segments, position);
 
         if (_activePromptSegment is not null)
         {
@@ -150,11 +149,6 @@ public sealed class SponsorBlockController
                     0,
                     restoreState.Value);
             }
-        }
-
-        if (segmentAtPosition is null)
-        {
-            return default;
         }
 
         foreach (var candidate in segments)
@@ -234,7 +228,7 @@ public sealed class SponsorBlockController
         }
 
         ClearPrompt(segment);
-        var target = IsFinite(duration) && duration > 0
+        var target = double.IsFinite(duration) && duration > 0
             ? Math.Min(segment.End, duration)
             : segment.End;
         return new SponsorBlockDecision(SponsorBlockActionKind.Skip, segment, target);
@@ -305,27 +299,6 @@ public sealed class SponsorBlockController
         return prompt is null
             ? default
             : new SponsorBlockDecision(SponsorBlockActionKind.HideButton, prompt);
-    }
-
-    private static bool IsFinite(double value)
-        => !double.IsNaN(value) && !double.IsInfinity(value);
-
-    private static SponsorBlockSegment? FindSegmentAt(
-        IReadOnlyList<SponsorBlockSegment> segments,
-        double position)
-    {
-        foreach (var segment in segments)
-        {
-            if (segment is not null
-                && SponsorBlockSegment.IsValidRange(segment.Start, segment.End)
-                && position >= segment.Start - StartToleranceSeconds
-                && position < segment.End)
-            {
-                return segment;
-            }
-        }
-
-        return null;
     }
 
     private static string CreateKey(SponsorBlockSegment segment)

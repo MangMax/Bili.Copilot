@@ -12,43 +12,53 @@ internal static class PlaybackRouteSelector
         PlaybackRoutePreference preference = PlaybackRoutePreference.Auto, bool withoutP2P = false, string? previousHost = null,
         CdnHostHealth? health = null, DateTimeOffset? now = null)
     {
-        var candidates = new[] { baseUrl }.Concat(backupUrls ?? [])
-            .Where(url => Uri.TryCreate(url, UriKind.Absolute, out var uri)
-                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
-            .Distinct(StringComparer.Ordinal)
-            .Select(url => new StreamCandidate(url!, new Uri(url!).Host.TrimEnd('.').ToLowerInvariant(), string.Empty, IsP2P: false, IsPrimary: url == baseUrl))
-            .ToList();
-        var lowerRisk = candidates.Where(candidate => !IsRiskyHost(candidate.HostKey)).ToList();
-        if (withoutP2P && lowerRisk.Count > 0)
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var entries = new List<(string Url, string HostKey, bool IsRisky, bool IsPrimary)>();
+        foreach (var url in new[] { baseUrl }.Concat(backupUrls ?? []))
         {
-            candidates = lowerRisk;
+            if (url is not null
+                && Uri.TryCreate(url, UriKind.Absolute, out var uri)
+                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+                && seen.Add(url))
+            {
+                var hostKey = uri.Host.TrimEnd('.').ToLowerInvariant();
+                entries.Add((url, hostKey, IsRiskyHost(hostKey), url == baseUrl));
+            }
         }
 
-        var ranks = candidates.Select(candidate => (bool)(preference switch
+        if (withoutP2P)
         {
-            PlaybackRoutePreference.Primary => candidate.IsPrimary,
-            PlaybackRoutePreference.Backup => !candidate.IsPrimary,
-            _ => MatchesProvider(candidate.HostKey, preference),
-        })).ToList();
-        var hasPreferred = ranks.Contains(true);
+            var lowerRisk = entries.Where(static entry => !entry.IsRisky).ToList();
+            if (lowerRisk.Count > 0)
+            {
+                entries = lowerRisk;
+            }
+        }
+
+        var preferredFlags = entries.Select(entry => preference switch
+        {
+            PlaybackRoutePreference.Primary => entry.IsPrimary,
+            PlaybackRoutePreference.Backup => !entry.IsPrimary,
+            _ => MatchesProvider(entry.HostKey, preference),
+        }).ToList();
+        var hasPreferred = preferredFlags.Contains(true);
         var healthNow = now ?? DateTimeOffset.UtcNow;
         var avoidPrevious = preference is not (PlaybackRoutePreference.Primary or PlaybackRoutePreference.Backup);
-        return candidates
-            .Select((candidate, index) =>
+        var normalizedPreviousHost = previousHost?.TrimEnd('.');
+        return entries
+            .Select((entry, index) =>
             {
-                var cooling = health?.IsCoolingDown(candidate.HostKey, healthNow) == true;
-                return (Candidate: candidate, Index: index, Cooling: cooling,
+                var cooling = health?.IsCoolingDown(entry.HostKey, healthNow) == true;
+                return (Entry: entry, Cooling: cooling,
                     // 失败冷却中的主机不算偏好命中：节点在冷却就是不可用，用户的运营商偏好不复活它。
-                    Rank: hasPreferred && (!ranks[index] || cooling) ? 1 : 0);
+                    Rank: hasPreferred && (!preferredFlags[index] || cooling) ? 1 : 0);
             })
             .OrderBy(item => item.Rank)
-            .ThenBy(item => (IsRiskyHost(item.Candidate.HostKey) ? 1 : 0)
-                + (item.Cooling ? 2 : 0))
-            .ThenBy(item => avoidPrevious && item.Candidate.HostKey.Equals(previousHost?.TrimEnd('.'), StringComparison.OrdinalIgnoreCase))
-            .Select(item => new StreamCandidate(item.Candidate.Url, item.Candidate.HostKey, CdnHost.Classify(item.Candidate.Url), IsRiskyHost(item.Candidate.HostKey), item.Candidate.IsPrimary))
+            .ThenBy(item => (item.Entry.IsRisky ? 1 : 0) + (item.Cooling ? 2 : 0))
+            .ThenBy(item => avoidPrevious && item.Entry.HostKey.Equals(normalizedPreviousHost, StringComparison.OrdinalIgnoreCase))
+            .Select(item => new StreamCandidate(item.Entry.Url, item.Entry.HostKey, CdnHost.Classify(item.Entry.Url)))
             .ToList();
     }
-
 
     private static bool IsRiskyHost(string host)
         => Uri.CheckHostName(host) is UriHostNameType.IPv4 or UriHostNameType.IPv6
@@ -66,9 +76,7 @@ internal static class PlaybackRouteSelector
     // Known service hosts from BiliPai 20017b1. Exact matches deliberately avoid
     // assigning providers to arbitrary lookalike hosts. No URL rewriting.
     private static bool MatchesProvider(string host, PlaybackRoutePreference preference)
-    {
-        host = host.ToLowerInvariant();
-        return preference switch
+        => preference switch
         {
             PlaybackRoutePreference.Ali => host is "upos-sz-mirrorali.bilivideo.com"
                 or "upos-sz-mirroralib.bilivideo.com" or "upos-sz-mirroralio1.bilivideo.com"
@@ -86,7 +94,6 @@ internal static class PlaybackRouteSelector
                 or "upos-sz-mirrorhwov.bilivideo.com" or "cn-hk-eq-bcache-01.bilivideo.com",
             _ => false,
         };
-    }
 
     private static bool IsDomain(string host, string domain)
         => host.Equals(domain, StringComparison.OrdinalIgnoreCase)

@@ -86,11 +86,6 @@ internal sealed partial class LiveMediaSourceResolver(
     internal int SelectedQuality => ResolveSelectedQuality();
 
     /// <summary>
-    /// Gets 当前线路偏好（首选地址域名）；仅在内存中保留，不落盘.
-    /// </summary>
-    internal string? PreferredLineKey => _preferredLineKey;
-
-    /// <summary>
     /// Gets 是否有进行中的刷新请求（关闭/换房会取消它）.
     /// </summary>
     internal bool IsRefreshPending => _refreshCts is not null;

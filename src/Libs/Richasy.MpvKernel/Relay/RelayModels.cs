@@ -185,21 +185,9 @@ public readonly record struct RelayStreamStatistics(
     /// <summary>The greatest exclusive byte offset delivered to the player, in player-file coordinates.</summary>
     public long ForwardBytes { get; init; }
 
-    /// <summary>The corresponding original-file offset; null while delivery remains inside the rewritten head.</summary>
-    public long? ForwardUpstreamOffset { get; init; }
-
     /// <summary>UTC time upstream data was last received; null before any upstream body byte arrived.</summary>
     public DateTimeOffset? LastByteReceivedAt { get; init; }
 
-    /// <summary>UTC time data, including memory data, was last delivered to the player.</summary>
-    public DateTimeOffset? LastDeliveredAt { get; init; }
-
-    /// <summary>The delivery rate including memory, over the same window as BytesPerSecond.</summary>
-    public double DeliveredBytesPerSecond { get; init; }
-
     /// <summary>The latest achieved throughput observation from the current upstream node.</summary>
     public RelayThroughputObservation? ThroughputObservation { get; init; }
-
-    /// <summary>Immutable delivery intervals for this registration; null when no coverage is available.</summary>
-    public RelayDeliveryCoverage? DeliveryCoverage { get; init; }
 }

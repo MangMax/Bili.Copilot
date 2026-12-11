@@ -36,7 +36,7 @@ public sealed class SponsorBlockSegmentCache
     /// <returns>命中有效缓存时返回 <c>true</c>.</returns>
     public bool TryGet(string bvid, string cid, DateTimeOffset now, out IReadOnlyList<SponsorBlockSegment> segments)
     {
-        segments = Array.Empty<SponsorBlockSegment>();
+        segments = [];
         var key = CreateKey(bvid, cid);
 
         lock (_lock)
@@ -86,19 +86,6 @@ public sealed class SponsorBlockSegmentCache
             }
 
             _entries[key] = new CacheEntry(segments, now);
-        }
-    }
-
-    /// <summary>
-    /// 清空缓存.
-    /// </summary>
-    public void Clear()
-    {
-        lock (_lock)
-        {
-            _entries.Clear();
-            _insertionOrder.Clear();
-            _orderNodes.Clear();
         }
     }
 

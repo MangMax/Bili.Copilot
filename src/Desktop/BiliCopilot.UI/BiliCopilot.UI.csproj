@@ -158,7 +158,6 @@
     <None Remove="Controls\Components\PersonalVideoMomentPresenter.xaml" />
     <None Remove="Controls\Components\PlayerEpisodePresenter.xaml" />
     <None Remove="Controls\Components\PlayerSeasonPresenter.xaml" />
-    <None Remove="Controls\Components\ShimmerLayout\ShimmerLayout.xaml" />
     <None Remove="Controls\Components\TimelineSeasonPresenter.xaml" />
     <None Remove="Controls\Components\TopNavigationItem.xaml" />
     <None Remove="Controls\Components\UserCardControl.xaml" />
@@ -1414,9 +1413,6 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Update="Styles\TrayResources.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-    <Page Update="Controls\Components\ShimmerLayout\ShimmerLayout.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Update="Controls\Settings\DownloadSettingControl.xaml">

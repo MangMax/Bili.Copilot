@@ -25,7 +25,6 @@ public sealed partial class PlayerViewModel
     private TimeSpan _adaptiveNodeSettleUntil;
     private bool _adaptiveHasLoadedOnce;
     private Task _adaptiveSwitchWork = Task.CompletedTask;
-    private AdaptiveQualityReason _adaptiveSwitchReason;
     private bool _seamlessVideoActive;
     private int _seamlessRetries;
     private AdaptiveDeviceWindow _adaptiveDeviceWindow = new();
@@ -47,7 +46,6 @@ public sealed partial class PlayerViewModel
         _adaptiveNodeSettleUntil = default;
         _adaptiveHasLoadedOnce = false;
         _adaptiveSwitchWork = Task.CompletedTask;
-        _adaptiveSwitchReason = AdaptiveQualityReason.None;
         _seamlessVideoActive = false;
         _seamlessRetries = 0;
         _adaptiveDeviceWindow = new();
@@ -187,7 +185,7 @@ public sealed partial class PlayerViewModel
         }
 
         AdaptiveQualityDiagnostics.LogDecision(logger, decision);
-        ExecuteAdaptiveSwitch(decision, candidates);
+        ExecuteAdaptiveSwitch(decision);
     }
 
     /// <summary>
@@ -195,7 +193,7 @@ public sealed partial class PlayerViewModel
     /// 不整源重载、不清缓存）；结果按纯策略分类——提交/忽略/稍后重试/降级重载。
     /// HDR/杜比视界/杜比/Hi-Res 受限目标或受限额定，一律传统重载。
     /// </summary>
-    private void ExecuteAdaptiveSwitch(AdaptiveQualityDecision decision, IReadOnlyList<AdaptiveQualityCandidate> candidates)
+    private void ExecuteAdaptiveSwitch(AdaptiveQualityDecision decision)
     {
         if (!IsSessionCurrent() || _sourceResolver is not IAdaptiveQualityResolver adaptive
             || Player is not { } player)
@@ -203,14 +201,13 @@ public sealed partial class PlayerViewModel
             return;
         }
 
-        _adaptiveSwitchReason = decision.Reason;
         var isCurrent = CapturePlaybackValidity();
         var version = Interlocked.Read(ref _networkEpoch);
         var work = RunAdaptiveSwitchAsync(decision, adaptive, player, isCurrent, version);
-        _adaptiveSwitchWork = ObserveAdaptiveSwitchAsync(work, decision, isCurrent, version);
+        _adaptiveSwitchWork = ObserveAdaptiveSwitchAsync(work, isCurrent, version);
     }
 
-    private async Task ObserveAdaptiveSwitchAsync(Task work, AdaptiveQualityDecision decision, Func<bool> isCurrent, long version)
+    private async Task ObserveAdaptiveSwitchAsync(Task work, Func<bool> isCurrent, long version)
     {
         try
         {
@@ -272,7 +269,7 @@ public sealed partial class PlayerViewModel
             }
 
             var stablePlayback = player.IsPlaybackInitialized && player.PlaybackState != Richasy.MpvKernel.Core.Enums.MpvPlayerState.Paused;
-            var action = SeamlessSwitchPolicy.Decide(result, true, _seamlessRetries, stablePlayback);
+            var action = SeamlessSwitchPolicy.Decide(result, _seamlessRetries, stablePlayback);
             switch (action)
             {
                 case SeamlessSwitchAction.Commit:
@@ -289,7 +286,7 @@ public sealed partial class PlayerViewModel
                     break;
                 case SeamlessSwitchAction.Reload:
                     _seamlessRetries = 0;
-                    if (SeamlessSwitchPolicy.ShouldDeferUpgrade(result, action, silent: true, video: true, decision.FromQuality, decision.ToQuality))
+                    if (SeamlessSwitchPolicy.ShouldDeferUpgrade(result, action, decision.FromQuality, decision.ToQuality))
                     {
                         DeferAdaptiveUpgrade(decision, result);
                         break;
@@ -323,7 +320,7 @@ public sealed partial class PlayerViewModel
         _failover.OnStreamsChanged(NetworkNow);
         if (decision.FromQuality != decision.ToQuality)
         {
-            _adaptiveQuality.OnSelectionCompleted(NetworkNow, decision.FromQuality, decision.ToQuality, _adaptiveSwitchReason);
+            _adaptiveQuality.OnSelectionCompleted(NetworkNow, decision.FromQuality, decision.ToQuality, decision.Reason);
         }
 
         SyncQualitySelectionMarker(decision.ToQuality);

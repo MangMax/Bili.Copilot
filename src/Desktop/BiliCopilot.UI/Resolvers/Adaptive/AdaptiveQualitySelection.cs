@@ -73,9 +73,7 @@ internal static class AdaptiveQualitySelection
                 format.Quality,
                 stream.Bandwidth,
                 format.Quality == AdaptiveQualityThresholds.HdrQuality,
-                format.Quality == AdaptiveQualityThresholds.DolbyVisionQuality
-                    || stream.Codecs.Contains("dvh1", StringComparison.OrdinalIgnoreCase)
-                    || stream.Codecs.Contains("dvhe", StringComparison.OrdinalIgnoreCase),
+                format.Quality == AdaptiveQualityThresholds.DolbyVisionQuality || IsDolbyVisionCodec(stream.Codecs),
                 stream.Width >= AdaptiveQualityThresholds.EightKWidth || stream.Height >= AdaptiveQualityThresholds.EightKHeight,
                 stream.Width,
                 stream.Height,
@@ -123,8 +121,7 @@ internal static class AdaptiveQualitySelection
         return fallback;
     }
 
-    /// <summary>解析「30.303」或「16000/672」形式的帧率，解析失败为 0。</summary>
-    public static double ParseFrameRate(string? value)
+    private static double ParseFrameRate(string? value)
     {
         var parts = value?.Split('/');
         if (parts is null || parts.Length > 2 || !double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var numerator))
@@ -142,8 +139,7 @@ internal static class AdaptiveQualitySelection
         return double.IsFinite(rate) && rate > 0 ? rate : 0;
     }
 
-    /// <summary>把编码串或编码 Id 归一为 avc/hevc/av1，识别不了为空串。</summary>
-    public static string NormalizeCodec(string? value)
+    private static string NormalizeCodec(string? value)
         => value == "13" || value?.Contains("av01", StringComparison.OrdinalIgnoreCase) == true || value?.Contains("av1", StringComparison.OrdinalIgnoreCase) == true ? "av1"
         : value?.Contains("hev", StringComparison.OrdinalIgnoreCase) == true || value?.Contains("hvc", StringComparison.OrdinalIgnoreCase) == true
             || value == "12" || value?.Contains("265", StringComparison.OrdinalIgnoreCase) == true ? "hevc"
@@ -160,46 +156,37 @@ internal static class AdaptiveQualitySelection
     /// 起始下标指向当前在用项；分片索引缺失或地址不支持中转的目标在内核侧自然落空。
     /// HDR/杜比/Hi-Res 标记为受限，内核将直接拒绝无缝切换，由应用走传统重载。
     /// </summary>
-    public static MpvSeamlessTarget? BuildSeamlessTarget(
+    public static MpvSeamlessTarget BuildSeamlessTarget(
         DashSegmentInformation segment,
         IReadOnlyList<RelayUpstream> upstreams,
         int current,
         IReadOnlyDictionary<string, string> headers,
         string? title,
         MpvSeamlessRestrictions restrictions)
-    {
-        if (upstreams.Count == 0)
-        {
-            return null;
-        }
-
-        return new()
+        => new()
         {
             Upstreams = upstreams,
             Current = current,
-            Headers = new Dictionary<string, string>(headers, StringComparer.OrdinalIgnoreCase),
+            Headers = headers,
             Initialization = DashByteRange.TryParse(segment.Initialization, out var initialization) ? initialization : null,
             IndexRange = DashByteRange.TryParse(segment.IndexRange, out var indexRange) ? indexRange : null,
             Title = title,
             Restrictions = restrictions,
         };
-    }
 
     /// <summary>
     /// 无感切换的格式限制：HDR（含 qn125）/杜比视界与杜比音效（qn126、dvh1/dvhe、杜比音轨）
     /// /Hi-Res 无损音轨不在无感范围。点播接口以 qn 标出 HDR 与杜比视界，不看 EOTF。
     /// </summary>
-    public static MpvSeamlessRestrictions GetRestrictions(int quality, bool isHdr, bool isDolbyAudio, bool isHiResAudio, string? codecs)
+    public static MpvSeamlessRestrictions GetRestrictions(int quality, bool isDolbyAudio, bool isHiResAudio, string? codecs)
     {
         var restrictions = MpvSeamlessRestrictions.None;
-        if (isHdr || quality == AdaptiveQualityThresholds.HdrQuality)
+        if (quality == AdaptiveQualityThresholds.HdrQuality)
         {
             restrictions |= MpvSeamlessRestrictions.Hdr;
         }
 
-        if (quality == AdaptiveQualityThresholds.DolbyVisionQuality || isDolbyAudio
-            || codecs?.Contains("dvh1", StringComparison.OrdinalIgnoreCase) == true
-            || codecs?.Contains("dvhe", StringComparison.OrdinalIgnoreCase) == true)
+        if (quality == AdaptiveQualityThresholds.DolbyVisionQuality || isDolbyAudio || IsDolbyVisionCodec(codecs))
         {
             restrictions |= MpvSeamlessRestrictions.Dolby;
         }
@@ -211,4 +198,8 @@ internal static class AdaptiveQualitySelection
 
         return restrictions;
     }
+
+    private static bool IsDolbyVisionCodec(string? codecs)
+        => codecs?.Contains("dvh1", StringComparison.OrdinalIgnoreCase) == true
+            || codecs?.Contains("dvhe", StringComparison.OrdinalIgnoreCase) == true;
 }

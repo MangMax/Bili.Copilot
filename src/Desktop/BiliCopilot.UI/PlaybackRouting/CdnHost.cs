@@ -11,11 +11,6 @@ namespace BiliCopilot.UI.PlaybackRouting;
 internal static partial class CdnHost
 {
     /// <summary>
-    /// The category that stands for "no stream" in logs.
-    /// </summary>
-    public const string NoCategory = "n/a";
-
-    /// <summary>
     /// The kind of node behind a URL, with region, carrier and node numbers removed, so that it
     /// can be logged. The same kind is shared by every user of that CDN.
     /// </summary>
@@ -23,7 +18,7 @@ internal static partial class CdnHost
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
         {
-            return NoCategory;
+            return "n/a";
         }
 
         var host = uri.Host.ToLowerInvariant();

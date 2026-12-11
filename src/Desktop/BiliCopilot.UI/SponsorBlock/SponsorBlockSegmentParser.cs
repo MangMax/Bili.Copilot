@@ -71,7 +71,7 @@ public static class SponsorBlockSegmentParser
             }
 
             segments.Add(new SponsorBlockSegment(
-                SponsorBlockCategoryParser.Parse(item.Category),
+                SponsorBlockCategoryCatalog.FromApiName(item.Category),
                 start,
                 end,
                 item.Uuid));

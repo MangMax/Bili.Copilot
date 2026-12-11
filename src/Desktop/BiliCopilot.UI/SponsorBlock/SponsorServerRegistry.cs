@@ -337,7 +337,7 @@ public sealed class SponsorServerRegistry
                 return false;
             }
 
-            _snapshot = candidate with { UpdatedUtc = candidate.UpdatedUtc ?? _clock.GetUtcNow() };
+            _snapshot = candidate;
             _failedUntil.Clear();
         }
 

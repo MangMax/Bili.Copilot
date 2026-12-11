@@ -549,15 +549,10 @@ internal abstract class MediaSourceResolverBase : IMpvMediaSourceResolver
             ["User-Agent"] = InternalHttpExtensions.VideoUserAgent,
         };
         var audioId = _playbackInfo?.Audios?.Max(p => Convert.ToInt32(p.Id)) ?? 0;
-        var restrictions = AdaptiveQualitySelection.GetRestrictions(quality, isHdr: false,
+        var restrictions = AdaptiveQualitySelection.GetRestrictions(quality,
             AdaptiveQualitySelection.IsDolbyAudioId(audioId), AdaptiveQualitySelection.IsHiResAudioId(audioId), segment.Codecs);
         var target = AdaptiveQualitySelection.BuildSeamlessTarget(segment, selection.Upstreams, selection.Current, headers,
             MediaTitle, restrictions);
-        if (target is null)
-        {
-            return null;
-        }
-
         _seamlessCache = (quality, segment, selection.Candidates);
         return target;
     }

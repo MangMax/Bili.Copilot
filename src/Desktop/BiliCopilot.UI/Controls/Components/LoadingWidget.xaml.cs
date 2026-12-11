@@ -15,12 +15,6 @@ public sealed partial class LoadingWidget : UserControl
     public static readonly DependencyProperty TextBorderStyleProperty =
         DependencyProperty.Register(nameof(TextBorderStyle), typeof(Style), typeof(LoadingWidget), new PropertyMetadata(null));
 
-    /// <summary>
-    /// <see cref="IsAnimationActive"/> 的依赖属性.
-    /// </summary>
-    public static readonly DependencyProperty IsAnimationActiveProperty =
-        DependencyProperty.Register(nameof(IsAnimationActive), typeof(bool), typeof(LoadingWidget), new PropertyMetadata(default));
-
     private long? _visibilityCallbackToken;
 
     /// <summary>Initializes a new instance of the <see cref="LoadingWidget"/> class.</summary>
@@ -43,16 +37,6 @@ public sealed partial class LoadingWidget : UserControl
     {
         get => (Style?)GetValue(TextBorderStyleProperty);
         set => SetValue(TextBorderStyleProperty, value);
-    }
-
-    /// <summary>
-    /// 进度环动画是否激活：仅当控件可见且已加载时为真。
-    /// 隐藏/卸载时无限循环动画必须停止，避免空转占用合成线程.
-    /// </summary>
-    public bool IsAnimationActive
-    {
-        get => (bool)GetValue(IsAnimationActiveProperty);
-        private set => SetValue(IsAnimationActiveProperty, value);
     }
 
     private void OnLoaded(object sender, RoutedEventArgs args)
@@ -80,5 +64,5 @@ public sealed partial class LoadingWidget : UserControl
         => UpdateAnimationState();
 
     private void UpdateAnimationState()
-        => IsAnimationActive = IsLoaded && Visibility == Visibility.Visible;
+        => Ring.IsActive = IsLoaded && Visibility == Visibility.Visible;
 }
