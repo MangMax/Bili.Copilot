@@ -32,6 +32,7 @@ public sealed partial class PlayerWindow : IAsyncDisposable
     private bool _xamlSourceDisposed;
     private bool _isFirstActivated = true;
     private Action<bool> _activeChangedAction;
+    private int _activationEventVersion;
 
     public PlayerWindow()
     {
@@ -415,9 +416,19 @@ public sealed partial class PlayerWindow : IAsyncDisposable
 
     private async void OnInputActivationChanged(InputActivationListener sender, InputActivationListenerActivationChangedEventArgs args)
     {
+        var version = Interlocked.Increment(ref _activationEventVersion);
         // 延迟处理，避免打断正常的用户操作.
         await Task.Delay(400);
         if (IsClosed || IsDisposed)
+        {
+            return;
+        }
+
+        // 竞态防线：快速连续的激活/失活事件会各带一个 400ms 延迟并发悬挂，
+        // 完成顺序未必是事件顺序——若失活的写入后落地，IsWindowDeactivated 永久卡真，
+        // 透明遮罩矩形将吞掉视频区全部指针输入（键盘仍活的输入死区）。
+        // 只允许最新一次事件落地；过期事件直接丢弃。
+        if (version != Volatile.Read(ref _activationEventVersion))
         {
             return;
         }

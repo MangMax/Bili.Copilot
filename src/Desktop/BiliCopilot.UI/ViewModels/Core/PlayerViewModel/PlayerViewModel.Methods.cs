@@ -1120,8 +1120,39 @@ public sealed partial class PlayerViewModel
         }
     }
 
+    // 右方向键的实际键态是权威：事件到达时它已经松开，说明某次 KeyUp 被吞掉了，
+    // 滞留的长按状态（以及倍速）必须在这里结清，而不是指望下一个未必到达的 KeyUp。
+    // 当前事件本身就是右方向键时跳过：正常按下/抬起序列由既有路径处理，不能提前对账。
+    private void ReconcileRightKeyState(Windows.System.VirtualKey currentKey)
+    {
+        if (!_isRightKeyDown || currentKey == Windows.System.VirtualKey.Right)
+        {
+            return;
+        }
+
+        var state = InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Right);
+        if ((state & Windows.UI.Core.CoreVirtualKeyStates.Down) == Windows.UI.Core.CoreVirtualKeyStates.Down)
+        {
+            return;
+        }
+
+        _rightKeyLongPressTimer?.Stop();
+        if (_isRightKeyTripleSpeed)
+        {
+            _isRightKeyTripleSpeed = false;
+            RestoreSpeedCommand.Execute(default);
+        }
+
+        _isRightKeyDown = false;
+    }
+
     private void OnWindowKeyDown(InputKeyboardSource sender, KeyEventArgs args)
     {
+        // KeyUp 可能永远到不了（按键期间窗口失焦、长按中点开弹幕输入框、弹层开合等），
+        // 此后右方向键永久失效。长按状态机不能靠事件计数：任何按键事件到达时，
+        // 只要右方向键实际已松开，就按 KeyUp 的收尾语义先结清状态。
+        ReconcileRightKeyState(args.VirtualKey);
+
         if (IsControlsVisible || IsPopupVisible || IsExtraPanelVisible || Window?.IsTextInputFocused == true)
         {
             return;
@@ -1148,6 +1179,9 @@ public sealed partial class PlayerViewModel
 
     private async void OnWindowKeyUp(InputKeyboardSource sender, KeyEventArgs args)
     {
+        // 当前事件的 KeyUp 本身就是收尾信号，不能提前对账吞掉它。
+        ReconcileRightKeyState(args.VirtualKey);
+
         if (IsPopupVisible || IsExtraPanelVisible || Window?.IsTextInputFocused == true)
         {
             return;
@@ -1173,7 +1207,10 @@ public sealed partial class PlayerViewModel
             return;
         }
 
-        if (Player is null || Player.PlaybackState == MpvPlayerState.Idle || Player.PlaybackState == MpvPlayerState.End)
+        // End/Idle 不做整门阻断：停止态的正确语义都在命令层——空格重播（IsStopped→ReplayAsync）、
+        // 左方向键回 seek 即恢复播放、长暂停断流走 loadfile 回填。键盘若在此一律吞掉，
+        // 视频播完或断流之后用户没有任何键盘恢复路径，只能看着黑屏。
+        if (Player is null)
         {
             return;
         }
