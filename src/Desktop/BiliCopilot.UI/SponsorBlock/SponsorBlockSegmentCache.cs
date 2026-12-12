@@ -8,10 +8,8 @@ namespace BiliCopilot.UI.SponsorBlock;
 public sealed class SponsorBlockSegmentCache
 {
     private const int DefaultCapacity = 200;
-    private readonly Dictionary<string, CacheEntry> _entries = new(StringComparer.Ordinal);
-    private readonly LinkedList<string> _insertionOrder = new();
-    private readonly Dictionary<string, LinkedListNode<string>> _orderNodes = new(StringComparer.Ordinal);
-    private readonly object _lock = new();
+    private readonly OrderedDictionary<(string Bvid, string Cid), CacheEntry> _entries = new();
+    private readonly Lock _lock = new();
     private readonly TimeSpan _timeToLive;
     private readonly int _capacity;
 
@@ -37,7 +35,7 @@ public sealed class SponsorBlockSegmentCache
     public bool TryGet(string bvid, string cid, DateTimeOffset now, out IReadOnlyList<SponsorBlockSegment> segments)
     {
         segments = [];
-        var key = CreateKey(bvid, cid);
+        var key = (bvid, cid);
 
         lock (_lock)
         {
@@ -48,10 +46,7 @@ public sealed class SponsorBlockSegmentCache
 
             if (now - entry.CreatedAt >= _timeToLive)
             {
-                // 过期条目必须同时从插入队列移除，否则重新写入会产生重复队列项，
-                // 后续淘汰可能按重复项删掉仍然有效的新条目.
-                _ = _entries.Remove(key);
-                RemoveFromOrder(key);
+                _entries.Remove(key);
                 return false;
             }
 
@@ -69,34 +64,25 @@ public sealed class SponsorBlockSegmentCache
     /// <param name="now">当前时间.</param>
     public void Set(string bvid, string cid, IReadOnlyList<SponsorBlockSegment> segments, DateTimeOffset now)
     {
-        var key = CreateKey(bvid, cid);
+        var key = (bvid, cid);
 
         lock (_lock)
         {
-            if (!_entries.ContainsKey(key))
-            {
-                while (_entries.Count >= _capacity && _insertionOrder.First is { } oldest)
-                {
-                    _insertionOrder.RemoveFirst();
-                    _ = _orderNodes.Remove(oldest.Value);
-                    _ = _entries.Remove(oldest.Value);
-                }
-
-                _orderNodes[key] = _insertionOrder.AddLast(key);
-            }
-
+            // 覆盖已有分 P 时保留原插入顺序，只有新条目会触发淘汰。
             _entries[key] = new CacheEntry(segments, now);
+            if (_entries.Count > _capacity)
+            {
+                _entries.RemoveAt(0);
+            }
         }
     }
 
-    private static string CreateKey(string bvid, string cid)
-        => $"{bvid}\u001f{cid}";
-
-    private void RemoveFromOrder(string key)
+    /// <summary>清空缓存。</summary>
+    public void Clear()
     {
-        if (_orderNodes.Remove(key, out var node))
+        lock (_lock)
         {
-            _insertionOrder.Remove(node);
+            _entries.Clear();
         }
     }
 

@@ -337,7 +337,7 @@ public sealed class SponsorServerRegistry
                 return false;
             }
 
-            _snapshot = candidate;
+            _snapshot = candidate with { UpdatedUtc = candidate.UpdatedUtc ?? _clock.GetUtcNow() };
             _failedUntil.Clear();
         }
 
@@ -537,43 +537,37 @@ public sealed class SponsorServerRegistry
             }
         }
 
-        // 1. 优先尝试官方 HTTPS 节点的 /api/ota，OTA 永不走明文 HTTP.
-        var httpsNodes = GetReadCandidates(customServerAddress: null, allowHttpMirrorFallback: false);
-        foreach (var node in httpsNodes)
+        foreach (var node in GetReadCandidates(customServerAddress: null, allowHttpMirrorFallback: false))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var otaUri = new Uri(node, "api/ota");
-            var bytes = await TryFetchOtaBytesAsync(httpClient, otaUri, cancellationToken).ConfigureAwait(false);
-            if (bytes is not null && TryParseOtaPayload(bytes, out var parsed) && parsed is not null)
+            if (await TryUpdateAsync(new Uri(node, "api/ota"), "official-ota").ConfigureAwait(false) is { } result)
             {
-                var updated = TryApplySnapshot(parsed);
-                lock (_gate)
-                {
-                    _lastAutoSuccessUtc = _clock.GetUtcNow();
-                }
-
-                return new SponsorOtaRefreshResult(updated, true, CurrentSnapshot.Version, "official-ota", updated ? "Updated" : "UpToDate");
+                return result;
             }
         }
 
-        // 2. 官方节点全部失联时，退回上游仓库快照（jsDelivr 加密 CDN）.
-        if (allowFallbackSnapshot)
+        if (allowFallbackSnapshot && await TryUpdateAsync(UpstreamOtaFallbackUri, "upstream-snapshot").ConfigureAwait(false) is { } fallback)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var bytes = await TryFetchOtaBytesAsync(httpClient, UpstreamOtaFallbackUri, cancellationToken).ConfigureAwait(false);
-            if (bytes is not null && TryParseOtaPayload(bytes, out var parsed) && parsed is not null)
-            {
-                var updated = TryApplySnapshot(parsed);
-                lock (_gate)
-                {
-                    _lastAutoSuccessUtc = _clock.GetUtcNow();
-                }
-
-                return new SponsorOtaRefreshResult(updated, true, CurrentSnapshot.Version, "upstream-snapshot", updated ? "Updated" : "UpToDate");
-            }
+            return fallback;
         }
 
         return new SponsorOtaRefreshResult(false, false, CurrentSnapshot.Version, "none", "Unreachable");
+
+        async Task<SponsorOtaRefreshResult?> TryUpdateAsync(Uri uri, string source)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var bytes = await TryFetchOtaBytesAsync(httpClient, uri, cancellationToken).ConfigureAwait(false);
+            if (bytes is null || !TryParseOtaPayload(bytes, out var parsed) || parsed is null)
+            {
+                return null;
+            }
+
+            var updated = TryApplySnapshot(parsed);
+            lock (_gate)
+            {
+                _lastAutoSuccessUtc = _clock.GetUtcNow();
+                return new SponsorOtaRefreshResult(updated, true, _snapshot.Version, source, updated ? "Updated" : "UpToDate");
+            }
+        }
     }
 
     private static async Task<byte[]?> TryFetchOtaBytesAsync(HttpClient http, Uri uri, CancellationToken cancellationToken)

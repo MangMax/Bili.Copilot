@@ -284,7 +284,8 @@ public class SponsorServerRegistryTests
     [Fact]
     public void ApplySnapshot_HigherVersion_AppliesAndClearsCooldowns()
     {
-        var registry = new SponsorServerRegistry();
+        var clock = new FakeTimeProvider();
+        var registry = new SponsorServerRegistry(clock);
         registry.MarkNodeFailed(Primary);
         Assert.NotEmpty(registry.GetCooledNodeAddresses());
 
@@ -296,6 +297,7 @@ public class SponsorServerRegistryTests
         Assert.Equal(new Uri("https://node-a.example.com/"), candidates[0]);
         Assert.Equal(new Uri("https://node-b.example.com/"), candidates[1]);
         Assert.Equal(2, registry.CurrentSnapshot.Version);
+        Assert.Equal(clock.GetUtcNow(), registry.CurrentSnapshot.UpdatedUtc);
     }
 
     [Fact]

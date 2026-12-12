@@ -26,6 +26,9 @@ public sealed class SponsorBlockSegment(
     /// </summary>
     public double End { get; } = end;
 
+    /// <summary>片段时长（秒）。</summary>
+    public double Duration => End - Start;
+
     /// <summary>
     /// 片段唯一标识.
     /// </summary>

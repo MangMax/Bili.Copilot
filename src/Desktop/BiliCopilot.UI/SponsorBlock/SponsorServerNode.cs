@@ -21,7 +21,8 @@ public sealed record SponsorServerNode(string Id, Uri Address, string Kind)
 /// </summary>
 /// <param name="Version">清单版本.</param>
 /// <param name="Nodes">节点列表.</param>
-public sealed record SponsorServerSnapshot(int Version, IReadOnlyList<SponsorServerNode> Nodes);
+/// <param name="UpdatedUtc">最近一次应用该清单的时间.</param>
+public sealed record SponsorServerSnapshot(int Version, IReadOnlyList<SponsorServerNode> Nodes, DateTimeOffset? UpdatedUtc = null);
 
 /// <summary>
 /// 空降助手服务器使用选项：自定义服务器地址与是否允许只读回退官方 HTTP 镜像.
