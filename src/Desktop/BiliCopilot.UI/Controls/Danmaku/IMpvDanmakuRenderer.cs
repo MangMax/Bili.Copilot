@@ -8,7 +8,7 @@ namespace BiliCopilot.UI.Controls.Danmaku;
 /// queued inside the implementation. Kept interface-shaped so the headless panel
 /// tests can substitute a recording double without the mpv kernel types.
 /// </summary>
-internal interface IMpvDanmakuRenderer
+internal interface IMpvDanmakuRenderer : IAsyncDisposable
 {
     /// <summary>Gets a value indicating whether asynchronous disposal finished.</summary>
     bool IsDisposed { get; }
@@ -16,8 +16,8 @@ internal interface IMpvDanmakuRenderer
     /// <summary>Replaces the timeline item pool and rebuilds immediately.</summary>
     void SetItems(MpvAssDanmakuItem[] items);
 
-    /// <summary>Signals that a file is loaded and rebuilds; optionally refreshes geometry.</summary>
-    void NotifyReady(bool refreshGeometry = false);
+    /// <summary>Signals that a file is loaded and rebuilds.</summary>
+    void NotifyReady();
 
     /// <summary>Applies a style snapshot with debounced rebuilding.</summary>
     void SetStyle(MpvAssDanmakuStyle style, int delay = 300);
@@ -35,8 +35,5 @@ internal interface IMpvDanmakuRenderer
     void Clear();
 
     /// <summary>Drains pending native work before a media transition.</summary>
-    System.Threading.Tasks.Task SuspendAsync();
-
-    /// <summary>Drains pending native work and releases the track and cache.</summary>
-    System.Threading.Tasks.ValueTask DisposeAsync();
+    Task SuspendAsync();
 }

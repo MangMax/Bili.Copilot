@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Richasy.BiliKernel.Bili.Search;
 using Richasy.BiliKernel.Bili.User;
+using Richasy.BiliKernel.Models;
 using Richasy.BiliKernel.Models.User;
 using Richasy.WinUIKernel.Share.Base;
 using Richasy.WinUIKernel.Share.ViewModels;
@@ -28,6 +29,13 @@ public sealed partial class UserSpacePageViewModel : ViewModelBase
     private const int HomeMomentPreviewCount = 6;
 
     private ObservableCollection<MomentItemViewModel>? _momentItems;
+    private bool _initialLoadsPending;
+    private bool _relationPending;
+    private bool _resumeMoments;
+    private bool _resumeVideos;
+    private UserSpaceTabViewModel? _interruptedSubmission;
+    private int _commentNavigationGeneration;
+    private CommentTargetType? _commentType;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="UserSpacePageViewModel"/> class.
@@ -79,6 +87,20 @@ public sealed partial class UserSpacePageViewModel : ViewModelBase
             return false;
         }
 
+        IsUserInformationLoading = false;
+        _resumeMoments |= MomentSection?.IsInitialLoading == true;
+        _resumeVideos |= VideoFeed.IsInitialLoading;
+        if (IsSubmissionTab && SelectedSubmissionTab?.Kind switch
+        {
+            UserSpaceTabKind.Articles => ArticleFeed.IsInitialLoading,
+            UserSpaceTabKind.Audio => AudioFeed.IsInitialLoading,
+            UserSpaceTabKind.Collections => CollectionFeed.IsInitialLoading,
+            _ => false,
+        })
+        {
+            _interruptedSubmission = SelectedSubmissionTab;
+        }
+
         CancelAndDispose(cancellation);
 
         // 该页面代次同时拥有动态分区、投稿分页与搜索模块的在途加载。
@@ -100,26 +122,38 @@ public sealed partial class UserSpacePageViewModel : ViewModelBase
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task InitializeAsync(UserProfile profile)
+    private Task InitializeAsync(UserProfile profile)
+        => InitializeForNavigationAsync(profile, null);
+
+    internal async Task InitializeForNavigationAsync(UserProfile profile, bool? originVip, Func<Task>? waitForFirstFrame = null)
     {
         // 用户空间是参数化页面、视图模型是单例：每收到一个新的用户参数就开启新的加载代次，
         // 并取消上一代的在途请求，保证旧目标的响应不会落到新目标的页面上。
         var (generation, cancellation) = BeginLoad();
         var userId = profile.Id;
         _profile = profile;
+        _originVip = originVip;
+        _initialLoadsPending = true;
+        _relationPending = true;
+        _resumeMoments = false;
+        _resumeVideos = false;
+        _interruptedSubmission = null;
 
         // 页头头像由导航参数驱动，必须立即通知，不能等用户卡片数据返回.
-        OnPropertyChanged(nameof(AvatarUri));
+        AvatarUri = profile.Avatar?.Uri;
 
         // 关注态与用户卡片都属于当前目标：新目标开始时先同步清空，
         // 避免上一目标的值一直显示到本次关系请求返回。
         Card = default;
+        OnPropertyChanged(nameof(IsAvatarVip));
         IsUserInformationLoading = false;
         HasUserInformationError = false;
         IsFollowed = false;
         UserName = profile.Name;
 
         // 页面会被缓存复用：上一目标打开的评论浮层不能带到新目标上.
+        _commentNavigationGeneration = generation;
+        _commentType = null;
         IsCommentsOpened = false;
         if (IsSearchMode)
         {
@@ -146,13 +180,12 @@ public sealed partial class UserSpacePageViewModel : ViewModelBase
             MomentSection.PropertyChanged += OnMomentSectionPropertyChanged;
         }
 
-        section.SetShowCommentAction(ShowComment);
+        section.SetShowCommentAction(item => ShowComment(item, generation));
 
         // 重置目标时一并复位动态分区的加载态与代次，上一目标的 IsLoading 不会挡住新目标。
         section.ResetCommand.Execute(profile);
         AttachMomentItems(section.Items);
         SelectedSection = section;
-        section.InitializeCommand.Execute(default);
 
         VideoFeed.ResetCommand.Execute(profile);
         ArticleFeed.ResetCommand.Execute(profile);
@@ -162,17 +195,83 @@ public sealed partial class UserSpacePageViewModel : ViewModelBase
         EnsureTabs();
         SelectMomentFilter(SelectedMomentFilter ?? MomentFilterTabs[0]);
         SelectTab(Tabs[0]);
-        SelectSubmissionTab(SelectedSubmissionTab ?? SubmissionTabs[0]);
 
-        // 主页首屏需要最近投稿，先取第一页；投稿分区打开时直接复用.
-        _ = VideoFeed.LoadItemsCommand.ExecuteAsync(default);
+        // 保持首帧的目标、分区与空列表同步，网络调用和热缓存回填等首帧提交后再开始。
+        if (waitForFirstFrame is not null)
+        {
+            await waitForFirstFrame();
+        }
 
-        await InitializeRelationAsync(generation, userId, cancellation.Token);
+        if (IsCurrentLoad(generation))
+        {
+            await StartPendingLoadsAsync(generation, userId, cancellation.Token);
+        }
+    }
+
+    // 叠层返回仅恢复可见性，不重新 SetParameter。复用已完成的数据、选区和滚动位置。
+    internal async Task ResumeAsync(int generation)
+    {
+        CancellationToken token;
+        lock (_loadLock)
+        {
+            if (generation != _loadGeneration || _loadCancellation is not null || _profile is null)
+            {
+                return;
+            }
+
+            _loadCancellation = new();
+            token = _loadCancellation.Token;
+        }
+
+        if (Card is null && !IsUserInformationLoading)
+        {
+            InitializeUserInformationCommand.Execute(default);
+        }
+
+        await StartPendingLoadsAsync(generation, _profile.Id, token);
+    }
+
+    private async Task StartPendingLoadsAsync(int generation, string userId, CancellationToken token)
+    {
+        var first = _initialLoadsPending;
+        _initialLoadsPending = false;
+        if (first || _resumeMoments)
+        {
+            _resumeMoments = false;
+            MomentSection.InitializeCommand.Execute(default);
+        }
+
+        if (first)
+        {
+            SelectSubmissionTab(SelectedSubmissionTab ?? SubmissionTabs[0]);
+        }
+
+        if ((first && !ShowSubmissionVideos) || _resumeVideos)
+        {
+            _resumeVideos = false;
+            _ = VideoFeed.LoadItemsCommand.ExecuteAsync(default);
+        }
+
+        var interrupted = _interruptedSubmission;
+        _interruptedSubmission = null;
+        if (interrupted is not null && IsSubmissionTab && ReferenceEquals(interrupted, SelectedSubmissionTab))
+        {
+            // 只恢复当前仍选中的首屏请求。复用分区入口的空列表判断，不动分页和已有数据。
+            SelectSubmissionTab(interrupted);
+        }
+
+        if (!_relationPending)
+        {
+            return;
+        }
+
+        await InitializeRelationAsync(generation, userId, token);
         if (!IsCurrentLoad(generation))
         {
             return;
         }
 
+        _relationPending = false;
         Initialized?.Invoke(this, EventArgs.Empty);
     }
 
@@ -583,6 +682,12 @@ public sealed partial class UserSpacePageViewModel : ViewModelBase
                 return;
             }
 
+            if (card?.Profile?.User.Id != userId)
+            {
+                HasUserInformationError = true;
+                return;
+            }
+
             Card ??= card;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -720,16 +825,26 @@ public sealed partial class UserSpacePageViewModel : ViewModelBase
         }
     }
 
-    private void ShowComment(MomentItemViewModel data)
+    private void ShowComment(MomentItemViewModel data, int generation)
     {
         var moment = data.Data;
-        if (CommentModule.Id == moment.CommentId)
+        if (generation != _commentNavigationGeneration
+            || string.IsNullOrWhiteSpace(moment.CommentId)
+            || moment.CommentType is not { } type
+            || type == CommentTargetType.None
+            || !Enum.IsDefined(type))
         {
             return;
         }
 
         IsCommentsOpened = true;
-        CommentModule.Initialize(moment.CommentId, moment.CommentType!.Value, Richasy.BiliKernel.Models.CommentSortType.Hot);
+        if (_commentType == type && CommentModule.Id == moment.CommentId)
+        {
+            return;
+        }
+
+        _commentType = type;
+        CommentModule.Initialize(moment.CommentId, type, CommentSortType.Hot);
         CommentModule.RefreshCommand.Execute(default);
     }
 

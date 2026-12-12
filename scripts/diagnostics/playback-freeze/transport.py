@@ -8,9 +8,9 @@ import ctypes as C
 import hashlib
 import json
 from pathlib import Path
-import re
 import subprocess
 import time
+from analyze import decoded_frames, video_requests
 from repro import Mpv, generate
 
 
@@ -102,12 +102,8 @@ def run(a):
 
 
 def summarize(d):
-    frames = []
-    for e in d['events']:
-        m = re.search(r'pts_time:([0-9.]+).*?checksum:([0-9A-F]+)', e.get('text', ''))
-        if m:
-            frames.append((e['t'], float(m[1]), m[2]))
-    req = [r for r in d['requests'] if r.get('path') == '/video.mp4']
+    frames = decoded_frames(d)
+    req = video_requests(d)
     times = [r['since_first_video'] for r in req]
     return dict(frames=len(frames), last_frame=frames[-1][:2] if frames else None,
                 unique_late=len({f[2] for f in frames if f[1] >= 18}),

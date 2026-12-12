@@ -83,8 +83,6 @@ internal readonly record struct CdnFailoverDecision(
 /// <param name="RequiredRate">
 /// Bytes per second playback takes from the main file at the current speed; 0 when unknown.
 /// </param>
-/// <param name="Position">The playback position in seconds (time-pos).</param>
-/// <param name="Duration">The duration of the media in seconds; 0 when unknown.</param>
 internal readonly record struct PlaybackCacheSample(
     bool UserPaused,
     bool PausedForCache,
@@ -93,9 +91,7 @@ internal readonly record struct PlaybackCacheSample(
     double CacheSeconds,
     long ForwardBytes,
     double DownloadRate,
-    double RequiredRate,
-    double Position,
-    double Duration)
+    double RequiredRate)
 {
     public PlaybackStreamKind? SelectedRelayStalled { get; init; }
     public bool CoreIdle { get; init; }
@@ -263,7 +259,7 @@ internal sealed class CdnFailoverPolicy
     /// <summary>
     /// A seek started. It drops the forward cache, so what follows is no sign of a failing node.
     /// </summary>
-    public void OnSeek(TimeSpan now)
+    public void OnSeek()
     {
         _waitingSince = null;
         _waitStarted = null;
@@ -280,21 +276,11 @@ internal sealed class CdnFailoverPolicy
     }
 
     /// <summary>
-    /// Playback restarted after a load or a seek: data has arrived, and the cache starts over.
-    /// </summary>
-    public void OnPlaybackRestart(TimeSpan now)
-    {
-        _waitingSince = null;
-        _waitStarted = null;
-        _cacheTrend.Clear();
-    }
-
-    /// <summary>
     /// The decision was carried out without loading the file again: the relay reads the stream
     /// from another address, or from URLs that were issued again, and mpv kept its file, its
     /// position and its cache. Observation goes on with the loaded file.
     /// </summary>
-    public void OnSwitchedInPlace(TimeSpan now)
+    public void OnSwitchedInPlace()
     {
         if (_phase != Phase.Switching)
         {

@@ -1,5 +1,7 @@
 ﻿// Copyright (c) Bili Copilot. All rights reserved.
 
+using BiliCopilot.UI.ViewModels.Components;
+using BiliCopilot.UI.ViewModels.Items;
 using BiliCopilot.UI.ViewModels.View;
 using Richasy.WinUIKernel.Share.Base;
 
@@ -18,6 +20,9 @@ public sealed partial class CinemaPage : CinemaPageBase
     /// <inheritdoc/>
     protected override void OnPageLoaded()
         => ViewModel.InitializeCommand.Execute(default);
+
+    public static IEnumerable<IPgcSectionDetailViewModel>? GetHeaderSections(List<EntertainmentIndexViewModel>? sections)
+        => sections;
 }
 
 /// <summary>

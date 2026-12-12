@@ -20,19 +20,21 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition />
             </Grid.ColumnDefinitions>
-            <Grid VerticalAlignment="Top">
-                <controls:BasicCoverImage
+            <Grid x:Name="AvatarGroup" VerticalAlignment="Top" Background="Transparent">
+                <controls:RecommendationCoverImage
                     x:Name="AvatarCover"
                     Width="48"
                     Height="48"
                     CornerRadius="24"
-                    DecodeWidth="100"
+                    IsHitTestVisible="False"
+                    ShowRetryButton="False"
                     Source="{x:Bind ViewModel.Avatar, Mode=OneWay}" />
                 <Image
-                    Width="16"
+                    Width="16" Height="16"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Bottom"
-                    Source="ms-appx:///Assets/vip.png"
+                    IsHitTestVisible="False"
+                    Source="{StaticResource AvatarVipBadge}"
                     Visibility="{x:Bind ViewModel.IsVip, Mode=OneWay}" />
             </Grid>
             <Grid Grid.Column="1" RowSpacing="4">

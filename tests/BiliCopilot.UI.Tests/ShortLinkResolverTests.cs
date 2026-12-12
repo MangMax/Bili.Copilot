@@ -149,25 +149,16 @@ public sealed class ShortLinkResolverTests
         Assert.Equal(ShortLinkOutcome.Superseded, (await waiting)?.Outcome);
     }
 
-    private sealed class StubHandler : HttpMessageHandler
+    private sealed class StubHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> answer) : HttpMessageHandler
     {
-        private readonly Func<HttpRequestMessage, HttpResponseMessage> _sync;
-        private readonly Func<HttpRequestMessage, Task<HttpResponseMessage>>? _async;
-
-        public StubHandler(Func<HttpRequestMessage, HttpResponseMessage> answer) => _sync = answer;
-
-        public StubHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> answer) => _async = answer;
+        public StubHandler(Func<HttpRequestMessage, HttpResponseMessage> respond)
+            : this(request => Task.FromResult(respond(request))) { }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             await Task.Yield();
             cancellationToken.ThrowIfCancellationRequested();
-            if (_async is not null)
-            {
-                return await _async(request).WaitAsync(cancellationToken);
-            }
-
-            return _sync(request);
+            return await answer(request).WaitAsync(cancellationToken);
         }
     }
 }

@@ -32,15 +32,6 @@ public sealed record UpdateSourceProbe(
 /// <summary>
 /// 加速源候选链与选择策略.
 /// </summary>
-/// <remarks>
-/// <para>
-/// 不同端点（检测页 / 资产页 / 下载）可用的镜像并不一致，因此候选链由调用方按端点给出前缀集合。
-/// </para>
-/// <para>
-/// 选择策略：上次成功且本次仍可用者优先（保证续传不换源），否则选实测最快；
-/// 全部失败时返回 null，由调用方回退直连——加速失败绝不阻断。
-/// </para>
-/// </remarks>
 public static class UpdateSourcePolicy
 {
     /// <summary>
@@ -64,27 +55,32 @@ public static class UpdateSourcePolicy
             _ => BuildCandidates(originalUrl, mirrorPrefixes),
         };
 
-    /// <summary>
-    /// 按记忆源、可用源速度、其余候选源排列重试顺序；允许直连时只尝试一次.
-    /// </summary>
-    /// <param name="probes">探测结果.</param>
-    /// <param name="rememberedUrl">可续传的上次源.</param>
-    /// <param name="originalUrl">允许直连时的地址.</param>
-    /// <returns>去重后的候选源顺序.</returns>
+    /// <summary>按预计剩余耗时排序。同速时优先沿用上次成功的源，失败的源仅作兜底。</summary>
     public static IReadOnlyList<string> GetDownloadOrder(
         IReadOnlyList<UpdateSourceProbe> probes,
         string? rememberedUrl,
-        string? originalUrl)
-    {
-        var first = Select(probes, rememberedUrl) ?? originalUrl;
-        return new[] { first }
-            .Concat(probes.Where(probe => probe.Succeeded).OrderBy(probe => probe.ElapsedMs).Select(probe => probe.Url))
+        string? originalUrl,
+        Func<string, long>? partialLength = null)
+        => Rank(probes, rememberedUrl, partialLength)
             .Append(originalUrl)
             .OfType<string>()
             .Concat(probes.Select(probe => probe.Url))
             .Distinct(StringComparer.Ordinal)
             .ToArray();
+
+    private static double RemainingCost(UpdateSourceProbe probe, Func<string, long>? partialLength)
+    {
+        var existing = probe.SupportsRange ? partialLength?.Invoke(probe.Url) ?? 0 : 0;
+        return existing > 0 && existing < probe.TotalBytes
+            ? probe.ElapsedMs * (1d - (double)existing / probe.TotalBytes)
+            : probe.ElapsedMs;
     }
+
+    /// <summary>仅在下载初期持续低于 128 KiB/s 时换源，避免放弃大段已下载内容。</summary>
+    public static bool ShouldSwitchSource(TimeSpan elapsed, long existing, long written, long total)
+        => elapsed >= TimeSpan.FromSeconds(10)
+            && total > 0 && written < total / 20
+            && written - existing < 128 * 1024 * elapsed.TotalSeconds;
 
     /// <summary>
     /// 构造候选地址链：直连在前，镜像按给定顺序依次拼接.
@@ -131,44 +127,14 @@ public static class UpdateSourcePolicy
         return candidates;
     }
 
-    /// <summary>
-    /// 在探测结果中选出本次要用的源.
-    /// </summary>
-    /// <param name="probes">并行探测结果.</param>
-    /// <param name="rememberedUrl">上次成功使用的地址，可为 null.</param>
-    /// <returns>选中的地址；全部失败时返回 null.</returns>
+    private static IEnumerable<string> Rank(
+        IReadOnlyList<UpdateSourceProbe> probes, string? rememberedUrl, Func<string, long>? partialLength)
+        => probes.Where(probe => probe.Succeeded)
+            .OrderBy(probe => RemainingCost(probe, partialLength))
+            .ThenByDescending(probe => probe.Url == rememberedUrl)
+            .Select(probe => probe.Url);
+
+    /// <summary>选出本次首选的可用源。</summary>
     public static string? Select(IReadOnlyList<UpdateSourceProbe>? probes, string? rememberedUrl)
-    {
-        if (probes is null || probes.Count == 0)
-        {
-            return null;
-        }
-
-        if (!string.IsNullOrEmpty(rememberedUrl))
-        {
-            foreach (var probe in probes)
-            {
-                if (probe.Succeeded && string.Equals(probe.Url, rememberedUrl, StringComparison.Ordinal))
-                {
-                    return probe.Url;
-                }
-            }
-        }
-
-        UpdateSourceProbe? fastest = null;
-        foreach (var probe in probes)
-        {
-            if (!probe.Succeeded)
-            {
-                continue;
-            }
-
-            if (fastest is null || probe.ElapsedMs < fastest.ElapsedMs)
-            {
-                fastest = probe;
-            }
-        }
-
-        return fastest?.Url;
-    }
+        => probes is null ? null : Rank(probes, rememberedUrl, null).FirstOrDefault();
 }

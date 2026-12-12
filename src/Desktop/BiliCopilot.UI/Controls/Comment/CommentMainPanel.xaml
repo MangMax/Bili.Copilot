@@ -64,25 +64,28 @@
         <HyperlinkButton
             Margin="16,0"
             HorizontalAlignment="Left"
+            x:Name="BackButton"
+            Click="OnBackClick"
             Command="{x:Bind ViewModel.BackToMainCommand, Mode=OneWay}"
-            Content="{ext:Locale Name=BackToPrevious}"
-            Visibility="{x:Bind ViewModel.SelectedItem, Mode=OneWay, Converter={StaticResource ObjectToVisibilityConverter}}" />
-        <Grid Grid.Row="1" Visibility="{x:Bind ViewModel.SelectedItem, Mode=OneWay, Converter={StaticResource ObjectToVisibilityReverseConverter}}">
+            AutomationProperties.Name="{ext:Locale Name=BackToComments}"
+            Visibility="{x:Bind ViewModel.SelectedItem, Mode=OneWay, Converter={StaticResource ObjectToVisibilityConverter}}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Glyph="{StaticResource IconArrowLeft}" />
+                <TextBlock Text="{ext:Locale Name=BackToComments}" />
+            </StackPanel>
+        </HyperlinkButton>
+        <Grid x:Name="MainList" Grid.Row="1" Visibility="{x:Bind ViewModel.SelectedItem, Mode=OneWay, Converter={StaticResource ObjectToVisibilityReverseConverter}}">
             <controls:IncrementVerticalScrollControl x:Name="View" LoadMoreCommand="{x:Bind ViewModel.LoadItemsCommand, Mode=OneWay}">
                 <controls:IncrementVerticalScrollControl.Element>
                     <StackPanel Margin="0,0,0,12">
-                        <local:CommentItemControl
+                        <local:CommentThreadControl
                             Margin="0,0,0,4"
-                            ShowMoreCommand="{x:Bind ViewModel.TopItem.ShowMoreCommand, Mode=OneWay, FallbackValue={x:Null}}"
-                            ViewModel="{x:Bind ViewModel.TopItem.Data, Mode=OneWay, FallbackValue={x:Null}}"
+                            ViewModel="{x:Bind ViewModel.TopItem, Mode=OneWay}"
                             Visibility="{x:Bind ViewModel.TopItem, Mode=OneWay, Converter={StaticResource ObjectToVisibilityConverter}}" />
                         <repeater:AppRepeater ItemsSource="{x:Bind ViewModel.Comments, Mode=OneWay}">
                             <repeater:AppRepeater.ItemTemplate>
                                 <DataTemplate x:DataType="components1:CommentDetailViewModel">
-                                    <local:CommentItemControl
-                                        Margin="0,2"
-                                        ShowMoreCommand="{x:Bind ShowMoreCommand}"
-                                        ViewModel="{x:Bind Data, Mode=OneTime}" />
+                                    <local:CommentThreadControl Margin="0,2" ViewModel="{x:Bind}" />
                                 </DataTemplate>
                             </repeater:AppRepeater.ItemTemplate>
                         </repeater:AppRepeater>
@@ -112,6 +115,7 @@
             Grid.Row="2"
             Margin="16,0"
             IsEnabled="{x:Bind ViewModel.IsReplying, Mode=OneWay, Converter={StaticResource ObjectToBoolReverseConverter}}"
+            Text="{x:Bind ViewModel.Draft.Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue={x:Null}}"
             ReplyTip="{x:Bind ViewModel.ReplyTarget, Mode=OneWay}"
             ResetSelectedCommand="{x:Bind ViewModel.ResetReplyTargetCommand, Mode=OneWay}"
             SendCommand="{x:Bind ViewModel.SendReplyCommand, Mode=OneWay}"

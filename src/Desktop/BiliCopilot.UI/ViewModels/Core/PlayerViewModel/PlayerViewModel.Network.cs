@@ -264,7 +264,7 @@ public sealed partial class PlayerViewModel
         // seek 上沿先复位重缓冲序列：seek 会清空前向缓存，之后的等待不是节点失败的证据。
         if (sample.Seeking && !_wasSeekingSample)
         {
-            _failover.OnSeek(NetworkNow);
+            _failover.OnSeek();
             _adaptiveQuality.OnDiscontinuity(NetworkNow);
             _adaptiveDeviceWindow.OnDiscontinuity(NetworkNow);
             _adaptiveDeviceStability.Reset();
@@ -290,9 +290,7 @@ public sealed partial class PlayerViewModel
             cacheSeconds,
             forwardBytes,
             relayed?.BytesPerSecond > 0 ? relayed.Value.BytesPerSecond : sample.DownloadRate,
-            mainBandwidth > 0 ? mainBandwidth / 8d * sample.PlaybackRate : 0,
-            sample.Position,
-            sample.Duration)
+            mainBandwidth > 0 ? mainBandwidth / 8d * sample.PlaybackRate : 0)
         {
             CoreIdle = sample.CoreIdle,
             SelectedRelayStalled = DetectSelectedRelayStall(sample),
@@ -501,7 +499,7 @@ public sealed partial class PlayerViewModel
             : player.TrySwitchRelayNode(kind, next.Url));
         if (switched)
         {
-            _failover.OnSwitchedInPlace(NetworkNow);
+            _failover.OnSwitchedInPlace();
             if (logger.IsEnabled(LogLevel.Information))
             {
                 logger.LogInformation(
@@ -578,7 +576,7 @@ public sealed partial class PlayerViewModel
             return;
         }
 
-        _failover.OnSwitchedInPlace(NetworkNow);
+        _failover.OnSwitchedInPlace();
         if (logger.IsEnabled(LogLevel.Information))
         {
             logger.LogInformation("播放网络：重签地址 reason={Reason} attempt={Attempt} mode=relay", reason, decision.Attempt);

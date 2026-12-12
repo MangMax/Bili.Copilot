@@ -36,6 +36,8 @@ internal sealed partial class LiveMediaSourceResolver(
     internal const int DefaultQuality = 400;
 
     private readonly LiveRecoverySequencer _recovery = new();
+    private MediaSnapshot _snapshot;
+    private int? _selectedQuality;
     private LivePlayerView? _view;
     private LiveMediaInformation? _livePlaybackInfo;
     private IReadOnlyList<LivePlaybackCandidate> _candidates = [];
@@ -84,11 +86,6 @@ internal sealed partial class LiveMediaSourceResolver(
     /// Gets 当前会话选中的清晰度标识.
     /// </summary>
     internal int SelectedQuality => ResolveSelectedQuality();
-
-    /// <summary>
-    /// Gets 当前线路偏好（首选地址域名）；仅在内存中保留，不落盘.
-    /// </summary>
-    internal string? PreferredLineKey => _preferredLineKey;
 
     /// <summary>
     /// Gets 是否有进行中的刷新请求（关闭/换房会取消它）.

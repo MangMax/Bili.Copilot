@@ -3,7 +3,7 @@
 // Headless adapters for the article tests. The view models under test
 // (ArticlePartitionDetailViewModel / ArticleReaderPageViewModel) and the
 // discovery service interface are production code. Only the immutable card
-// item, the unrelated comment/AI modules and the OS surface are shimmed.
+// item, the unrelated AI module and the OS surface are shimmed.
 
 using BiliCopilot.UI.Models.Constants;
 using Richasy.BiliKernel.Models;
@@ -29,23 +29,11 @@ namespace BiliCopilot.UI.ViewModels.Components
     /// The reader page only resets the comment source; comment loading is not
     /// part of the article content assertions.
     /// </summary>
-    public sealed class CommentMainViewModel
+    public sealed partial class CommentMainViewModel
     {
-        public List<object> Comments { get; } = new();
-
-        public CommunityToolkit.Mvvm.Input.IAsyncRelayCommand LoadItemsCommand { get; }
-            = new CommunityToolkit.Mvvm.Input.AsyncRelayCommand(() => Task.CompletedTask);
-
-        public CommunityToolkit.Mvvm.Input.IRelayCommand RefreshCommand { get; }
-            = new CommunityToolkit.Mvvm.Input.RelayCommand(() => { });
-
-        public string? LastSourceId { get; private set; }
-
-        public string? Id => LastSourceId;
-
-        public void Initialize(string sourceId, CommentTargetType targetType, CommentSortType sortType)
+        public CommentMainViewModel()
+            : this(new Tests.CommentTestService(), Microsoft.Extensions.Logging.Abstractions.NullLogger<CommentMainViewModel>.Instance)
         {
-            LastSourceId = sourceId;
         }
     }
 }

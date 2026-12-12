@@ -50,11 +50,7 @@ public sealed partial class AnimePageViewModel : LayoutPageViewModelBase
 
         var lastType = SettingsToolkit.ReadLocalSetting(SettingNames.AnimePageLastSelectedSectionType, PgcSectionType.Timeline);
         var section = Sections.FirstOrDefault(p => p.SectionType == lastType);
-        this.Get<DispatcherQueue>().TryEnqueue(DispatcherQueuePriority.Low, () =>
-        {
-            SelectSection(section ?? Sections.First());
-            SectionInitialized?.Invoke(this, EventArgs.Empty);
-        });
+        this.Get<DispatcherQueue>().TryEnqueue(DispatcherQueuePriority.Low, () => SelectSection(section ?? Sections.First()));
     }
 
     [RelayCommand]

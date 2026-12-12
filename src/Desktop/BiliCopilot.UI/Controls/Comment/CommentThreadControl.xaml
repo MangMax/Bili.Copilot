@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<local:CommentThreadControlBase
+    x:Class="BiliCopilot.UI.Controls.Comment.CommentThreadControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:converters="using:BiliCopilot.UI.Converters"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:ext="using:BiliCopilot.UI.Extensions"
+    xmlns:items="using:BiliCopilot.UI.ViewModels.Items"
+    xmlns:local="using:BiliCopilot.UI.Controls.Comment"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <converters:ChildCommentTextConverter x:Key="ChildCommentTextConverter" />
+        <Style x:Key="ThreadLinkStyle" BasedOn="{StaticResource DefaultHyperlinkButtonStyle}" TargetType="HyperlinkButton">
+            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel
+        Margin="0,0,0,4"
+        Padding="12,12,12,8"
+        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+        CornerRadius="{StaticResource ControlCornerRadius}">
+        <local:CommentItemControl x:Name="RootComment" ViewModel="{x:Bind ViewModel.Data, Mode=OneWay}">
+            <local:CommentItemControl.ThreadAction>
+                <HyperlinkButton
+                    x:Name="ToggleRepliesButton"
+                    AutomationProperties.AutomationId="ToggleRepliesButton"
+                    AutomationProperties.Name="{x:Bind ViewModel.Data.ChildCount, Converter={StaticResource ChildCommentTextConverter}, FallbackValue={x:Null}, Mode=OneWay}"
+                    Command="{x:Bind ViewModel.ToggleRepliesCommand, Mode=OneWay}"
+                    Style="{StaticResource ThreadLinkStyle}"
+                    Visibility="{x:Bind ViewModel.Data.ChildCount, Converter={StaticResource ObjectToVisibilityConverter}, FallbackValue=Collapsed, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock FontSize="12" Text="{x:Bind ViewModel.Data.ChildCount, Converter={StaticResource ChildCommentTextConverter}, FallbackValue={x:Null}, Mode=OneWay}" />
+                        <FontIcon
+                            FontFamily="{StaticResource BiliIconsFontFamily}"
+                            FontSize="10"
+                            Glyph="{StaticResource IconChevronDown}"
+                            RenderTransformOrigin="0.5,0.5">
+                            <FontIcon.RenderTransform>
+                                <RotateTransform Angle="{x:Bind local:CommentThreadControl.GetChevronAngle(ViewModel.IsExpanded), Mode=OneWay}" />
+                            </FontIcon.RenderTransform>
+                        </FontIcon>
+                    </StackPanel>
+                </HyperlinkButton>
+            </local:CommentItemControl.ThreadAction>
+        </local:CommentItemControl>
+        <StackPanel
+            x:Name="ExpandedReplies"
+            x:Load="{x:Bind ViewModel.IsExpanded, Mode=OneWay}"
+            Margin="18,4,0,0"
+            Padding="13,0,0,0"
+            BorderBrush="{ThemeResource ControlStrongStrokeColorDisabledBrush}"
+            BorderThickness="1,0,0,0">
+            <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.InlineReplies, Mode=OneWay}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="items:CommentItemViewModel">
+                        <local:CommentItemControl Margin="0,4,0,2" AvatarSize="24" ViewModel="{x:Bind}">
+                            <local:CommentItemControl.ThreadAction>
+                                <HyperlinkButton
+                                    x:Name="OpenBranchButton"
+                                    AutomationProperties.AutomationId="OpenBranchButton"
+                                    AutomationProperties.Name="{ext:Locale Name=ViewNestedReplies}"
+                                    Click="OnBranchClick"
+                                    Command="{x:Bind OpenBranchCommand}"
+                                    Style="{StaticResource ThreadLinkStyle}"
+                                    Visibility="{x:Bind HasNestedReplies, Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <TextBlock FontSize="12" Text="{ext:Locale Name=ViewNestedReplies}" />
+                                        <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="10" Glyph="{StaticResource IconChevronRight}" />
+                                    </StackPanel>
+                                </HyperlinkButton>
+                            </local:CommentItemControl.ThreadAction>
+                        </local:CommentItemControl>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.UnresolvedBranches, Mode=OneWay}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="items:CommentItemViewModel">
+                        <HyperlinkButton
+                            x:Name="UnresolvedBranchButton"
+                            AutomationProperties.AutomationId="UnresolvedBranchButton"
+                            AutomationProperties.Name="{ext:Locale Name=ViewNestedReplies}"
+                            AutomationProperties.HelpText="{x:Bind UserName, Mode=OneWay}"
+                            Click="OnBranchClick"
+                            Command="{x:Bind OpenBranchCommand}"
+                            Style="{StaticResource ThreadLinkStyle}">
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{ext:Locale Name=ViewNestedReplies}" />
+                                <TextBlock Grid.Column="1" Text="{x:Bind UserName, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                        </HyperlinkButton>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Margin="0,6,0,10" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Text="{ext:Locale Name=RequestReplyFailed}" Visibility="{x:Bind ViewModel.LoadFailed, Mode=OneWay}" />
+            <TextBlock Text="{ext:Locale Name=NoReply}" Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
+            <StackPanel Margin="-6,0,0,0" Orientation="Horizontal" Spacing="8">
+                <HyperlinkButton
+                    x:Name="LoadRepliesButton"
+                    Style="{StaticResource ThreadLinkStyle}"
+                    Command="{x:Bind ViewModel.LoadItemsCommand, Mode=OneWay}"
+                    AutomationProperties.Name="{x:Bind local:CommentThreadControl.GetLoadLabel(ViewModel.LoadFailed), Mode=OneWay}"
+                    AutomationProperties.AutomationId="LoadRepliesButton"
+                    Visibility="{x:Bind ViewModel.CanLoadMore, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock FontWeight="SemiBold" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind local:CommentThreadControl.GetLoadLabel(ViewModel.LoadFailed), Mode=OneWay}" />
+                        <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="12" Glyph="{StaticResource IconChevronDown}" Visibility="{x:Bind ViewModel.LoadFailed, Mode=OneWay, Converter={StaticResource BoolToVisibilityReverseConverter}}" />
+                    </StackPanel>
+                </HyperlinkButton>
+                <Button
+                    x:Name="CollapseButton"
+                    Click="OnCollapseClick"
+                    Command="{x:Bind ViewModel.ToggleRepliesCommand, Mode=OneWay}"
+                    AutomationProperties.Name="{ext:Locale Name=CollapseReplies}"
+                    AutomationProperties.AutomationId="CollapseButton"
+                    MinHeight="32"
+                    Padding="6,2"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource SubtleButtonStyle}">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{ext:Locale Name=CollapseReplies}" />
+                        <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="12" Glyph="{StaticResource IconChevronDown}" RenderTransformOrigin="0.5,0.5">
+                            <FontIcon.RenderTransform>
+                                <RotateTransform Angle="180" />
+                            </FontIcon.RenderTransform>
+                        </FontIcon>
+                    </StackPanel>
+                </Button>
+                <ProgressRing Width="20" Height="20" AutomationProperties.Name="{ext:Locale Name=LoadingAndWait}" IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+            </StackPanel>
+        </StackPanel>
+    </StackPanel>
+</local:CommentThreadControlBase>

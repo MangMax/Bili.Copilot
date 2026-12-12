@@ -51,7 +51,7 @@ public partial class App
     internal void InitializeAppLinkRouting()
         => this.Get<AppViewModel>().PropertyChanged += OnAppLinkAppChanged;
 
-    internal void QueueAppLinkDispatch()
+    private void QueueAppLinkDispatch()
     {
         if (Interlocked.CompareExchange(ref _appLinkDispatchQueued, 1, 0) != 0)
         {

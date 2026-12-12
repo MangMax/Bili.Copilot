@@ -105,7 +105,8 @@ public sealed partial class OverlayFrame : LayoutUserControlBase
             new OpacityAnimation
             {
                 Duration = TimeSpan.FromMilliseconds(1),
-                From = 0,
+                // 头像串联首帧就要可见，同时覆盖上次隐藏留下的透明度。
+                From = pageType == typeof(Pages.Overlay.UserSpacePage) ? 1 : 0,
                 To = 1,
             },
         };

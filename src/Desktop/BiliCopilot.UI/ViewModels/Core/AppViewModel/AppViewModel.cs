@@ -136,6 +136,15 @@ public sealed partial class AppViewModel : ViewModelBase
     [RelayCommand]
     private async Task ShowTipAsync((string, InfoType) data)
     {
+        // 播放器窗口处于前台时优先在播放器内显示提示（播放器不走 XAML Window，不在 Windows 集合里）.
+        var foreground = PInvoke.GetForegroundWindow();
+        var activePlayer = Players.FirstOrDefault(player => player.Window is { IsClosed: false } window && foreground == new HWND(window.Handle));
+        if (activePlayer?.Window is { } playerWindow)
+        {
+            playerWindow.ShowTip(data.Item1, data.Item2);
+            return;
+        }
+
         if (ActivatedWindow is ITipWindow tipWindow)
         {
             await tipWindow.ShowTipAsync(data.Item1, data.Item2);

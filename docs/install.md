@@ -1,33 +1,9 @@
-# 安装应用
+# 安装与更新
 
-## 设备需求
+独立维护版支持 Windows 10 内部版本 19041 及以上的桌面系统。Microsoft Store 版由上游项目发布。
 
-### 桌面客户端
+1. 从[本仓库的 Releases](https://github.com/MangMax/Bili.Copilot/releases) 下载适合设备的 `BiliCopilot_*.zip`。
+2. 将整个压缩包解压到新文件夹，双击 `Install.cmd`。首次安装会请求管理员权限导入随包证书，应用按当前用户安装。
+3. 从开始菜单打开「哔哩助理」，[登录账户](./sign-in.md)。
 
-1. Windows 操作系统。
-2. 操作系统版本在 Win10 19041 以上。
-
-## 下载方式
-
-### 桌面客户端
-
-<p align="left">
-  <a title="从 Microsoft 获取" href="https://www.microsoft.com/store/apps/9MVFJLPH517M?launch=true&mode=full" target="_blank">
-    <picture>
-      <source srcset="https://get.microsoft.com/images/zh-CN%20light.svg" media="(prefers-color-scheme: dark)" />
-      <source srcset="https://get.microsoft.com/images/zh-CN%20dark.svg" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" />
-      <img src="https://get.microsoft.com/images/zh-CN%20dark.svg" width=144 />
-    </picture>
-  </a>
-</p>
-
-目前桌面客户端基于 Windows App SDK 构建，仅支持 Windows 桌面操作系统。Microsoft Store 版本由上游项目发布；本仓库的独立维护版本通过 GitHub Releases 分发。
-
-### 从 GitHub Releases 安装
-
-前往 [Releases](https://github.com/MangMax/Bili.Copilot/releases) 下载最新的 `BiliCopilot_*.zip`，完整解压后双击 `Install.cmd`。
-
-首次安装会请求管理员权限导入随包证书；应用本身按当前用户安装，不需要开启开发者模式。
-
-> [!DANGER]
-> 哔哩助理的下载和使用是完全免费的，对于第三方下载渠道，请谨慎辨别。如果你遇到有人让你付费下载，干它丫挺的！
+更新时重复前两步。无需开启开发者模式或修改系统的 PowerShell 执行策略。安装失败时，先确认解压目录中包含应用安装包、证书和运行库依赖。

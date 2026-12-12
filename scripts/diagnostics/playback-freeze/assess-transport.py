@@ -4,33 +4,20 @@
 Without it, check the retained matrix and optionally emit compact public evidence.
 """
 import argparse
-import importlib.util
 import json
 from pathlib import Path
-import re
+from runpy import run_path
 import statistics
+from analyze import decoded_frames, video_requests
 from transport import summarize
 
 
-def frames(d):
-    result = []
-    for e in d['events']:
-        m = re.search(r'pts_time:([0-9.]+).*?checksum:([0-9A-F]+)', e.get('text', ''))
-        if m:
-            result.append((e['t'], float(m[1]), m[2]))
-    return result
-
-
-def requests(d):
-    return [r for r in d['requests'] if r.get('path') == '/video.mp4']
-
-
 def progress(d):
-    assert len({f[2] for f in frames(d) if f[1] >= 18}) >= 30, 'No 30 distinct decoded frames at/after PTS 18'
+    assert len({f[2] for f in decoded_frames(d) if f[1] >= 18}) >= 30, 'No 30 distinct decoded frames at/after PTS 18'
 
 
 def stalled(d):
-    assert max(f[1] for f in frames(d)) < 9, 'Unexpected video progression beyond truncation'
+    assert max(f[1] for f in decoded_frames(d)) < 9, 'Unexpected video progression beyond truncation'
     assert max(s['audio-pts'] or 0 for s in d['samples']) > 10, 'Separate audio did not continue'
 
 
@@ -45,10 +32,11 @@ def compact(d):
     s['fault'] = {k: d['fixture'][k] for k in ['fault', 'release', 'failures', 'limit', 'tls']}
     # Columns make repeated retries compact while preserving exact observed offsets/times.
     s['request_columns'] = ['since_first_video', 'first', 'last', 'sent', 'truncated', 'connection', 'stream', 'alpn']
-    s['requests'] = [[r.get(k) for k in s['request_columns']] for r in requests(d)]
+    s['requests'] = [[r.get(k) for k in s['request_columns']] for r in video_requests(d)]
+    frames = decoded_frames(d) if d['actions'] else []
     s['actions'] = [{k: a[k] for k in ['t', 'kind', 'value', 'call_seconds']} | {
         'cache_before': {k: (a['cache_before'] or {}).get(k) for k in ['bof-cached', 'eof-cached', 'seekable-ranges']},
-        'new_frame_pts_after': sorted({f[1] for f in frames(d) if f[0] > a['t'] and f[1] > 8})[-1:]
+        'new_frame_pts_after': sorted({f[1] for f in frames if f[0] > a['t'] and f[1] > 8})[-1:]
     } for a in d['actions']]
     return s
 
@@ -65,10 +53,8 @@ def main():
         progress(read(a.expect_progress))
         print('PASS decoded progression:', a.expect_progress)
         return
-    spec = importlib.util.spec_from_file_location('matrix', Path(__file__).with_name('transport-matrix.py'))
-    matrix = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(matrix)
-    data = {n: read(n) for n in matrix.cases([])}
+    cases = run_path(str(Path(__file__).with_name('transport-matrix.py')))['cases']
+    data = {name: read(name) for name in cases([])}
     for name, d in data.items():
         assert d['hashes'] == data['default']['hashes'], (name, 'binaries/media differ')
         assert d['close_seconds'] < 2, (name, 'slow destruction')
@@ -84,38 +70,38 @@ def main():
               'seek-consumed-keyframe', 'seek-consumed-relative', 'lavf-fault-pause']:
         progress(data[n])
     for n, count in [('default', 6), ('retry20', 21), ('retry100', 101)]:
-        r = requests(data[n])
+        r = video_requests(data[n])
         assert len(r) == count and r[-1]['since_first_video'] < 5, (n, 'retry timing/count')
         assert len({x['first'] for x in r[1:]}) == 1, (n, 'retry offset')
     for n in ['range-limit-bounded-v2', 'recycle-bounded', 'range-normal']:
-        r = requests(data[n])
+        r = video_requests(data[n])
         assert all(x['last'] - x['first'] + 1 <= 131072 and not x['truncated'] for x in r)
         assert sum(x['sent'] for x in r) == 2751298, (n, 'complete known synthetic video')
     for n in ['h2-control', 'h2-reset', 'h2-reset-20', 'h2-outage', 'app-consumed-h2']:
-        assert all(x['protocol'] == '2.0' and x['alpn'] == 'h2' for x in requests(data[n])), n
+        assert all(x['protocol'] == '2.0' and x['alpn'] == 'h2' for x in video_requests(data[n])), n
     for n in ['h1-reset-control', 'h1-outage', 'h1-normal']:
-        assert all(x['protocol'] == '1.1' for x in requests(data[n])), n
+        assert all(x['protocol'] == '1.1' for x in video_requests(data[n])), n
     for n in ['app-within', 'app-beyond', 'seek-exact', 'seek-keyframe', 'seek-relative',
               'app-consumed-beyond', 'app-consumed-within']:
-        assert max(r['since_first_video'] for r in requests(data[n])) < 1, (n, 'unexpected reconnect')
+        assert max(r['since_first_video'] for r in video_requests(data[n])) < 1, (n, 'unexpected reconnect')
     for n in ['app-consumed', 'app-consumed-h2', 'app-consumed-early', 'seek-consumed-exact', 'seek-consumed-keyframe']:
         d = data[n]
         for action in d['actions']:
             assert action['cache_before']['seekable-ranges'][0]['start'] > float(action['value'])
-        assert any(r['since_first_video'] > 12 and r['first'] > 0 and not r['truncated'] for r in requests(d)), n
+        assert any(r['since_first_video'] > 12 and r['first'] > 0 and not r['truncated'] for r in video_requests(d)), n
         assert d['samples'][-1]['eof-reached'] == 'yes', (n, 'natural finish after seek')
     early = data['app-consumed-early']
-    assert any(9 < r['since_first_video'] < 12 and r['truncated'] for r in requests(early))
-    assert not any(12 < r['since_first_video'] < 19 for r in requests(early))
-    assert not any(12 < t < 19 and pts > 8 for t, pts, _ in frames(early))
+    assert any(9 < r['since_first_video'] < 12 and r['truncated'] for r in video_requests(early))
+    assert not any(12 < r['since_first_video'] < 19 for r in video_requests(early))
+    assert not any(12 < t < 19 and pts > 8 for t, pts, _ in decoded_frames(early))
     pre = data['app-before-exhaust']
     assert not pre['actions'][0]['cache_before']['eof-cached']
-    assert any(r['first'] > 1000000 for r in requests(pre)), 'Pre-exhaustion seek did not reach a new offset'
-    assert max(f[1] for f in frames(pre)) < 9
+    assert any(r['first'] > 1000000 for r in video_requests(pre)), 'Pre-exhaustion seek did not reach a new offset'
+    assert max(f[1] for f in decoded_frames(pre)) < 9
     for label in ['retry20', 'range', 'h1', 'lavf']:
         normal = data[label + '-normal']
-        assert len(frames(normal)) == 720 and normal['samples'][-1]['eof-reached'] == 'yes'
-        assert max(r['since_first_video'] for r in requests(normal)) < 2, (label, 'EOF reconnect')
+        assert len(decoded_frames(normal)) == 720 and normal['samples'][-1]['eof-reached'] == 'yes'
+        assert max(r['since_first_video'] for r in video_requests(normal)) < 2, (label, 'EOF reconnect')
         paused = data[label + '-pause']
         positions = [s['time-pos'] for s in paused['samples'] if 4.5 < s['t'] < 6.8]
         assert max(positions) - min(positions) < .02, (label, 'pause drift')
@@ -123,19 +109,19 @@ def main():
         stop = data[label + '-stop']
         assert stop['samples'][-1]['idle-active'] == 'yes'
         assert stop['actions'][0]['call_seconds'] < 1
-        assert max(r['since_first_video'] for r in requests(stop)) < 3.5, (label, 'requests after cancel')
+        assert max(r['since_first_video'] for r in video_requests(stop)) < 3.5, (label, 'requests after cancel')
         permanent = data[label + '-permanent']
-        assert max(f[1] for f in frames(permanent)) < 9
-        assert max(r['since_first_video'] for r in requests(permanent)) < (29 if label == 'lavf' else 3)
-        assert len(requests(permanent)) <= (21 if label == 'retry20' else 12)
+        assert max(f[1] for f in decoded_frames(permanent)) < 9
+        assert max(r['since_first_video'] for r in video_requests(permanent)) < (29 if label == 'lavf' else 3)
+        assert len(video_requests(permanent)) <= (21 if label == 'retry20' else 12)
     fault_pause = data['lavf-fault-pause']
     paused_positions = [s['time-pos'] for s in fault_pause['samples'] if 5 < s['t'] < 29]
     assert max(paused_positions) - min(paused_positions) < .02
     assert all(s['pause'] == 'yes' for s in fault_pause['samples'] if 5 < s['t'] < 29)
-    assert 25 < requests(data['lavf-long'])[-1]['since_first_video'] < 29
+    assert 25 < video_requests(data['lavf-long'])[-1]['since_first_video'] < 29
     assert summarize(data['lavf-long'])['max_frame_gap'] > 15, 'Do not call this seamless'
     # Total-delay option is consulted between waits; measured behavior can overshoot it.
-    assert len(requests(data['lavf-small-total'])) < len(requests(data['lavf-long']))
+    assert len(video_requests(data['lavf-small-total'])) < len(video_requests(data['lavf-long']))
     summary = dict(versions=data['default']['versions'], hashes=data['default']['hashes'],
                    cases={n: compact(d) for n, d in data.items()})
     if a.output:

@@ -6,9 +6,8 @@ namespace BiliCopilot.UI.Tests;
 
 public sealed class RecommendationKernelIntegrationTests
 {
-    [Theory]
-    [InlineData(0)]
-    public async Task ColumnStaysAtFourAndPageSizeIsNeverSent(int column)
+    [Fact]
+    public async Task ColumnStaysAtFourAndPageSizeIsNeverSent()
     {
         using var source = new CancellationTokenSource();
         using var handler = new Handler(source);

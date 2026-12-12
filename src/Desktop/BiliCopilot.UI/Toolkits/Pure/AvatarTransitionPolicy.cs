@@ -26,6 +26,12 @@ public static class AvatarTransitionPolicy
     public static TimeSpan MaxPrepareAge { get; } = TimeSpan.FromSeconds(1);
 
     /// <summary>
+    /// 头像串联要求源和目标都已挂载到同一个 XamlRoot。
+    /// </summary>
+    public static bool SharesXamlRoot(object? sourceRoot, object? destinationRoot)
+        => sourceRoot is not null && ReferenceEquals(sourceRoot, destinationRoot);
+
+    /// <summary>
     /// 判断点击卡片时是否值得准备动画.
     /// </summary>
     /// <param name="animationsEnabled">系统动画是否开启.</param>

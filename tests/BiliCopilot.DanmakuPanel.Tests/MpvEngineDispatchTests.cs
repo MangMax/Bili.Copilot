@@ -17,7 +17,7 @@ public class MpvEngineDispatchTests
         public int ClearCalls { get; private set; }
         public bool IsDisposed { get; private set; }
         public void SetItems(MpvAssDanmakuItem[] items) => SetItemsCalls++;
-        public void NotifyReady(bool refreshGeometry) { }
+        public void NotifyReady() { }
         public void SetStyle(MpvAssDanmakuStyle style, int delay) => Styles.Add(style);
         public void AddRealtime(MpvAssDanmakuItem item) { }
         public void Invalidate() { }

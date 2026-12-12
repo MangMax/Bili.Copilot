@@ -22,7 +22,7 @@ public class SponsorBlockControllerTests
     [InlineData(SponsorBlockCategory.MusicOfftopic, SponsorBlockBehavior.None)]
     [InlineData(SponsorBlockCategory.Unknown, SponsorBlockBehavior.None)]
     public void GetDefault_ReturnsDocumentedDefault(SponsorBlockCategory category, SponsorBlockBehavior expected)
-        => Assert.Equal(expected, SponsorBlockBehaviorDefaults.GetDefault(category));
+        => Assert.Equal(expected, SponsorBlockCategoryCatalog.Get(category).DefaultBehavior);
 
     [Fact]
     public void Evaluate_AutoSkip_SeeksToEndAndMarksHandled()

@@ -61,6 +61,24 @@ public sealed partial class RecommendationCoverImage : UserControl
         _retry.Visibility = Visibility.Collapsed;
     }
 
+    // 头像可能先于 x:Bind 就绪。只为同一个 URI 保留占位，切换用户立即失效。
+    internal void PrimeAvatar(Uri uri, ImageSource image)
+    {
+        if (Source == uri && _image.Source is not null)
+        {
+            return;
+        }
+
+        _image.Source = null;
+        _avatarPlaceholder = uri;
+        PrimeImage(image);
+    }
+
+    private Uri? _avatarPlaceholder;
+
+    // 点击头像时由外层按钮负责导航，下载失败时不嵌入不可交互的重试按钮。
+    public bool ShowRetryButton { get; set; } = true;
+
     public uint SourcePixelWidth { get; private set; }
 
     public uint SourcePixelHeight { get; private set; }
@@ -185,6 +203,12 @@ public sealed partial class RecommendationCoverImage : UserControl
 
         // 头像串联会先用源头像占位；占位图一直保留到自己的解码结果落地，
         // 中途的图源变化（包括先清空）都不能把它抹掉，否则串联后会先空一段时间.
+        if (cover._avatarPlaceholder is { } avatar && avatar != cover.Source)
+        {
+            cover._placeholderPending = false;
+            cover._avatarPlaceholder = null;
+        }
+
         if (!cover._placeholderPending)
         {
             cover._image.Source = null;
@@ -218,6 +242,11 @@ public sealed partial class RecommendationCoverImage : UserControl
         }
 
         _root.CornerRadius = CornerRadius;
+        if (_observedRoot is not null)
+        {
+            _observedRoot.Changed -= OnRootChanged;
+        }
+
         _observedRoot = XamlRoot;
         if (_observedRoot is not null)
         {
@@ -233,6 +262,12 @@ public sealed partial class RecommendationCoverImage : UserControl
 
     private void OnUnloaded(object sender, RoutedEventArgs args)
     {
+        // 快速挂回时，上一轮的 Unloaded 可能晚于新的 Loaded，不能清掉当前图片和请求。
+        if (IsLoaded)
+        {
+            return;
+        }
+
         _resizeTimer?.Stop();
         _pendingSize = default;
         if (_cornerRadiusToken is not null)
@@ -257,6 +292,7 @@ public sealed partial class RecommendationCoverImage : UserControl
         _request = null;
         _requested = default;
         _placeholderPending = false;
+        _avatarPlaceholder = null;
         _image.Source = null;
         _retry.Visibility = Visibility.Collapsed;
         HideLoading();
@@ -335,7 +371,7 @@ public sealed partial class RecommendationCoverImage : UserControl
         using var request = new CancellationTokenSource();
         _request = request;
         var token = request.Token;
-        if (sourceChanged)
+        if (sourceChanged && (_avatarPlaceholder is null || _avatarPlaceholder != Source))
         {
             _image.Source = null;
         }
@@ -394,6 +430,7 @@ public sealed partial class RecommendationCoverImage : UserControl
                 if (ReferenceEquals(_request, request) && IsLoaded)
                 {
                     _placeholderPending = false;
+                    _avatarPlaceholder = null;
                     _image.Source = result;
                     SourcePixelWidth = decoder.OrientedPixelWidth;
                     SourcePixelHeight = decoder.OrientedPixelHeight;
@@ -414,7 +451,7 @@ public sealed partial class RecommendationCoverImage : UserControl
             if (ReferenceEquals(_request, request))
             {
                 _requested = default;
-                _retry.Visibility = _image.Source is null && IsLoaded ? Visibility.Visible : Visibility.Collapsed;
+                _retry.Visibility = ShowRetryButton && _image.Source is null && IsLoaded ? Visibility.Visible : Visibility.Collapsed;
             }
         }
         finally

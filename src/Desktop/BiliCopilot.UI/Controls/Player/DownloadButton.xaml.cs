@@ -1,8 +1,10 @@
-// Copyright (c) Bili Copilot. All rights reserved.
+﻿// Copyright (c) Bili Copilot. All rights reserved.
 
 using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Core;
+using Microsoft.UI.Xaml.Automation;
 using Richasy.WinUIKernel.Share.Base;
+using System.Security.Cryptography;
 
 namespace BiliCopilot.UI.Controls.Player;
 
@@ -52,33 +54,88 @@ public sealed partial class DownloadButton : DownloadButtonBase
             return;
         }
 
-        var localVersions = ViewModel.GetLocalVersions();
-        if (localVersions.Count > 0)
-        {
-            var localMenu = new MenuFlyoutSubItem { Text = ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DownloadedVersions) };
-            foreach (var version in localVersions)
+        static FontIcon CreateIcon(string resourceKey)
+            => new()
             {
-                var item = new MenuFlyoutItem { Text = version.Title };
-                item.Click += async (_, _) => await ViewModel.PlayLocalVersionAsync(version);
-                localMenu.Items.Add(item);
-            }
+                FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["BiliIconsFontFamily"],
+                FontSize = 14,
+                Glyph = (string)Application.Current.Resources[resourceKey],
+            };
 
-            DownloadFlyout.Items.Add(localMenu);
-        }
-
+        var localVersions = ViewModel.GetLocalVersions();
         var formatHeader = MenuFlyoutItemHeader.LoadContent() as MenuFlyoutSeparator;
         formatHeader.Tag = ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.Quality);
         DownloadFlyout.Items.Add(formatHeader);
         foreach (var item in ViewModel.Formats)
         {
-            var menuItem = new MenuFlyoutItem()
+            var lockReason = ViewModel.IsVipLocked(item)
+                ? ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DownloadNeedVip)
+                : ViewModel.IsLoginLocked(item)
+                    ? ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DownloadNeedLogin)
+                    : null;
+            var size = ViewModel.EstimateVideoBytes(item);
+            var detail = lockReason ?? (size is { } bytes ? bytes.FormatByteSize() : null);
+            var local = DownloadViewModel.FindLocalVersion(localVersions, item);
+            var id = $"DownloadQuality_{item.Quality}";
+            var label = detail is null ? item.Description : $"{item.Description} · {detail}";
+            var download = new MenuFlyoutItem
             {
-                Text = item.Description,
-                MinWidth = this.ActualWidth,
-                Command = ViewModel.DownloadWithFormatCommand,
+                Text = label,
+                MinWidth = ActualWidth,
+                Command = lockReason is null ? ViewModel.DownloadWithFormatCommand : null,
                 CommandParameter = item,
+                IsEnabled = lockReason is null,
+                Icon = CreateIcon("IconArrowDownload"),
             };
-            DownloadFlyout.Items.Add(menuItem);
+
+            if (lockReason is not null)
+            {
+                AutomationProperties.SetHelpText(download, lockReason);
+            }
+
+            if (local is null)
+            {
+                DownloadFlyout.Items.Add(Identify(download, id));
+                continue;
+            }
+
+            var actions = new MenuFlyoutSubItem
+            {
+                Text = $"{item.Description} · {ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.QualityAlreadyDownloaded)}",
+                MinWidth = ActualWidth,
+                Icon = new FontIcon { FontSize = 12, Glyph = "\uE73E" },
+            };
+            var play = new MenuFlyoutItem
+            {
+                Text = ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DownloadPlayLocal),
+                Icon = CreateIcon("IconPlayCircle"),
+            };
+            play.Click += async (_, _) => await ViewModel.PlayLocalVersionAsync(local);
+            download.Text = ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DownloadAgain);
+            if (lockReason is not null)
+            {
+                download.Text += $" · {lockReason}";
+            }
+
+            actions.Items.Add(Identify(play, $"{id}_Play", $"{play.Text} · {item.Description}"));
+            actions.Items.Add(Identify(download, $"{id}_Again", $"{download.Text} · {item.Description}"));
+            DownloadFlyout.Items.Add(Identify(actions, id, actions.Text));
+        }
+
+        // 「已下载版本」是播放既有文件的入口，不是下载动作，排在清晰度列表之后，
+        // 避免用户第一眼看到一个含义含糊的置顶项.
+        if (localVersions.Count > 0)
+        {
+            var localMenu = new MenuFlyoutSubItem { Text = ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DownloadedVersions), Icon = CreateIcon("IconPlayCircle") };
+            foreach (var version in localVersions)
+            {
+                var item = new MenuFlyoutItem { Text = version.Title };
+                item.Click += async (_, _) => await ViewModel.PlayLocalVersionAsync(version);
+                var fileId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(version.Path)).AsSpan(0, 8));
+                localMenu.Items.Add(Identify(item, $"DownloadLocalVersion_{fileId}"));
+            }
+
+            DownloadFlyout.Items.Add(Identify(localMenu, "DownloadedVersions", localMenu.Text));
         }
 
         if (ViewModel.Parts is not null || ViewModel.Episodes is not null)
@@ -91,70 +148,92 @@ public sealed partial class DownloadButton : DownloadButtonBase
                 MinWidth = this.ActualWidth,
                 Command = ViewModel.BatchDownloadAllPartsCommand,
                 Text = ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DownloadAllParts),
+                Icon = CreateIcon("IconArrowDownload"),
             };
             var selectPartsItem = new MenuFlyoutItem
             {
                 MinWidth = this.ActualWidth,
                 Text = ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.SelectPartsDownload),
+                Icon = CreateIcon("IconList"),
             };
             selectPartsItem.Click += (_, _) => ShowPartsSelectionTip();
             DownloadFlyout.Items.Add(partHeader);
-            DownloadFlyout.Items.Add(allPartsItem);
-            DownloadFlyout.Items.Add(selectPartsItem);
+            DownloadFlyout.Items.Add(Identify(allPartsItem, "DownloadAllParts"));
+            DownloadFlyout.Items.Add(Identify(selectPartsItem, "SelectPartsDownload"));
         }
 
         DownloadFlyout.Items.Add(new MenuFlyoutSeparator());
         var extraHeader = MenuFlyoutItemHeader.LoadContent() as MenuFlyoutSeparator;
-        extraHeader.Tag = ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.Extra);
+        extraHeader.Tag = ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DownloadExtrasGroup);
         DownloadFlyout.Items.Add(extraHeader);
         var downloadCoverItem = new MenuFlyoutItem
         {
             MinWidth = this.ActualWidth,
             Text = ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DownloadCover),
             Command = ViewModel.DownloadCoverCommand,
+            Icon = CreateIcon("IconSaveImage"),
         };
         var downloadDanmakuItem = new MenuFlyoutItem
         {
             MinWidth = this.ActualWidth,
             Text = ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DownloadDanmaku),
             Command = ViewModel.DownloadDanmakuCommand,
+            Icon = CreateIcon("IconDanmaku"),
         };
         var downloadAudioItem = new MenuFlyoutItem
         {
             MinWidth = this.ActualWidth,
             Text = ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DownloadAudio),
             Command = ViewModel.DownloadAudioOnlyCommand,
+            Icon = CreateIcon("IconSpeaker2"),
         };
 
-        DownloadFlyout.Items.Add(downloadCoverItem);
-        DownloadFlyout.Items.Add(downloadDanmakuItem);
-        DownloadFlyout.Items.Add(downloadAudioItem);
+        DownloadFlyout.Items.Add(Identify(downloadCoverItem, "DownloadCover"));
+        DownloadFlyout.Items.Add(Identify(downloadDanmakuItem, "DownloadDanmaku"));
+        DownloadFlyout.Items.Add(Identify(downloadAudioItem, "DownloadAudio"));
 
-        DownloadFlyout.Items.Add(new MenuFlyoutItem
+        var downloadSubtitleItem = new MenuFlyoutItem
         {
             MinWidth = this.ActualWidth,
             Text = ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DownloadSubtitle),
-            Command = ViewModel.DownloadSubtitleCommand,
-        });
+            Icon = CreateIcon("IconSubtitles"),
+        };
+        downloadSubtitleItem.Click += async (_, _) => await ViewModel.DownloadSubtitleCoreAsync(XamlRoot);
+        DownloadFlyout.Items.Add(Identify(downloadSubtitleItem, "DownloadSubtitle"));
+    }
+
+    private static MenuFlyoutItemBase Identify(MenuFlyoutItemBase item, string id, string? name = null)
+    {
+        AutomationProperties.SetAutomationId(item, id);
+        AutomationProperties.SetName(item, name ?? ((MenuFlyoutItem)item).Text);
+        return item;
     }
 
     private void ShowPartsSelectionTip()
     {
-        SelectionBox.Text = string.Empty;
-        SelectionTip.IsOpen = true;
+        _ = ShowPartsSelectionDialogAsync();
     }
 
-    private void OnSelectionSubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    private async Task ShowPartsSelectionDialogAsync()
     {
-        var text = args.QueryText;
-        if (string.IsNullOrEmpty(text))
+        if (ViewModel is null)
         {
             return;
         }
 
-        SelectionTip.IsOpen = false;
-        SelectionBox.Text = string.Empty;
-        ViewModel.BatchDownloadSelectedPartsCommand.Execute(text);
+        var dialog = new DownloadPartsSelectionDialog(ViewModel) { XamlRoot = XamlRoot };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        var selection = dialog.GetSelection();
+        if (string.IsNullOrEmpty(selection))
+        {
+            return;
+        }
+
+        await ViewModel.BatchDownloadWithFormatAsync((selection, dialog.GetSelectedFormat()));
     }
 
     private void OnBtnClick(object sender, RoutedEventArgs e)

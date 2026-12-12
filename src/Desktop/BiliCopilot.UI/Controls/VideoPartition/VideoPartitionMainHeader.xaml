@@ -12,18 +12,11 @@
     xmlns:models="using:Richasy.BiliKernel.Models"
     mc:Ignorable="d">
 
-    <Grid
-        Padding="16,0"
-        ColumnSpacing="8"
+    <components:CenteredHeaderPanel Margin="16,0"
         Visibility="{x:Bind ViewModel, Mode=OneWay, Converter={StaticResource ObjectToVisibilityConverter}}">
-        <Grid.ChildrenTransitions>
+        <components:CenteredHeaderPanel.ChildrenTransitions>
             <RepositionThemeTransition IsStaggeringEnabled="False" />
-        </Grid.ChildrenTransitions>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition />
-            <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
+        </components:CenteredHeaderPanel.ChildrenTransitions>
         <components:PartitionItemControl
             VerticalAlignment="Center"
             FontWeight="Bold"
@@ -31,7 +24,6 @@
 
         <components:SlidingTabBar x:Name="Selector" AutomationProperties.AutomationId="VideoPartitionMainHeaderTabs"
             Grid.Column="1"
-            Margin="0,5,0,0"
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
  />
@@ -194,5 +186,5 @@
                 </Button>
             </StackPanel>
         </Grid>
-    </Grid>
+    </components:CenteredHeaderPanel>
 </local:VideoPartitionDetailControlBase>

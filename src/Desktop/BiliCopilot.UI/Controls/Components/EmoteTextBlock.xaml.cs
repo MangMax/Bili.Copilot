@@ -110,9 +110,6 @@ public sealed partial class EmoteTextBlock : LayoutUserControlBase
         FlyoutRichBlock.SelectionFlyout = null;
     }
 
-    protected override void OnControlUnloaded()
-        => Gallery?.ItemsSource = default;
-
     private static void OnTextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var instance = d as EmoteTextBlock;
@@ -180,6 +177,16 @@ public sealed partial class EmoteTextBlock : LayoutUserControlBase
             {
                 if (!ReferenceEquals(gallery.ItemsSource, Text.Pictures))
                 {
+                    if (MultiPictureSize < 120 && Text.Pictures.Count > 1 && gallery.Layout is not UniformGridLayout)
+                    {
+                        gallery.Layout = new UniformGridLayout
+                        {
+                            MaximumRowsOrColumns = 3,
+                            MinColumnSpacing = 4,
+                            MinRowSpacing = 4,
+                        };
+                    }
+
                     gallery.ItemsSource = Text.Pictures;
                 }
 
@@ -512,12 +519,24 @@ public sealed partial class EmoteTextBlock : LayoutUserControlBase
         CheckTextTrim();
     }
 
+    /// <summary>Thumbnail size for multi-image posts, set before the first layout.</summary>
+    public double MultiPictureSize { get; set; } = 120;
+
+    private void OnPicturePrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
+    {
+        var picture = (CommentPicture)args.Element;
+        picture.Width = picture.Height = sender.ItemsSourceView.Count > 1 ? MultiPictureSize : 120;
+        picture.SetPicture(sender.ItemsSourceView.GetAt(args.Index) as BiliImage);
+    }
+
+    private void OnPictureClearing(ItemsRepeater sender, ItemsRepeaterElementClearingEventArgs args)
+        => ((CommentPicture)args.Element).SetPicture(null);
+
     private void OnImageTapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
     {
-        var image = (sender as FrameworkElement).DataContext as BiliImage;
-        if (image is not null)
+        if (sender is CommentPicture { Picture: { } image } && Text?.Pictures is { } pictures)
         {
-            new GalleryWindow(image, [.. Text.Pictures]).Activate();
+            new GalleryWindow(image, [.. pictures]).Activate();
         }
     }
 

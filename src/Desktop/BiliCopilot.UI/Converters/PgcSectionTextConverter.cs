@@ -9,8 +9,10 @@ namespace BiliCopilot.UI.Converters;
 internal sealed partial class PgcSectionTextConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language)
+        => GetText((PgcSectionType)value);
+
+    internal static string GetText(PgcSectionType sectionType)
     {
-        var sectionType = (PgcSectionType)value;
         var lanName = sectionType switch
         {
             PgcSectionType.Timeline => StringNames.TimeChart,

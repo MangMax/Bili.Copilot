@@ -18,7 +18,7 @@ namespace BiliCopilot.UI.Controls.Danmaku;
 /// BiliFluent reference uses); the renderer state machine
 /// is adapted from the BiliFluent fork's proven implementation.
 /// </summary>
-internal sealed class MpvAssDanmakuRenderer : IMpvDanmakuRenderer, IAsyncDisposable
+internal sealed class MpvAssDanmakuRenderer : IMpvDanmakuRenderer
 {
     private static readonly ConditionalWeakTable<MpvClient, ClientState> Clients = new();
     private readonly object _sync = new();
@@ -66,30 +66,7 @@ internal sealed class MpvAssDanmakuRenderer : IMpvDanmakuRenderer, IAsyncDisposa
     public bool IsDisposed => _disposeTask?.IsCompletedSuccessfully == true;
 
     /// <inheritdoc/>
-    void IMpvDanmakuRenderer.SetItems(MpvAssDanmakuItem[] items) => SetItems(items);
-
-    /// <inheritdoc/>
-    void IMpvDanmakuRenderer.NotifyReady(bool refreshGeometry) => NotifyReady(refreshGeometry);
-
-    /// <inheritdoc/>
-    void IMpvDanmakuRenderer.SetStyle(MpvAssDanmakuStyle style, int delay) => SetStyle(style, delay);
-
-    /// <inheritdoc/>
-    void IMpvDanmakuRenderer.AddRealtime(MpvAssDanmakuItem item) => AddRealtime(item);
-
-    /// <inheritdoc/>
-    void IMpvDanmakuRenderer.Invalidate() => Invalidate();
-
-    /// <inheritdoc/>
-    void IMpvDanmakuRenderer.SetVisible(bool visible) => SetVisible(visible);
-
-    /// <inheritdoc/>
-    void IMpvDanmakuRenderer.Clear() => Clear();
-
-    /// <inheritdoc/>
-    Task IMpvDanmakuRenderer.SuspendAsync() => SuspendAsync();
-
-    internal void SetItems(MpvAssDanmakuItem[] items)
+    public void SetItems(MpvAssDanmakuItem[] items)
     {
         lock (_sync)
         {
@@ -98,21 +75,23 @@ internal sealed class MpvAssDanmakuRenderer : IMpvDanmakuRenderer, IAsyncDisposa
         }
     }
 
-    internal void NotifyReady(bool refreshGeometry = false)
+    /// <inheritdoc/>
+    public void NotifyReady()
     {
         lock (_sync)
         {
-            if (_disposed || _awaitingFile || _suspended || (_ready && !refreshGeometry))
+            if (_disposed || _awaitingFile || _suspended || _ready)
             {
                 return;
             }
 
             _ready = true;
-            ScheduleBuild(refreshGeometry ? 500 : 0, "ready");
+            ScheduleBuild(0, "ready");
         }
     }
 
-    internal void SetStyle(MpvAssDanmakuStyle style, int delay = 300)
+    /// <inheritdoc/>
+    public void SetStyle(MpvAssDanmakuStyle style, int delay = 300)
     {
         lock (_sync)
         {
@@ -126,7 +105,8 @@ internal sealed class MpvAssDanmakuRenderer : IMpvDanmakuRenderer, IAsyncDisposa
         }
     }
 
-    internal void AddRealtime(MpvAssDanmakuItem item)
+    /// <inheritdoc/>
+    public void AddRealtime(MpvAssDanmakuItem item)
     {
         lock (_sync)
         {
@@ -140,7 +120,8 @@ internal sealed class MpvAssDanmakuRenderer : IMpvDanmakuRenderer, IAsyncDisposa
         }
     }
 
-    internal void Invalidate()
+    /// <inheritdoc/>
+    public void Invalidate()
     {
         lock (_sync)
         {
@@ -149,7 +130,8 @@ internal sealed class MpvAssDanmakuRenderer : IMpvDanmakuRenderer, IAsyncDisposa
         }
     }
 
-    internal void SetVisible(bool visible)
+    /// <inheritdoc/>
+    public void SetVisible(bool visible)
     {
         lock (_sync)
         {
@@ -172,7 +154,8 @@ internal sealed class MpvAssDanmakuRenderer : IMpvDanmakuRenderer, IAsyncDisposa
         }
     }
 
-    internal void Clear()
+    /// <inheritdoc/>
+    public void Clear()
     {
         lock (_sync)
         {
@@ -189,7 +172,8 @@ internal sealed class MpvAssDanmakuRenderer : IMpvDanmakuRenderer, IAsyncDisposa
         }
     }
 
-    internal Task SuspendAsync()
+    /// <inheritdoc/>
+    public Task SuspendAsync()
     {
         lock (_sync)
         {

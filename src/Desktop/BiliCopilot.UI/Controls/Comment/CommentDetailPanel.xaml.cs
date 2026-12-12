@@ -15,6 +15,12 @@ public sealed partial class CommentDetailPanel : CommentDetailPanelBase
     /// </summary>
     public CommentDetailPanel() => InitializeComponent();
 
+    public static Visibility GetConnectorVisibility(bool isBranchRoot)
+        => isBranchRoot ? Visibility.Collapsed : Visibility.Visible;
+
+    public static Thickness GetConnectorMargin(bool isIndirectReply)
+        => new(isIndirectReply ? 12 : 0, 0, 4, 0);
+
     /// <inheritdoc/>
     protected override void OnControlUnloaded()
     {
@@ -37,6 +43,7 @@ public sealed partial class CommentDetailPanel : CommentDetailPanelBase
             return;
         }
 
+        View.ResetScrollPosition();
         newValue.ListUpdated += OnCommentListUpdatedAsync;
     }
 

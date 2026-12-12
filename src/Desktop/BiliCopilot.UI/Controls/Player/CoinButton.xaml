@@ -26,6 +26,7 @@
                 CornerRadius="24"
                 IsChecked="{x:Bind IsCoined, Mode=OneWay}"
                 IsEnabled="True"
+                AutomationProperties.Name="{ext:Locale Name=Coin}"
                 ToolTipService.ToolTip="{ext:Locale Name=Coin}"
                 Unchecked="OnUnchecked">
                 <FontIcon

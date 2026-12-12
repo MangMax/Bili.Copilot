@@ -56,7 +56,7 @@
             <RowDefinition
                 Height="Auto" />
         </Grid.RowDefinitions>
-        <Grid>
+        <Grid Canvas.ZIndex="1">
             <Grid.RowDefinitions>
                 <RowDefinition
                     Height="Auto" />
@@ -87,37 +87,39 @@
                             Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid
+                        Canvas.ZIndex="1"
                         Width="112"
                         Height="112"
                         Margin="0,-40,0,0"
                         VerticalAlignment="Top">
                         <Border
-                            Padding="4"
+                            x:Name="AvatarFrame"
                             CornerRadius="56"
-                            Background="{ThemeResource LayerFillColorDefaultBrush}">
-                            <Grid>
-                                <PersonPicture
-                                    Width="104"
-                                    Height="104"
-                                    DisplayName="{x:Bind ViewModel.UserName, Mode=OneWay}" />
-                                <controls:RecommendationCoverImage
-                                    x:Name="AvatarCover"
-                                    Width="104"
-                                    Height="104"
-                                    CornerRadius="52"
-                                    Source="{x:Bind ViewModel.AvatarUri, Mode=OneWay}" />
-                            </Grid>
-                        </Border>
+                            Background="{ThemeResource LayerFillColorDefaultBrush}" />
+                        <Grid x:Name="AvatarGroup" Margin="4">
+                            <PersonPicture
+                                Width="104"
+                                Height="104"
+                                DisplayName="{x:Bind ViewModel.UserName, Mode=OneWay}" />
+                            <controls:RecommendationCoverImage
+                                x:Name="AvatarCover"
+                                Width="104"
+                                Height="104"
+                                CornerRadius="52"
+                                Source="{x:Bind ViewModel.AvatarUri, Mode=OneWay}" />
+                        </Grid>
                         <Image
+                            x:Name="AvatarBadge"
+                            Margin="4"
                             Width="24"
                             Height="24"
-                            Margin="0,0,4,4"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Bottom"
-                            Source="ms-appx:///Assets/vip.png"
-                            Visibility="{x:Bind ViewModel.Card.Profile.IsVip, Mode=OneWay, FallbackValue=Collapsed}" />
+                            Source="{StaticResource AvatarVipBadge}"
+                            Visibility="{x:Bind ViewModel.IsAvatarVip, Mode=OneWay}" />
                     </Grid>
                     <StackPanel
+                        x:Name="IdentityPanel"
                         Grid.Column="1"
                         Spacing="8"
                         Margin="0,16,0,0"
@@ -144,21 +146,23 @@
                             TextTrimming="CharacterEllipsis"
                             Text="{x:Bind ViewModel.Card.Profile.Introduce, Mode=OneWay, FallbackValue=''}"
                             ToolTipService.ToolTip="{x:Bind ViewModel.Card.Profile.Introduce, Mode=OneWay, FallbackValue=''}" />
-                        <TextBlock
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            IsTextSelectionEnabled="True"
-                            Visibility="{x:Bind ViewModel.Card, Mode=OneWay, Converter={StaticResource ObjectToVisibilityConverter}}">
-                            <Run Text="UID " /><Run Text="{x:Bind ViewModel.Card.Profile.User.Id, Mode=OneWay, FallbackValue=''}" />
-                        </TextBlock>
+                        <Grid>
+                            <TextBlock Style="{StaticResource CaptionTextBlockStyle}" />
+                            <TextBlock
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                IsTextSelectionEnabled="True"
+                                Visibility="{x:Bind ViewModel.Card, Mode=OneWay, Converter={StaticResource ObjectToVisibilityConverter}}">
+                                <Run Text="UID " /><Run Text="{x:Bind ViewModel.Card.Profile.User.Id, Mode=OneWay, FallbackValue=''}" />
+                            </TextBlock>
+                        </Grid>
                     </StackPanel>
                     <Grid
                         x:Name="Statistics"
                         Grid.Column="2"
                         Margin="24,20,0,0"
                         ColumnSpacing="24"
-                        VerticalAlignment="Center"
-                        Visibility="{x:Bind ViewModel.Card, Mode=OneWay, Converter={StaticResource ObjectToVisibilityConverter}}">
+                        VerticalAlignment="Center">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition
                                 Width="Auto" />
@@ -207,26 +211,25 @@
                 </Grid>
             </Border>
         </Grid>
-        <StackPanel
+        <ProgressBar
+            Margin="24,0"
+            VerticalAlignment="Bottom"
+            IsIndeterminate="True"
+            Visibility="{x:Bind ViewModel.IsUserInformationLoading, Mode=OneWay}" />
+        <InfoBar
             Grid.Row="1"
             Margin="24,0"
-            Spacing="4">
-            <ProgressBar
-                IsIndeterminate="True"
-                Visibility="{x:Bind ViewModel.IsUserInformationLoading, Mode=OneWay}" />
-            <InfoBar
-                IsOpen="{x:Bind ViewModel.HasUserInformationError, Mode=OneWay}"
-                IsClosable="False"
-                Severity="Warning"
-                Message="{ext:Locale Name=FailedToGetUserInformation}">
-                <InfoBar.ActionButton>
-                    <Button
-                        Content="{ext:Locale Name=Retry}"
-                        Command="{x:Bind ViewModel.InitializeUserInformationCommand}"
-                        AutomationProperties.AutomationId="RetrySpaceProfile" />
-                </InfoBar.ActionButton>
-            </InfoBar>
-        </StackPanel>
+            IsOpen="{x:Bind ViewModel.HasUserInformationError, Mode=OneWay}"
+            IsClosable="False"
+            Severity="Warning"
+            Message="{ext:Locale Name=FailedToGetUserInformation}">
+            <InfoBar.ActionButton>
+                <Button
+                    Content="{ext:Locale Name=Retry}"
+                    Command="{x:Bind ViewModel.InitializeUserInformationCommand}"
+                    AutomationProperties.AutomationId="RetrySpaceProfile" />
+            </InfoBar.ActionButton>
+        </InfoBar>
         <Grid
             Grid.Row="2"
             Padding="24,0"

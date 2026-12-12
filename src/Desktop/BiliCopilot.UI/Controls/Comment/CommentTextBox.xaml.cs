@@ -96,7 +96,7 @@ public sealed partial class CommentTextBox : LayoutUserControlBase
 
     private async void OnReplySubmittedAsync(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
     {
-        if (string.IsNullOrEmpty(Text))
+        if (string.IsNullOrWhiteSpace(Text))
         {
             return;
         }
@@ -104,8 +104,10 @@ public sealed partial class CommentTextBox : LayoutUserControlBase
         var finalText = string.IsNullOrEmpty(ReplyTip)
             ? Text
             : $"回复 @{ReplyTip} : {Text}";
-        await SendCommand.ExecuteAsync(finalText);
-        Text = string.Empty;
+        if (SendCommand?.CanExecute(finalText) == true)
+        {
+            await SendCommand.ExecuteAsync(finalText);
+        }
     }
 
     private void OnItemClick(object sender, string e)

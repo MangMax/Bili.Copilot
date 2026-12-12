@@ -40,7 +40,7 @@ public sealed partial class PgcConnectorViewModel : ViewModelBase, IPlayerConnec
         IsLoading = false;
     }
 
-    public void InitializeDownloader(List<PlayerFormatInformation> formats)
+    public void InitializeDownloader(List<PlayerFormatInformation> formats, DashMediaInformation? playbackInfo = null)
     {
         Downloader.Clear();
         Downloader.EpisodeId = _episode.Identifier.Id;
@@ -58,7 +58,8 @@ public sealed partial class PgcConnectorViewModel : ViewModelBase, IPlayerConnec
             null,
             formats.AsReadOnly(),
             _view.Episodes?.Count > 1 ? _view.Episodes.AsReadOnly() : default,
-            _view.Episodes.IndexOf(_episode));
+            _view.Episodes.IndexOf(_episode),
+            playbackInfo);
     }
 
     public MediaSnapshot? GetAdjacentMedia(int direction)

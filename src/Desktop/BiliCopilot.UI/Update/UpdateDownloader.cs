@@ -24,14 +24,8 @@ public sealed record UpdateDownloadResult(string? PackagePath, string? Sha256, s
 /// <summary>
 /// 下载更新安装包.
 /// </summary>
-/// <remarks>
-/// 借鉴 fluxdown 的 github-accel 插件：下载前对本次文件在所有候选源上并行做小样本探测，
-/// 一次探测同时得到可用性与速度；优先沿用上次的源（保证续传不换源），否则选最快。
-/// 全部失败时回退直连——加速失败绝不阻断。
-/// </remarks>
 public sealed class UpdateDownloader
 {
-    private const int ProbeBytes = 64 * 1024;
     private const int BufferSize = 81920;
 
     /// <summary>记住的源的有效期.</summary>
@@ -70,22 +64,23 @@ public sealed class UpdateDownloader
             var candidates = UpdateSourcePolicy.GetDownloadCandidates(absoluteUrl, mirrors, mode);
             var probes = mode == UpdateDownloadMode.GitHub
                 ? Array.Empty<UpdateSourceProbe>()
-                : await ProbeAsync(candidates, cancellationToken).ConfigureAwait(false);
+                : await UpdateDownloadProbe.RunAsync(SharedHttpClient, candidates, cancellationToken).ConfigureAwait(false);
 
             var remembered = UpdateMirrorSettings.ReadFreshSource(SourceMemoryTtl);
             var directory = Path.Combine(ApplicationData.Current.LocalFolder.Path, "Updates");
             Directory.CreateDirectory(directory);
             var finalPath = Path.Combine(directory, asset.Name);
-            var usableSources = probes.Where(probe => probe.Succeeded).Select(probe => probe.Url).ToHashSet(StringComparer.Ordinal);
-            var sources = UpdateSourcePolicy.GetDownloadOrder(probes, remembered, mode == UpdateDownloadMode.Mirrors ? null : absoluteUrl)
-                .OrderByDescending(source => usableSources.Contains(source) && File.Exists(GetPartialPath(finalPath, source)));
+            var sources = UpdateSourcePolicy.GetDownloadOrder(probes, remembered, mode == UpdateDownloadMode.Mirrors ? null : absoluteUrl,
+                source => new FileInfo(GetPartialPath(finalPath, source)) is { Exists: true } file ? file.Length : 0);
+            var healthy = probes.Count(probe => probe.Succeeded);
             string? error = null;
-            foreach (var source in sources)
+            for (var index = 0; index < sources.Count; index++)
             {
+                var source = sources[index];
                 try
                 {
                     progress?.Report(-1d);
-                    var path = await DownloadWithResumeAsync(source, finalPath, progress, cancellationToken)
+                    var path = await DownloadWithResumeAsync(source, finalPath, progress, index + 1 < healthy, cancellationToken)
                         .ConfigureAwait(false);
                     if (!string.IsNullOrWhiteSpace(asset.Sha256))
                     {
@@ -136,76 +131,11 @@ public sealed class UpdateDownloader
         }
     }
 
-    private async Task<IReadOnlyList<UpdateSourceProbe>> ProbeAsync(
-        IReadOnlyList<string> candidates,
-        CancellationToken cancellationToken)
-    {
-        var tasks = candidates.Select(url => ProbeOneAsync(url, cancellationToken));
-        return await Task.WhenAll(tasks).ConfigureAwait(false);
-    }
-
-    private async Task<UpdateSourceProbe> ProbeOneAsync(string url, CancellationToken cancellationToken)
-    {
-        var stopwatch = Stopwatch.StartNew();
-        try
-        {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(6));
-
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Range = new RangeHeaderValue(0, ProbeBytes - 1);
-            using var response = await SharedHttpClient
-                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
-                .ConfigureAwait(false);
-
-            var succeeded = response.IsSuccessStatusCode;
-            var supportsRange = response.StatusCode == HttpStatusCode.PartialContent;
-            var total = supportsRange
-                ? response.Content.Headers.ContentRange?.Length ?? 0
-                : response.Content.Headers.ContentLength ?? 0;
-
-            // 真正读完采样区间，耗时才是吞吐而不是首字节时间.
-            if (succeeded)
-            {
-                succeeded = await ReadSampleAsync(response, timeout.Token).ConfigureAwait(false);
-            }
-
-            return new UpdateSourceProbe(url, succeeded, stopwatch.ElapsedMilliseconds, supportsRange, total);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception)
-        {
-            return new UpdateSourceProbe(url, false, stopwatch.ElapsedMilliseconds, false, 0);
-        }
-    }
-
-    private static async Task<bool> ReadSampleAsync(HttpResponseMessage response, CancellationToken cancellationToken)
-    {
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        var buffer = new byte[8192];
-        var remaining = ProbeBytes;
-        while (remaining > 0)
-        {
-            var read = await stream.ReadAsync(buffer.AsMemory(0, Math.Min(buffer.Length, remaining)), cancellationToken)
-                .ConfigureAwait(false);
-            if (read == 0)
-            {
-                break;
-            }
-
-            remaining -= read;
-        }
-
-        return remaining < ProbeBytes;
-    }
-
     private async Task<string> DownloadWithResumeAsync(
         string url,
         string finalPath,
         IProgress<double>? progress,
+        bool hasAlternative,
         CancellationToken cancellationToken)
     {
         var partialPath = GetPartialPath(finalPath, url);
@@ -227,7 +157,7 @@ public sealed class UpdateDownloader
         {
             response.Dispose();
             File.Delete(partialPath);
-            return await DownloadWithResumeAsync(url, finalPath, progress, cancellationToken).ConfigureAwait(false);
+            return await DownloadWithResumeAsync(url, finalPath, progress, hasAlternative, cancellationToken).ConfigureAwait(false);
         }
 
         response.EnsureSuccessStatusCode();
@@ -259,6 +189,7 @@ public sealed class UpdateDownloader
         {
             var buffer = new byte[BufferSize];
             var written = existing;
+            var transfer = Stopwatch.StartNew();
             var lastProgress = -1;
             progress?.Report(total > 0 ? Math.Clamp(existing * 100d / total, 0d, 100d) : -1d);
             while (true)
@@ -272,6 +203,11 @@ public sealed class UpdateDownloader
 
                 await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                 written += read;
+                if (hasAlternative && UpdateSourcePolicy.ShouldSwitchSource(transfer.Elapsed, existing, written, total))
+                {
+                    throw new TimeoutException(ResourceToolkit.GetLocalizedString(StringNames.UpdateSourceTimedOut));
+                }
+
                 var percent = total > 0 ? (int)Math.Min(written * 100d / total, 100d) : -1;
                 if (percent != lastProgress)
                 {

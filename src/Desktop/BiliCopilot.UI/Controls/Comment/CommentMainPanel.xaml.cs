@@ -16,6 +16,53 @@ public sealed partial class CommentMainPanel : CommentMainPanelBase
     /// </summary>
     public CommentMainPanel() => InitializeComponent();
 
+    private (HyperlinkButton Button, System.Windows.Input.ICommand Command, double Width)? _branch;
+
+    internal UIElement MainListHost => MainList;
+
+    internal void RememberBranch(HyperlinkButton button)
+    {
+        _branch = (button, button.Command, ActualWidth);
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (IsLoaded && BackButton.Visibility == Visibility.Visible && _branch?.Button == button)
+            {
+                BackButton.Focus(FocusState.Keyboard);
+            }
+        });
+    }
+
+    private void OnBackClick(object sender, RoutedEventArgs e)
+    {
+        var branch = _branch;
+        _branch = null;
+        if (BackButton.FocusState == FocusState.Keyboard && branch is { } source)
+        {
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                var button = source.Button;
+                if (!button.IsLoaded || button.Command != source.Command || MainList.Visibility != Visibility.Visible
+                    || !button.Focus(FocusState.Keyboard) || ActualWidth == source.Width)
+                {
+                    return;
+                }
+
+                for (DependencyObject parent = button; parent is not null; parent = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(parent))
+                {
+                    if (parent is CommentItemControl reply)
+                    {
+                        reply.StartBringIntoView(new BringIntoViewOptions
+                        {
+                            AnimationDesired = false,
+                            VerticalAlignmentRatio = reply.ActualHeight > MainList.ActualHeight ? 1 : double.NaN,
+                        });
+                        break;
+                    }
+                }
+            });
+        }
+    }
+
     /// <inheritdoc/>
     protected override void OnControlLoaded()
     {
@@ -40,6 +87,7 @@ public sealed partial class CommentMainPanel : CommentMainPanelBase
     /// <inheritdoc/>
     protected override void OnViewModelChanged(CommentMainViewModel? oldValue, CommentMainViewModel? newValue)
     {
+        _branch = null;
         if (oldValue is not null)
         {
             oldValue.ListUpdated -= OnCommentListUpdatedAsync;

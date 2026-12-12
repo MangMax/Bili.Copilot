@@ -25,6 +25,7 @@ public sealed partial class DownloadViewModel
     internal string? VideoId { get; set; }
     internal string? PartId { get; set; }
     internal string? EpisodeId { get; set; }
+    internal DownloadCollection? Collection { get; set; }
     internal string? DownloadGroupKey { get; set; }
     internal EntertainmentType? DownloadPgcType { get; set; }
 
@@ -46,6 +47,11 @@ public sealed partial class DownloadViewModel
     [ObservableProperty]
     public partial List<EpisodeInformation>? Episodes { get; set; }
 
+    /// <summary>
+    /// 当前分P/剧集的 DASH 流信息，用于估算下载大小；未加载时为 <c>null</c>.
+    /// </summary>
+    public DashMediaInformation? PlaybackInfo { get; private set; }
+
     [ObservableProperty]
     public partial DownloadTaskViewModel? CurrentDownload { get; set; }
 
@@ -55,4 +61,9 @@ public sealed partial class DownloadViewModel
     /// 元数据初始化完成事件.
     /// </summary>
     public event EventHandler MetaInitialized;
+
+    /// <summary>
+    /// 当前视频/剧集的总标题，分P选择对话框用它剥离分P标题里重复的系列名前缀.
+    /// </summary>
+    internal string CurrentTitle => _currentTitle;
 }

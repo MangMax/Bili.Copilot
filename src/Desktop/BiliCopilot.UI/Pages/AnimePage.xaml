@@ -59,7 +59,12 @@
             Height="1"
             HorizontalAlignment="Stretch"
             Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
-        <pgc:AnimeSideHeader Margin="0,0,-6,0" Visibility="{x:Bind ViewModel.IsNavColumnManualHide, Mode=OneWay, Converter={StaticResource BoolToVisibilityReverseConverter}}" />
+        <pgc:PgcSideHeader
+            Margin="0,0,-6,0"
+            Sections="{x:Bind ViewModel.Sections, Mode=OneWay}"
+            SelectSectionCommand="{x:Bind ViewModel.SelectSectionCommand}"
+            SelectedSection="{x:Bind ViewModel.SelectedSection, Mode=OneWay}"
+            Visibility="{x:Bind ViewModel.IsNavColumnManualHide, Mode=OneWay, Converter={StaticResource BoolToVisibilityReverseConverter}}" />
         <ContentControl
             Grid.Row="2"
             Margin="0,0,-6,0"

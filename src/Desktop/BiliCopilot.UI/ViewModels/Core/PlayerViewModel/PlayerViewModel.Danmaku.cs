@@ -1,6 +1,7 @@
 // Copyright (c) Bili Copilot. All rights reserved.
 
 using BiliCopilot.UI.Danmaku;
+using BiliCopilot.UI.Models.Constants;
 using BiliCopilot.UI.Toolkits;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -63,7 +64,7 @@ public sealed partial class PlayerViewModel
         }
 
         ObserveDanmakuVisibility();
-        if (!SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.IsShowDanmaku, true))
+        if (!SettingsToolkit.ReadLocalSetting(SettingNames.IsShowDanmaku, true))
         {
             // 弹幕开关关闭时不发起任何弹幕网络下载（首次进入时视图模型尚未回读设置，
             // 因此这里直接读设置存储）；控制条必须保持可用——否则用户没有任何 UI 路径
@@ -73,14 +74,9 @@ public sealed partial class PlayerViewModel
             return;
         }
 
-        SettingsToolkit.DeleteLocalSetting(Models.Constants.SettingNames.IsDanmakuEnabled);
-        IsDanmakuEnabled = SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.IsDanmakuEnabled, true);
-        IsDanmakuControlVisible = IsDanmakuEnabled;
-        if (!IsDanmakuEnabled)
-        {
-            IsDanmakuLoading = false;
-            return;
-        }
+        SettingsToolkit.DeleteLocalSetting(SettingNames.IsDanmakuEnabled);
+        IsDanmakuEnabled = true;
+        IsDanmakuControlVisible = true;
 
         if (!LiveCapabilities.SupportsDanmakuTimeline)
         {
@@ -95,7 +91,7 @@ public sealed partial class PlayerViewModel
 
         try
         {
-            if (_snapshot.Type == Models.Constants.BiliMediaType.Downloaded)
+            if (_snapshot.Type == BiliMediaType.Downloaded)
             {
                 var version = _danmakuPlaybackVersion;
                 var path = _snapshot.LocalPath!;
@@ -109,16 +105,14 @@ public sealed partial class PlayerViewModel
                 IsDanmakuControlVisible = items.Count > 0;
                 Danmaku.Title = Title;
                 Danmaku.Initialize(items);
-                Danmaku.DanmakuCountText = items.Count > 0
-                    ? string.Format(ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DanmakuCountTemplate), items.Count.ToString("N0"))
-                    : ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DanmakuEmpty);
+                Danmaku.DanmakuCountText = FormatDanmakuCount(items.Count);
                 return;
             }
 
             string aid;
             string cid;
             double duration;
-            if (_snapshot.Type == Models.Constants.BiliMediaType.Video)
+            if (_snapshot.Type == BiliMediaType.Video)
             {
                 var connector = (VideoConnectorViewModel)Connector;
                 aid = connector._view.Information.Identifier.Id;
@@ -126,7 +120,7 @@ public sealed partial class PlayerViewModel
                 duration = connector._part.Duration;
                 Danmaku.Title = connector._view.Information.Identifier.Title;
             }
-            else if (_snapshot.Type == Models.Constants.BiliMediaType.Pgc)
+            else if (_snapshot.Type == BiliMediaType.Pgc)
             {
                 var connector = (PgcConnectorViewModel)Connector;
                 aid = connector._episode.GetExtensionIfNotNull<long>(EpisodeExtensionDataId.Aid).ToString();
@@ -160,9 +154,7 @@ public sealed partial class PlayerViewModel
                     IsDanmakuLoading = state.IsLoading;
                     if (state.Items is { } items)
                     {
-                        Danmaku.DanmakuCountText = items.Count > 0
-                            ? string.Format(ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DanmakuCountTemplate), items.Count.ToString("N0"))
-                            : ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.DanmakuEmpty);
+                        Danmaku.DanmakuCountText = FormatDanmakuCount(items.Count);
                         Danmaku.Initialize(items);
                     }
                 });
@@ -176,16 +168,8 @@ public sealed partial class PlayerViewModel
         }
     }
 
-    [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task ReloadDanmakuAsync()
-    {
-        if (_isDanmakuClosed || Player is null || Window is null || Window.IsClosed || !Player.IsPlaybackInitialized || Danmaku is null)
-        {
-            return;
-        }
-
-        _danmakuLoadSession?.Cancel();
-        Danmaku.ClearAll();
-        await InitializeDanmakuAsync();
-    }
+    private static string FormatDanmakuCount(int count)
+        => count > 0
+            ? string.Format(ResourceToolkit.GetLocalizedString(StringNames.DanmakuCountTemplate), count.ToString("N0"))
+            : ResourceToolkit.GetLocalizedString(StringNames.DanmakuEmpty);
 }

@@ -1,12 +1,10 @@
-using System.Reflection;
-using BiliCopilot.UI.Models;
+// Copyright (c) Bili Copilot. All rights reserved.
+
 using BiliCopilot.UI.Models.Constants;
+using BiliCopilot.UI.PlaybackRouting;
 using BiliCopilot.UI.Resolvers;
 using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Components;
-using Microsoft.Extensions.Logging.Abstractions;
-using Richasy.BiliKernel.Bili.Authorization;
-using Richasy.BiliKernel.Bili.Media;
 using Richasy.BiliKernel.Models.Media;
 
 namespace BiliCopilot.UI.Tests;
@@ -120,7 +118,7 @@ public sealed class AdaptiveResolverIntegrationTests
         Assert.Equal("https://v.example/high", (await resolver.GetSourceAsync()).Url);
 
         // 自适应降档钉住目标：刷新取源必须按目标档位出流，而不是当前播放的 80。
-        ((MediaSourceResolverBase)resolver).SetAdaptiveTargetQuality(64);
+        resolver.SetAdaptiveTargetQuality(64);
         var refreshed = await resolver.RefreshSourceAsync(CancellationToken.None);
 
         Assert.Equal("https://v.example/mid", refreshed.Url);
@@ -150,6 +148,7 @@ public sealed class AdaptiveResolverIntegrationTests
         Assert.NotNull(target.IndexRange);
         Assert.Equal("https://v.example/mid", target.Upstreams[0].Url);
         Assert.Equal(0, target.Current);
+        Assert.NotNull(target.Headers);
         Assert.Equal("https://www.bilibili.com", target.Headers["Referer"]);
 
         // 目标档含主备地址时按尝试顺序全量入表。
@@ -180,7 +179,7 @@ public sealed class AdaptiveResolverIntegrationTests
         Assert.Equal(64, streams?.Quality);
         Assert.Equal("https://v.example/mid", streams?.Video?.Url);
         Assert.Equal(1, streams?.VideoRemaining);
-        Assert.Equal(64, ((MediaSourceResolverBase)resolver).GetAdaptiveTargetQuality());
+        Assert.Equal(64, resolver.GetAdaptiveTargetQuality());
 
         // 采纳后的刷新钉住新档位（URL 是 64 档的备份而非 80 档地址——
         // 刷新按既有规则避开在用主机，档位不出错即钉档生效），不回退到采纳前的 80。
@@ -258,40 +257,50 @@ public sealed class AdaptiveResolverIntegrationTests
     }
 
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task AdoptSeamlessVideoStream_OnlyKernelCanReselectRejectedUrl(bool pgc, bool kernelConfirmed)
+    {
+        NavigationTestServices.Settings.Value = new();
+        NavigationTestServices.Current.Value = new() { [typeof(AccountViewModel)] = new AccountViewModel() };
+        const string first = "https://reselection.example/first";
+        const string backup = "https://reselection.example/backup";
+        var service = PlaybackRoutingResolverTests.CreateService(
+            [IndexedSegment("80", first, [backup]), IndexedSegment("64", "https://lower.example/v", [])],
+            [Segment("30280", "https://a.example/audio")],
+            [new(80, "1080P", false, false), new(64, "720P", false, false)]);
+        var resolver = PlaybackRoutingResolverTests.CreateResolver(pgc, service, preferQuality: 80);
+        Assert.Equal(first, (await resolver.GetSourceAsync()).Url);
+        var adaptive = Assert.IsAssignableFrom<IAdaptiveQualityResolver>(resolver);
+        Assert.Equal(backup, resolver.MoveToNextStream(PlaybackStreamKind.Video)?.Url);
+        adaptive.AdoptSeamlessVideoStream(64);
+        Assert.Equal(1, adaptive.BuildSeamlessVideoTarget(80)!.Current);
+
+        adaptive.AdoptSeamlessVideoStream(80, kernelConfirmed ? first : null);
+
+        Assert.Equal(kernelConfirmed ? first : backup, resolver.CurrentStreams?.Video?.Url);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task AdoptSeamlessVideoStream_KernelUrlInTriedSet_StillHonored(bool pgc)
+    public async Task EmptyAudioList_AllowsVideoPlaybackAndSeamlessTarget(bool pgc)
     {
         NavigationTestServices.Settings.Value = new();
         NavigationTestServices.Current.Value = new() { [typeof(AccountViewModel)] = new AccountViewModel() };
         var service = PlaybackRoutingResolverTests.CreateService(
-            [IndexedSegment("80", "https://v.example/high", []), IndexedSegment("64", "https://v.example/mid", ["https://backup.example/mid"])],
-            [Segment("30280", "https://a.example/audio")],
-            [new(80, "1080P", false, false), new(64, "720P", false, false)]);
-        var resolver = PlaybackRoutingResolverTests.CreateResolver(pgc, service);
-        await resolver.GetSourceAsync();
+            [IndexedSegment("80", "https://video.example/high", []), IndexedSegment("64", "https://video.example/mid", [])],
+            [], [new(80, "1080P", false, false), new(64, "720P", false, false)]);
+        var resolver = PlaybackRoutingResolverTests.CreateResolver(pgc, service, preferQuality: 80);
+        var source = await resolver.GetSourceAsync();
+
+        Assert.Equal("https://video.example/high", source.Url);
+        Assert.Null(source.Relay!.Audio);
+        Assert.Null(resolver.CurrentStreams!.Audio);
         var adaptive = Assert.IsAssignableFrom<IAdaptiveQualityResolver>(resolver);
-        Assert.NotNull(adaptive.BuildSeamlessVideoTarget(64));
-
-        // 应用侧已试表留有备份地址的失败记录（预取失败先于内核轮换发生）：
-        // 已试表只约束应用侧自己的选择，内核已验证可用的节点不受其否决。
-        var tried = typeof(MediaSourceResolverBase).GetField("_triedStreamUrls", BindingFlags.NonPublic | BindingFlags.Instance)!
-            .GetValue(resolver) as System.Collections.Generic.HashSet<string>;
-        tried!.Add("https://backup.example/mid");
-
-        adaptive.AdoptSeamlessVideoStream(64, "https://backup.example/mid");
-        Assert.Equal("https://backup.example/mid", resolver.CurrentStreams?.Video?.Url);
-
-        // 对照：同一已试记录下不提供内核选中，猜测避开已试地址。
-        var control = PlaybackRoutingResolverTests.CreateResolver(pgc, service);
-        await control.GetSourceAsync();
-        var controlAdaptive = Assert.IsAssignableFrom<IAdaptiveQualityResolver>(control);
-        Assert.NotNull(controlAdaptive.BuildSeamlessVideoTarget(64));
-        var controlTried = typeof(MediaSourceResolverBase).GetField("_triedStreamUrls", BindingFlags.NonPublic | BindingFlags.Instance)!
-            .GetValue(control) as System.Collections.Generic.HashSet<string>;
-        controlTried!.Add("https://v.example/mid");
-        controlAdaptive.AdoptSeamlessVideoStream(64);
-        Assert.Equal("https://backup.example/mid", control.CurrentStreams?.Video?.Url);
+        Assert.Equal("https://video.example/mid", Assert.Single(adaptive.BuildSeamlessVideoTarget(64)!.Upstreams).Url);
     }
 
     private static DashSegmentInformation Segment(string id, string url, IList<string>? backups = null, int width = 1920, int height = 1080)

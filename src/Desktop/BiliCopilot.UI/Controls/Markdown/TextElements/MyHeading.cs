@@ -9,104 +9,50 @@ namespace BiliCopilot.UI.Controls.Markdown.TextElements;
 
 internal class MyHeading : IAddChild
 {
-    private Paragraph _paragraph;
-    private readonly HeadingBlock _headingBlock;
-    private HtmlNode _htmlNode;
-    private readonly MarkdownConfig _config;
-
-    public bool IsHtml => _htmlNode != null;
-
-    public TextElement TextElement => _paragraph;
+    private readonly Paragraph _paragraph;
 
     public MyHeading(HeadingBlock headingBlock, MarkdownConfig config)
+        : this(headingBlock.Level, config)
     {
-        _headingBlock = headingBlock;
-        _paragraph = new Paragraph();
-        _config = config;
-
-        var level = headingBlock.Level;
-        _paragraph.FontSize = level switch
-        {
-            1 => _config.Themes.H1FontSize,
-            2 => _config.Themes.H2FontSize,
-            3 => _config.Themes.H3FontSize,
-            4 => _config.Themes.H4FontSize,
-            5 => _config.Themes.H5FontSize,
-            _ => _config.Themes.H6FontSize,
-        };
-
-        //_paragraph.Foreground = _config.Themes.HeadingForeground;
-        _paragraph.FontWeight = level switch
-        {
-            1 => _config.Themes.H1FontWeight,
-            2 => _config.Themes.H2FontWeight,
-            3 => _config.Themes.H3FontWeight,
-            4 => _config.Themes.H4FontWeight,
-            5 => _config.Themes.H5FontWeight,
-            _ => _config.Themes.H6FontWeight,
-        };
-        var padding = level switch
-        {
-            1 => 0.5 * _config.Themes.H1FontSize,
-            2 => 0.5 * _config.Themes.H2FontSize,
-            3 => 0.5 * _config.Themes.H3FontSize,
-            4 => 0.5 * _config.Themes.H4FontSize,
-            5 => 0.5 * _config.Themes.H5FontSize,
-            _ => 0.5 * _config.Themes.H6FontSize,
-        };
-
-        _paragraph.Margin = new Thickness(0, padding, 0, padding);
     }
 
     public MyHeading(HtmlNode htmlNode, MarkdownConfig config)
+        : this(int.Parse(htmlNode.Name.AsSpan(1)), config)
     {
-        _htmlNode = htmlNode;
-        _paragraph = new Paragraph();
-        _config = config;
-
-        var align = _htmlNode.GetAttributeValue("align", "left");
-        _paragraph.TextAlignment = align switch
+        IsHtml = true;
+        _paragraph.TextAlignment = htmlNode.GetAttributeValue("align", "left") switch
         {
-            "left" => TextAlignment.Left,
             "right" => TextAlignment.Right,
             "center" => TextAlignment.Center,
             "justify" => TextAlignment.Justify,
             _ => TextAlignment.Left,
         };
-
-        var level = int.Parse(htmlNode.Name.Substring(1));
-        _paragraph.FontSize = level switch
-        {
-            1 => _config.Themes.H1FontSize,
-            2 => _config.Themes.H2FontSize,
-            3 => _config.Themes.H3FontSize,
-            4 => _config.Themes.H4FontSize,
-            5 => _config.Themes.H5FontSize,
-            _ => _config.Themes.H6FontSize,
-        };
-
-        // _paragraph.Foreground = _config.Themes.HeadingForeground;
-        _paragraph.FontWeight = level switch
-        {
-            1 => _config.Themes.H1FontWeight,
-            2 => _config.Themes.H2FontWeight,
-            3 => _config.Themes.H3FontWeight,
-            4 => _config.Themes.H4FontWeight,
-            5 => _config.Themes.H5FontWeight,
-            _ => _config.Themes.H6FontWeight,
-        };
-        var padding = level switch
-        {
-            1 => 0.5 * _config.Themes.H1FontSize,
-            2 => 0.5 * _config.Themes.H2FontSize,
-            3 => 0.5 * _config.Themes.H3FontSize,
-            4 => 0.5 * _config.Themes.H4FontSize,
-            5 => 0.5 * _config.Themes.H5FontSize,
-            _ => 0.5 * _config.Themes.H6FontSize,
-        };
-
-        _paragraph.Margin = new Thickness(0, padding, 0, padding);
     }
+
+    private MyHeading(int level, MarkdownConfig config)
+    {
+        var themes = config.Themes;
+        var (size, weight) = level switch
+        {
+            1 => (themes.H1FontSize, themes.H1FontWeight),
+            2 => (themes.H2FontSize, themes.H2FontWeight),
+            3 => (themes.H3FontSize, themes.H3FontWeight),
+            4 => (themes.H4FontSize, themes.H4FontWeight),
+            5 => (themes.H5FontSize, themes.H5FontWeight),
+            _ => (themes.H6FontSize, themes.H6FontWeight),
+        };
+
+        _paragraph = new Paragraph
+        {
+            FontSize = size,
+            FontWeight = weight,
+            Margin = new Thickness(0, size / 2.0, 0, size / 2.0),
+        };
+    }
+
+    public bool IsHtml { get; }
+
+    public TextElement TextElement => _paragraph;
 
     public void AddChild(IAddChild child)
     {

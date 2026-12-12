@@ -1,8 +1,8 @@
 ﻿// Copyright (c) Bili Copilot. All rights reserved.
 
+using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Items;
 using Richasy.WinUIKernel.Share.Base;
-using System.Windows.Input;
 
 namespace BiliCopilot.UI.Controls.Comment;
 
@@ -12,16 +12,25 @@ namespace BiliCopilot.UI.Controls.Comment;
 public sealed partial class CommentItemControl : CommentItemControlBase
 {
     /// <summary>
-    /// <see cref="ShowMoreCommand"/> 的依赖属性.
+    /// <see cref="ThreadAction"/> 的依赖属性.
     /// </summary>
-    public static readonly DependencyProperty ShowMoreCommandProperty =
-        DependencyProperty.Register(nameof(ShowMoreCommand), typeof(ICommand), typeof(CommentItemControl), new PropertyMetadata(default));
+    public static readonly DependencyProperty ThreadActionProperty =
+        DependencyProperty.Register(nameof(ThreadAction), typeof(UIElement), typeof(CommentItemControl), new PropertyMetadata(default));
 
     /// <summary>
-    /// <see cref="IsMoreEnabled"/> 的依赖属性.
+    /// <see cref="IsReplyEnabled"/> 的依赖属性.
     /// </summary>
-    public static readonly DependencyProperty IsMoreEnabledProperty =
-        DependencyProperty.Register(nameof(IsMoreEnabled), typeof(bool), typeof(CommentItemControl), new PropertyMetadata(true));
+    public static readonly DependencyProperty IsReplyEnabledProperty =
+        DependencyProperty.Register(nameof(IsReplyEnabled), typeof(bool), typeof(CommentItemControl), new PropertyMetadata(true));
+
+    public static readonly DependencyProperty AvatarSizeProperty =
+        DependencyProperty.Register(nameof(AvatarSize), typeof(double), typeof(CommentItemControl), new PropertyMetadata(36d));
+
+    public double AvatarSize
+    {
+        get => (double)GetValue(AvatarSizeProperty);
+        set => SetValue(AvatarSizeProperty, value);
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CommentItemControl"/> class.
@@ -29,22 +38,39 @@ public sealed partial class CommentItemControl : CommentItemControlBase
     public CommentItemControl()
         => InitializeComponent();
 
-    /// <summary>
-    /// 显示更多命令.
-    /// </summary>
-    public ICommand ShowMoreCommand
+    private void OnAvatarClick(object sender, RoutedEventArgs args)
     {
-        get => (ICommand)GetValue(ShowMoreCommandProperty);
-        set => SetValue(ShowMoreCommandProperty, value);
+        if (ViewModel is { } item)
+        {
+            UserSpaceNavigation.Open(AvatarCover, item.Data.User.User, item.ShowUserSpaceCommand, AvatarGroup, item.Data.User.IsVip);
+        }
+    }
+
+    private void OnHeaderSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var compact = e.NewSize.Width < 220;
+        LevelImage.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        Grid.SetColumnSpan(IdentityPanel, compact ? 2 : 1);
+        Grid.SetColumn(PublishTimeBlock, compact ? 0 : 1);
+        Grid.SetRow(PublishTimeBlock, compact ? 1 : 0);
     }
 
     /// <summary>
-    /// 是否启用更多.
+    /// 当前楼层的展开或分支入口.
     /// </summary>
-    public bool IsMoreEnabled
+    public UIElement ThreadAction
     {
-        get => (bool)GetValue(IsMoreEnabledProperty);
-        set => SetValue(IsMoreEnabledProperty, value);
+        get => (UIElement)GetValue(ThreadActionProperty);
+        set => SetValue(ThreadActionProperty, value);
+    }
+
+    /// <summary>
+    /// 是否显示回复操作.
+    /// </summary>
+    public bool IsReplyEnabled
+    {
+        get => (bool)GetValue(IsReplyEnabledProperty);
+        set => SetValue(IsReplyEnabledProperty, value);
     }
 }
 

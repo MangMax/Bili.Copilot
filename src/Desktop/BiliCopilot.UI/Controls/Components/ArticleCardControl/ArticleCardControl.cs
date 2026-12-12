@@ -49,41 +49,11 @@ public sealed partial class ArticleCardControl : LayoutControlBase<ArticleItemVi
     /// <inheritdoc/>
     protected override void OnApplyTemplate()
     {
-        if (_moreButton is not null)
-        {
-            _moreButton.Click -= OnMoreClick;
-        }
-
-        if (_userButton is not null)
-        {
-            _userButton.Click -= OnUserSpaceClick;
-        }
-
-        if (_authorButton is not null)
-        {
-            _authorButton.Click -= OnUserSpaceClick;
-        }
-
         _rootCard = GetTemplateChild("RootCard") as CardControl;
-        _userButton = GetTemplateChild("UserButton") as Button;
-        _authorButton = GetTemplateChild("AuthorButton") as Button;
-        _moreButton = GetTemplateChild("MoreButton") as Button;
-        _avatarCover = GetTemplateChild("AvatarCover") is RecommendationCoverImage avatar ? avatar : null;
-        if (_moreButton is not null)
-        {
-            _moreButton.Click += OnMoreClick;
-        }
-
-        if (_userButton is not null)
-        {
-            _userButton.Click += OnUserSpaceClick;
-        }
-
-        if (_authorButton is not null)
-        {
-            _authorButton.Click += OnUserSpaceClick;
-        }
-
+        CardTemplate.BindClick(ref _moreButton, GetTemplateChild("MoreButton"), OnMoreClick);
+        CardTemplate.BindClick(ref _userButton, GetTemplateChild("UserButton"), OnUserSpaceClick);
+        CardTemplate.BindClick(ref _authorButton, GetTemplateChild("AuthorButton"), OnUserSpaceClick);
+        _avatarCover = GetTemplateChild("AvatarCover") as RecommendationCoverImage;
         ApplyViewModelCommands(ViewModel);
     }
 
@@ -139,36 +109,6 @@ public sealed partial class ArticleCardControl : LayoutControlBase<ArticleItemVi
         UserSpaceNavigation.Open(_avatarCover, ViewModel.UserSpaceProfile, ViewModel.ShowUserSpaceCommand);
     }
 
-    private static MenuFlyoutItem CreateOpenInBroswerItem()
-    {
-        return new MenuFlyoutItem()
-        {
-            Text = ResourceToolkit.GetLocalizedString(StringNames.OpenInBrowser),
-            Icon = new FontIcon { FontFamily = IconGlyph.FontFamily, Glyph = IconGlyph.Globe },
-            Tag = nameof(ViewModel.OpenInBroswerCommand),
-        };
-    }
-
-    private static MenuFlyoutItem CreateEnterUserSpaceItem()
-    {
-        return new MenuFlyoutItem()
-        {
-            Text = ResourceToolkit.GetLocalizedString(StringNames.EnterUserSpace),
-            Icon = new FontIcon { FontFamily = IconGlyph.FontFamily, Glyph = IconGlyph.Person },
-            Tag = nameof(ViewModel.ShowUserSpaceCommand),
-        };
-    }
-
-    private static MenuFlyoutItem CreatePinItem()
-    {
-        return new MenuFlyoutItem()
-        {
-            Text = ResourceToolkit.GetLocalizedString(StringNames.FixContent),
-            Icon = new FontIcon { FontFamily = IconGlyph.FontFamily, Glyph = IconGlyph.Pin },
-            Tag = nameof(ViewModel.PinCommand),
-        };
-    }
-
     private MenuFlyoutItem CreateRemoveHistoryItem()
     {
         return new MenuFlyoutItem()
@@ -214,13 +154,13 @@ public sealed partial class ArticleCardControl : LayoutControlBase<ArticleItemVi
     private void CreateContextFlyout()
     {
         var menuFlyout = new MenuFlyout() { ShouldConstrainToRootBounds = false };
-        menuFlyout.Items.Add(CreateOpenInBroswerItem());
+        menuFlyout.Items.Add(CardTemplate.MenuItem(StringNames.OpenInBrowser, IconGlyph.Globe, nameof(ViewModel.OpenInBroswerCommand)));
         if (ShowUserSpaceEntry && ViewModel.CanOpenUserSpace)
         {
-            menuFlyout.Items.Add(CreateEnterUserSpaceItem());
+            menuFlyout.Items.Add(CardTemplate.MenuItem(StringNames.EnterUserSpace, IconGlyph.Person, nameof(ViewModel.ShowUserSpaceCommand)));
         }
 
-        menuFlyout.Items.Add(CreatePinItem());
+        menuFlyout.Items.Add(CardTemplate.MenuItem(StringNames.FixContent, IconGlyph.Pin, nameof(ViewModel.PinCommand)));
         if (ViewModel.Style == ArticleCardStyle.History)
         {
             menuFlyout.Items.Add(CreateRemoveHistoryItem());

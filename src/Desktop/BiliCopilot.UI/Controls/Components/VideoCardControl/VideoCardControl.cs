@@ -157,9 +157,9 @@ public partial class VideoCardControl : LayoutControlBase<VideoItemViewModel>
 
     public event RoutedEventHandler? CardClick;
 
-    private ButtonBase _rootCard;
-    private Button _userButton;
-    private Button _authorButton;
+    private ButtonBase? _rootCard;
+    private Button? _userButton;
+    private Button? _authorButton;
     private Button? _moreButton;
     private RecommendationCoverImage? _avatarCover;
     private CancellationTokenSource? _authorRequest;
@@ -204,19 +204,11 @@ public partial class VideoCardControl : LayoutControlBase<VideoItemViewModel>
     /// <inheritdoc/>
     protected override void OnApplyTemplate()
     {
-        if (_moreButton is not null) _moreButton.Click -= OnMoreClick;
-        if (_userButton is not null) _userButton.Click -= OnUserSpaceClick;
-        if (_authorButton is not null) _authorButton.Click -= OnUserSpaceClick;
-        _moreButton = GetTemplateChild("MoreButton") as Button;
-        if (_moreButton is not null) _moreButton.Click += OnMoreClick;
-        if (_rootCard is not null) _rootCard.Click -= OnCardClick;
-        _rootCard = GetTemplateChild("RootCard") as ButtonBase;
-        if (_rootCard is not null) _rootCard.Click += OnCardClick;
-        _userButton = GetTemplateChild("UserButton") as Button;
-        _authorButton = GetTemplateChild("AuthorButton") as Button;
-        _avatarCover = GetTemplateChild("AvatarCover") is RecommendationCoverImage avatar ? avatar : null;
-        if (_userButton is not null) _userButton.Click += OnUserSpaceClick;
-        if (_authorButton is not null) _authorButton.Click += OnUserSpaceClick;
+        CardTemplate.BindClick(ref _rootCard, GetTemplateChild("RootCard"), OnCardClick);
+        CardTemplate.BindClick(ref _moreButton, GetTemplateChild("MoreButton"), OnMoreClick);
+        CardTemplate.BindClick(ref _userButton, GetTemplateChild("UserButton"), OnUserSpaceClick);
+        CardTemplate.BindClick(ref _authorButton, GetTemplateChild("AuthorButton"), OnUserSpaceClick);
+        _avatarCover = GetTemplateChild("AvatarCover") as RecommendationCoverImage;
         if (IsLoaded) RefreshPopularCardData();
         ApplyViewModelCommands(ViewModel);
     }
@@ -366,36 +358,6 @@ public partial class VideoCardControl : LayoutControlBase<VideoItemViewModel>
         }
     }
 
-    private static MenuFlyoutItem CreatePrivatePlayItem()
-    {
-        return new MenuFlyoutItem()
-        {
-            Text = ResourceToolkit.GetLocalizedString(StringNames.PlayInPrivate),
-            Icon = new FontIcon { FontFamily = IconGlyph.FontFamily, Glyph = IconGlyph.EyeOff },
-            Tag = nameof(ViewModel.PlayInPrivateCommand),
-        };
-    }
-
-    private static MenuFlyoutItem CreateUserSpaceItem()
-    {
-        return new MenuFlyoutItem()
-        {
-            Text = ResourceToolkit.GetLocalizedString(StringNames.EnterUserSpace),
-            Icon = new FontIcon { FontFamily = IconGlyph.FontFamily, Glyph = IconGlyph.Person },
-            Tag = nameof(ViewModel.ShowUserSpaceCommand),
-        };
-    }
-
-    private static MenuFlyoutItem CreateAddViewLaterItem()
-    {
-        return new MenuFlyoutItem()
-        {
-            Text = ResourceToolkit.GetLocalizedString(StringNames.AddToViewLater),
-            Icon = new FontIcon { FontFamily = IconGlyph.FontFamily, Glyph = IconGlyph.CalendarAdd },
-            Tag = nameof(ViewModel.AddToViewLaterCommand),
-        };
-    }
-
     private MenuFlyoutItem CreateRemoveViewLaterItem()
     {
         return new MenuFlyoutItem()
@@ -419,26 +381,6 @@ public partial class VideoCardControl : LayoutControlBase<VideoItemViewModel>
     private MenuFlyoutItem CreateRemoveFavoriteItem()
     {
         return new MenuFlyoutItem() { Text = ResourceToolkit.GetLocalizedString(StringNames.Remove), Icon = new FontIcon { FontFamily = IconGlyph.FontFamily, Glyph = IconGlyph.Delete, Foreground = this.Get<IResourceToolkit>().GetThemeBrush("SystemFillColorCriticalBrush") }, Tag = nameof(ViewModel.RemoveFavoriteCommand) };
-    }
-
-    private static MenuFlyoutItem CreateOpenInBroswerItem()
-    {
-        return new MenuFlyoutItem()
-        {
-            Text = ResourceToolkit.GetLocalizedString(StringNames.OpenInBrowser),
-            Icon = new FontIcon { FontFamily = IconGlyph.FontFamily, Glyph = IconGlyph.Globe },
-            Tag = nameof(ViewModel.OpenInBroswerCommand),
-        };
-    }
-
-    private static MenuFlyoutItem CreateCopyUriItem()
-    {
-        return new MenuFlyoutItem()
-        {
-            Text = ResourceToolkit.GetLocalizedString(StringNames.CopyVideoUrl),
-            Icon = new FontIcon { FontFamily = IconGlyph.FontFamily, Glyph = IconGlyph.Copy },
-            Tag = nameof(ViewModel.CopyUriCommand),
-        };
     }
 
     private void OnMoreClick(object sender, RoutedEventArgs args)
@@ -483,19 +425,19 @@ public partial class VideoCardControl : LayoutControlBase<VideoItemViewModel>
     private void CreateContextFlyout()
     {
         var menuFlyout = new MenuFlyout() { ShouldConstrainToRootBounds = false };
-        menuFlyout.Items.Add(CreatePrivatePlayItem());
+        menuFlyout.Items.Add(CardTemplate.MenuItem(StringNames.PlayInPrivate, IconGlyph.EyeOff, nameof(ViewModel.PlayInPrivateCommand)));
         if (ShowUserSpaceEntry && ViewModel.Style != VideoCardStyle.Moment && ViewModel.CanOpenUserSpace)
         {
-            menuFlyout.Items.Add(CreateUserSpaceItem());
+            menuFlyout.Items.Add(CardTemplate.MenuItem(StringNames.EnterUserSpace, IconGlyph.Person, nameof(ViewModel.ShowUserSpaceCommand)));
         }
 
         if (ViewModel.Style != VideoCardStyle.ViewLater)
         {
-            menuFlyout.Items.Add(CreateAddViewLaterItem());
+            menuFlyout.Items.Add(CardTemplate.MenuItem(StringNames.AddToViewLater, IconGlyph.CalendarAdd, nameof(ViewModel.AddToViewLaterCommand)));
         }
 
-        menuFlyout.Items.Add(CreateOpenInBroswerItem());
-        menuFlyout.Items.Add(CreateCopyUriItem());
+        menuFlyout.Items.Add(CardTemplate.MenuItem(StringNames.OpenInBrowser, IconGlyph.Globe, nameof(ViewModel.OpenInBroswerCommand)));
+        menuFlyout.Items.Add(CardTemplate.MenuItem(StringNames.CopyVideoUrl, IconGlyph.Copy, nameof(ViewModel.CopyUriCommand)));
         if (ViewModel.Style == VideoCardStyle.ViewLater)
         {
             menuFlyout.Items.Add(CreateRemoveViewLaterItem());

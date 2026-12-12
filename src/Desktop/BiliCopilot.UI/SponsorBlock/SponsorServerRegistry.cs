@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace BiliCopilot.UI.SponsorBlock;
 
 /// <summary>
-/// 空降助手官方服务器节点注册表：管理节点清单、故障冷却、OTA 动态更新与自定义服务器规范化.
+/// 空降助手服务器节点注册表：管理节点清单、故障冷却、OTA 动态更新与自定义服务器规范化.
 /// <para>
 /// 该类不依赖 WinUI，时钟与缓存路径均可注入，是纯逻辑模块，可直接单元测试.
 /// </para>
@@ -17,25 +17,11 @@ namespace BiliCopilot.UI.SponsorBlock;
 /// </summary>
 public sealed class SponsorServerRegistry
 {
-    /// <summary>
-    /// 官方主节点地址.
-    /// </summary>
-    public const string DefaultPrimaryUrl = "https://bsbsb.top/";
+    /// <summary>社区主节点。</summary>
+    public const string DefaultPrimaryUrl = "https://bsb.prts.cc/";
 
-    /// <summary>
-    /// 旧版官方主节点地址（www 前缀），仅用于旧配置迁移识别.
-    /// </summary>
-    public const string LegacyPrimaryUrl = "https://www.bsbsb.top/";
-
-    /// <summary>
-    /// 官方备用域名节点.
-    /// </summary>
-    public const string OfficialAliasUrl = "https://bsbsb.cc/";
-
-    /// <summary>
-    /// 官方明文 HTTP 镜像，只允许只读查询，且默认不启用.
-    /// </summary>
-    public const string OfficialHttpMirrorUrl = "http://103.236.70.57:9876/";
+    /// <summary>社区备用节点。</summary>
+    public const string OfficialAliasUrl = "https://bsb.mugendaimewtype.com/";
 
     /// <summary>
     /// 上游仓库的 OTA 快照地址，官方节点全部失联时经加密 CDN 兜底.
@@ -64,8 +50,10 @@ public sealed class SponsorServerRegistry
     [
         new("official-primary", new Uri(DefaultPrimaryUrl), "primary"),
         new("official-alias", new Uri(OfficialAliasUrl), "alias"),
-        new("official-mirror", new Uri(OfficialHttpMirrorUrl), "mirror"),
     ];
+
+    internal static bool IsCommunityServer(Uri address)
+        => BuiltInNodes.Any(node => node.Address.IdnHost == address.IdnHost);
 
     private readonly TimeProvider _clock;
     private readonly string? _cachePath;
@@ -170,9 +158,13 @@ public sealed class SponsorServerRegistry
     }
 
     /// <summary>
-    /// 按迁移规则解析持久化的自定义服务器值：缺失与空白落到自动模式，
-    /// 官方主节点（含旧版 www 前缀）归并为自动模式以获得故障切换，
-    /// 损坏值清除后同样按自动模式运行，合法自定义值规范化为统一形式.
+    /// 判断地址是否指向已停服的官方节点，包括旧版配置中的 www 域名。
+    /// </summary>
+    public static bool IsRetiredServer(Uri address)
+        => address.IdnHost.TrimEnd('.') is "bsbsb.top" or "www.bsbsb.top" or "bsbsb.cc" or "103.236.70.57";
+
+    /// <summary>
+    /// 清除损坏值和已停服的节点，规范化其余自定义地址。
     /// </summary>
     /// <param name="persistedValue">持久化的原始值，未写入过时传 <c>null</c>.</param>
     /// <returns>迁移结果，指明生效地址与是否需要回写或清除持久化值.</returns>
@@ -183,20 +175,12 @@ public sealed class SponsorServerRegistry
             return new SponsorCustomServerMigration(null, false, null);
         }
 
-        if (!TryNormalizeServerAddress(persistedValue, out var normalized, out _) || normalized is null)
+        if (!TryNormalizeServerAddress(persistedValue, out var normalized, out _) || normalized is null || IsRetiredServer(normalized))
         {
-            // 损坏值：清除后按自动模式运行，功能在升级后保持可用.
             return new SponsorCustomServerMigration(null, true, null);
         }
 
         var canonical = normalized.AbsoluteUri;
-        if (string.Equals(canonical, DefaultPrimaryUrl, StringComparison.Ordinal)
-            || string.Equals(canonical, LegacyPrimaryUrl, StringComparison.Ordinal))
-        {
-            // 显式配置官方主节点（含旧 www 形式）等价于自动模式，且自动模式附带故障切换.
-            return new SponsorCustomServerMigration(null, true, null);
-        }
-
         var requiresRewrite = !string.Equals(persistedValue.Trim(), canonical, StringComparison.Ordinal);
         return new SponsorCustomServerMigration(canonical, requiresRewrite, canonical);
     }
@@ -537,43 +521,37 @@ public sealed class SponsorServerRegistry
             }
         }
 
-        // 1. 优先尝试官方 HTTPS 节点的 /api/ota，OTA 永不走明文 HTTP.
-        var httpsNodes = GetReadCandidates(customServerAddress: null, allowHttpMirrorFallback: false);
-        foreach (var node in httpsNodes)
+        foreach (var node in GetReadCandidates(customServerAddress: null, allowHttpMirrorFallback: false))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var otaUri = new Uri(node, "api/ota");
-            var bytes = await TryFetchOtaBytesAsync(httpClient, otaUri, cancellationToken).ConfigureAwait(false);
-            if (bytes is not null && TryParseOtaPayload(bytes, out var parsed) && parsed is not null)
+            if (await TryUpdateAsync(new Uri(node, "api/ota"), "official-ota").ConfigureAwait(false) is { } result)
             {
-                var updated = TryApplySnapshot(parsed);
-                lock (_gate)
-                {
-                    _lastAutoSuccessUtc = _clock.GetUtcNow();
-                }
-
-                return new SponsorOtaRefreshResult(updated, true, CurrentSnapshot.Version, "official-ota", updated ? "Updated" : "UpToDate");
+                return result;
             }
         }
 
-        // 2. 官方节点全部失联时，退回上游仓库快照（jsDelivr 加密 CDN）.
-        if (allowFallbackSnapshot)
+        if (allowFallbackSnapshot && await TryUpdateAsync(UpstreamOtaFallbackUri, "upstream-snapshot").ConfigureAwait(false) is { } fallback)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var bytes = await TryFetchOtaBytesAsync(httpClient, UpstreamOtaFallbackUri, cancellationToken).ConfigureAwait(false);
-            if (bytes is not null && TryParseOtaPayload(bytes, out var parsed) && parsed is not null)
-            {
-                var updated = TryApplySnapshot(parsed);
-                lock (_gate)
-                {
-                    _lastAutoSuccessUtc = _clock.GetUtcNow();
-                }
-
-                return new SponsorOtaRefreshResult(updated, true, CurrentSnapshot.Version, "upstream-snapshot", updated ? "Updated" : "UpToDate");
-            }
+            return fallback;
         }
 
         return new SponsorOtaRefreshResult(false, false, CurrentSnapshot.Version, "none", "Unreachable");
+
+        async Task<SponsorOtaRefreshResult?> TryUpdateAsync(Uri uri, string source)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var bytes = await TryFetchOtaBytesAsync(httpClient, uri, cancellationToken).ConfigureAwait(false);
+            if (bytes is null || !TryParseOtaPayload(bytes, out var parsed) || parsed is null)
+            {
+                return null;
+            }
+
+            var updated = TryApplySnapshot(parsed);
+            lock (_gate)
+            {
+                _lastAutoSuccessUtc = _clock.GetUtcNow();
+                return new SponsorOtaRefreshResult(updated, true, _snapshot.Version, source, updated ? "Updated" : "UpToDate");
+            }
+        }
     }
 
     private static async Task<byte[]?> TryFetchOtaBytesAsync(HttpClient http, Uri uri, CancellationToken cancellationToken)

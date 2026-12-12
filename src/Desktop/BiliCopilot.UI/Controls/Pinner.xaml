@@ -72,6 +72,7 @@
         Height="32"
         CornerRadius="14"
         Style="{StaticResource IconButtonStyle}"
+        AutomationProperties.Name="{ext:Locale Name=FixContent}"
         ToolTipService.ToolTip="{ext:Locale Name=FixContent}">
         <FontIcon
             FontFamily="{StaticResource BiliIconsFontFamily}"

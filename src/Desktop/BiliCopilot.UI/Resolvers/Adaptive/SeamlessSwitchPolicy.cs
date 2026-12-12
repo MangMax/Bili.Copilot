@@ -20,13 +20,12 @@ internal enum SeamlessSwitchAction
 internal static class SeamlessSwitchPolicy
 {
     /// <summary>升档失败不值得打断播放：静默升档失败留在原档，交给重试冷却；降档失败必须重载。</summary>
-    public static bool ShouldDeferUpgrade(MpvSeamlessSwitchResult result, SeamlessSwitchAction action,
-        bool silent, bool video, int fromQuality, int toQuality)
-        => action == SeamlessSwitchAction.Reload && result.Status == MpvSeamlessSwitchStatus.Failed
-            && silent && video && toQuality > fromQuality;
+    public static bool ShouldDeferUpgrade(MpvSeamlessSwitchResult result, SeamlessSwitchAction action, int fromQuality, int toQuality)
+        => action == SeamlessSwitchAction.Reload
+            && result.Status == MpvSeamlessSwitchStatus.Failed
+            && toQuality > fromQuality;
 
-    public static SeamlessSwitchAction Decide(MpvSeamlessSwitchResult result, bool video, int retries,
-        bool stablePlayback)
+    public static SeamlessSwitchAction Decide(MpvSeamlessSwitchResult result, int retries, bool stablePlayback)
     {
         if (result.Status == MpvSeamlessSwitchStatus.Switched)
         {
@@ -44,7 +43,7 @@ internal static class SeamlessSwitchPolicy
                 ? SeamlessSwitchAction.Ignore : SeamlessSwitchAction.Defer;
         }
 
-        return video && result.Reason == MpvSeamlessSwitchReason.MissedBoundary && retries == 0 && stablePlayback
+        return result.Reason == MpvSeamlessSwitchReason.MissedBoundary && retries == 0 && stablePlayback
             ? SeamlessSwitchAction.RetryVideo : SeamlessSwitchAction.Reload;
     }
 }

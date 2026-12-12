@@ -24,6 +24,7 @@
             HorizontalContentAlignment="Center"
             VerticalContentAlignment="Center"
             IsEnabled="{x:Bind ViewModel.IsSending, Mode=OneWay, Converter={StaticResource ObjectToBoolReverseConverter}}"
+            AutomationProperties.Name="{ext:Locale Name=Emote}"
             ToolTipService.ToolTip="{ext:Locale Name=Emote}">
             <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Glyph="{StaticResource IconEmoji}" />
             <Button.Flyout>
@@ -64,6 +65,7 @@
             VerticalContentAlignment="Center"
             Command="{x:Bind ViewModel.SendMessageCommand, Mode=OneWay}"
             Style="{StaticResource AccentButtonStyle}"
+            AutomationProperties.Name="{ext:Locale Name=SendMessage}"
             ToolTipService.ToolTip="{ext:Locale Name=SendMessage}">
             <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="16" Glyph="{StaticResource IconSend}" />
         </Button>

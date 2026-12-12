@@ -16,10 +16,9 @@ public sealed class CdnFailoverPolicyTests
     private static StreamAvailability Full(int videoRemaining = 3, int audioRemaining = 3, TimeSpan? lifetime = null)
         => new(HasVideo: true, HasAudio: true, videoRemaining, audioRemaining, lifetime ?? TimeSpan.FromHours(2));
 
-    private static PlaybackCacheSample Playing(double cacheSeconds = 20, double rate = 1_000_000, double position = 60)
+    private static PlaybackCacheSample Playing(double cacheSeconds = 20, double rate = 1_000_000)
         => new(UserPaused: false, PausedForCache: false, Seeking: false, CacheIdle: false,
-            cacheSeconds, ForwardBytes: 5_000_000, rate, RequiredRate: 500_000, position,
-            Duration: 1800);
+            cacheSeconds, ForwardBytes: 5_000_000, rate, RequiredRate: 500_000);
 
     [Fact]
     public void OpenFailure_SwitchesToNextNodeOncePerMedia()
@@ -50,7 +49,7 @@ public sealed class CdnFailoverPolicyTests
         policy.OnFileLoading(T0);
         var availability = Full();
         var waiting = new PlaybackCacheSample(UserPaused: false, PausedForCache: false, Seeking: false, CacheIdle: false,
-            0, 0, 0, 0, 0, 0);
+            0, 0, 0, 0);
         for (var second = 1; second <= PlaybackNetworkPolicy.StallTimeout.TotalSeconds; second++)
         {
             var decision = policy.OnSample(T0 + TimeSpan.FromSeconds(second), waiting, availability);
@@ -81,7 +80,7 @@ public sealed class CdnFailoverPolicyTests
 
             var decision = policy.OnFileFailed(now, Full());
             Assert.Equal(CdnFailoverAction.SwitchNode, decision.Action);
-            policy.OnSwitchedInPlace(now);
+            policy.OnSwitchedInPlace();
             // 重新进入加载流程。
             policy.OnFileLoading(now);
             now += TimeSpan.FromSeconds(1);
@@ -92,7 +91,7 @@ public sealed class CdnFailoverPolicyTests
         Assert.Equal(CdnFailoverAction.RefreshPlayUrl, fifth.Action);
 
         // 重签后仍然失败：候选已用尽 → 放弃。
-        policy.OnSwitchedInPlace(now);
+        policy.OnSwitchedInPlace();
         policy.OnFileLoading(now);
         var sixth = policy.OnFileFailed(now, Full());
         Assert.Equal(CdnFailoverAction.GiveUp, sixth.Action);
@@ -119,7 +118,7 @@ public sealed class CdnFailoverPolicyTests
         var first = policy.OnFileFailed(T0, none);
         Assert.Equal(CdnFailoverAction.RefreshPlayUrl, first.Action);
         // 重签也用过了（候选用尽量标记），再失败 → 放弃。
-        policy.OnSwitchedInPlace(T0);
+        policy.OnSwitchedInPlace();
         policy.OnFileLoading(T0);
         var second = policy.OnFileFailed(T0, none);
         Assert.Equal(CdnFailoverAction.GiveUp, second.Action);
@@ -235,7 +234,7 @@ public sealed class CdnFailoverPolicyTests
         var availability = Full();
         // 缓冲暂停一次后开始 seek：重缓冲序列被清空。
         policy.OnSample(T0 + TimeSpan.FromSeconds(2), Playing() with { PausedForCache = true }, availability);
-        policy.OnSeek(T0 + TimeSpan.FromSeconds(3));
+        policy.OnSeek();
         for (var cycle = 0; cycle < 2; cycle++)
         {
             var now = T0 + TimeSpan.FromSeconds(4 + cycle * 2);

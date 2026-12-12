@@ -24,6 +24,7 @@ public sealed partial class CommentMainViewModel
     private CommentTargetType _targetType;
     private long _offset;
     private CommentItemViewModel? _replyItem;
+    private CommentDetailViewModel? _replyThread;
 
     [ObservableProperty]
     public partial CommentDetailViewModel? TopItem { get; set; }
@@ -42,6 +43,8 @@ public sealed partial class CommentMainViewModel
 
     [ObservableProperty]
     public partial CommentSortType SortType { get; set; }
+
+    public CommentDraft Draft { get; } = new();
 
     [ObservableProperty]
     public partial string ReplyTarget { get; set; }

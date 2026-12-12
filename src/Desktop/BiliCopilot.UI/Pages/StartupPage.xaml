@@ -40,6 +40,7 @@
                     TextWrapping="Wrap" />
                 <HyperlinkButton
                     HorizontalAlignment="Center"
+                    AutomationProperties.AutomationId="WebSignIn"
                     Click="OnWebSignInButtonClick"
                     Content="{ext:Locale Name=WebSignIn}" />
             </StackPanel>
@@ -224,6 +225,8 @@
                     BorderThickness="1"
                     Click="OnRepoButtonClickAsync"
                     Style="{StaticResource IconButtonStyle}"
+                    AutomationProperties.AutomationId="ProjectHomePage"
+                    AutomationProperties.Name="{ext:Locale Name=ProjectHomePage}"
                     ToolTipService.ToolTip="{ext:Locale Name=ProjectHomePage}">
                     <FontIcon
                         FontFamily="{StaticResource BiliIconsFontFamily}"
@@ -235,6 +238,8 @@
                     BorderThickness="1"
                     Click="OnBiliButtonClickAsync"
                     Style="{StaticResource IconButtonStyle}"
+                    AutomationProperties.AutomationId="BiliHomePage"
+                    AutomationProperties.Name="{ext:Locale Name=BiliHomePage}"
                     ToolTipService.ToolTip="{ext:Locale Name=BiliHomePage}">
                     <FontIcon
                         FontFamily="{StaticResource BiliIconsFontFamily}"
@@ -247,6 +252,8 @@
                 Grid.Column="2"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Stretch"
+                AutomationProperties.AutomationId="ReadDocument"
+                AutomationProperties.Name="{ext:Locale Name=ReadDocument}"
                 NavigateUri="https://bili.richasy.net">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon

@@ -3,6 +3,7 @@
 using System.Net;
 using System.Text;
 using BiliCopilot.UI.SponsorBlock;
+using static BiliCopilot.UI.Tests.SponsorTestData;
 
 namespace BiliCopilot.UI.Tests;
 
@@ -11,26 +12,37 @@ namespace BiliCopilot.UI.Tests;
 /// </summary>
 public class SponsorBlockServiceFailoverTests
 {
-    private const string ValidJson = """
-        [
-          {
-            "cid": "168885122",
-            "category": "sponsor",
-            "actionType": "skip",
-            "segment": [300.019, 600.014],
-            "UUID": "d0f1e2a3",
-            "videoDuration": 1801
-          }
-        ]
-        """;
+    [Fact]
+    public async Task GetSegments_NoConfiguredServer_SkipsNetworkAndIsolatesCacheWhenSwitching()
+    {
+        var handler = new HostRoutingHandler()
+            .Respond("first.example", HttpStatusCode.OK, ValidJson)
+            .Fail("second.example", HttpStatusCode.NotFound);
+        using var client = new HttpClient(handler);
+        SponsorServerOptions? options = null;
+        using var service = new SponsorBlockService(client, optionsProvider: () => options);
+
+        Assert.Empty(await service.GetSegmentsAsync("BV1xx", "168885122"));
+        Assert.Empty(handler.RequestedHosts);
+
+        options = new("https://first.example/", false);
+        Assert.Single(await service.GetSegmentsAsync("BV1xx", "168885122"));
+        Assert.Single(await service.GetSegmentsAsync("BV1xx", "168885122"));
+        options = null;
+        Assert.Empty(await service.GetSegmentsAsync("BV1xx", "168885122"));
+        options = new("https://second.example/", false);
+        Assert.Empty(await service.GetSegmentsAsync("BV1xx", "168885122"));
+
+        Assert.Equal(["first.example", "second.example"], handler.RequestedHosts);
+    }
 
     [Fact]
     public async Task GetSegments_PrimaryServerError_FailsOverToAlias()
     {
         // 阻断主节点（5xx），查询应自动切换到备用节点并成功返回片段.
         var handler = new HostRoutingHandler()
-            .Fail("bsbsb.top", HttpStatusCode.InternalServerError)
-            .Respond("bsbsb.cc", HttpStatusCode.OK, ValidJson);
+            .Fail("bsb.prts.cc", HttpStatusCode.InternalServerError)
+            .Respond("bsb.mugendaimewtype.com", HttpStatusCode.OK, BucketJson);
         using var client = new HttpClient(handler);
         var registry = new SponsorServerRegistry();
         var service = new SponsorBlockService(client, serverRegistry: registry);
@@ -39,14 +51,14 @@ public class SponsorBlockServiceFailoverTests
 
         Assert.Single(segments);
         Assert.Equal(2, handler.RequestedHosts.Count);
-        Assert.Equal("bsbsb.top", handler.RequestedHosts[0]);
-        Assert.Equal("bsbsb.cc", handler.RequestedHosts[1]);
+        Assert.Equal("bsb.prts.cc", handler.RequestedHosts[0]);
+        Assert.Equal("bsb.mugendaimewtype.com", handler.RequestedHosts[1]);
 
         // 异常节点进入冷却：下一轮请求直接从备用节点开始.
         handler.Clear();
         _ = await service.GetSegmentsAsync("BV1yy", "168885122");
         var first = Assert.Single(handler.RequestedHosts);
-        Assert.Equal("bsbsb.cc", first);
+        Assert.Equal("bsb.mugendaimewtype.com", first);
     }
 
     [Fact]
@@ -54,30 +66,30 @@ public class SponsorBlockServiceFailoverTests
     {
         var clock = new FakeTimeProvider();
         var handler = new HostRoutingHandler()
-            .Fail("bsbsb.top", HttpStatusCode.InternalServerError)
-            .Respond("bsbsb.cc", HttpStatusCode.OK, ValidJson);
+            .Fail("bsb.prts.cc", HttpStatusCode.InternalServerError)
+            .Respond("bsb.mugendaimewtype.com", HttpStatusCode.OK, BucketJson);
         using var client = new HttpClient(handler);
         var registry = new SponsorServerRegistry(clock);
         var service = new SponsorBlockService(client, serverRegistry: registry);
 
         _ = await service.GetSegmentsAsync("BV1xx", "168885122");
-        Assert.Equal("bsbsb.cc", handler.RequestedHosts[1]);
+        Assert.Equal("bsb.mugendaimewtype.com", handler.RequestedHosts[1]);
 
         // 冷却期内主节点降权；冷却结束后恢复健康顺序.
         clock.Advance(TimeSpan.FromMinutes(5).Add(TimeSpan.FromTicks(1)));
         handler.Clear();
-        handler.Respond("bsbsb.top", HttpStatusCode.OK, ValidJson);
+        handler.Respond("bsb.prts.cc", HttpStatusCode.OK, BucketJson);
 
         _ = await service.GetSegmentsAsync("BV1zz", "168885122");
-        Assert.Equal("bsbsb.top", handler.RequestedHosts[0]);
+        Assert.Equal("bsb.prts.cc", handler.RequestedHosts[0]);
     }
 
     [Fact]
     public async Task GetSegments_RateLimited_FailsOver()
     {
         var handler = new HostRoutingHandler()
-            .Fail("bsbsb.top", (HttpStatusCode)429)
-            .Respond("bsbsb.cc", HttpStatusCode.OK, ValidJson);
+            .Fail("bsb.prts.cc", (HttpStatusCode)429)
+            .Respond("bsb.mugendaimewtype.com", HttpStatusCode.OK, BucketJson);
         using var client = new HttpClient(handler);
         var service = new SponsorBlockService(client, serverRegistry: new SponsorServerRegistry());
 
@@ -90,8 +102,8 @@ public class SponsorBlockServiceFailoverTests
     {
         // 404 是节点明确应答「无数据」，不是节点故障，不应触发切换.
         var handler = new HostRoutingHandler()
-            .Fail("bsbsb.top", HttpStatusCode.NotFound)
-            .Respond("bsbsb.cc", HttpStatusCode.OK, ValidJson);
+            .Fail("bsb.prts.cc", HttpStatusCode.NotFound)
+            .Respond("bsb.mugendaimewtype.com", HttpStatusCode.OK, BucketJson);
         using var client = new HttpClient(handler);
         var registry = new SponsorServerRegistry();
         var service = new SponsorBlockService(client, serverRegistry: registry);
@@ -99,7 +111,7 @@ public class SponsorBlockServiceFailoverTests
         Assert.Empty(await service.GetSegmentsAsync("BV1xx", "168885122"));
 
         var host = Assert.Single(handler.RequestedHosts);
-        Assert.Equal("bsbsb.top", host);
+        Assert.Equal("bsb.prts.cc", host);
         Assert.Empty(registry.GetCooledNodeAddresses());
     }
 
@@ -109,8 +121,8 @@ public class SponsorBlockServiceFailoverTests
         // #279：200 但 JSON 畸形是节点返回坏数据（CDN 污染/中间人篡改/节点 bug），
         // 与 5xx/超时同质——必须冷却并切换，否则受污染节点被永久当作「该视频无片段」.
         var handler = new HostRoutingHandler()
-            .Respond("bsbsb.top", HttpStatusCode.OK, "{ not valid json [truncated")
-            .Respond("bsbsb.cc", HttpStatusCode.OK, ValidJson);
+            .Respond("bsb.prts.cc", HttpStatusCode.OK, "{ not valid json [truncated")
+            .Respond("bsb.mugendaimewtype.com", HttpStatusCode.OK, BucketJson);
         using var client = new HttpClient(handler);
         var registry = new SponsorServerRegistry();
         var service = new SponsorBlockService(client, serverRegistry: registry);
@@ -119,9 +131,9 @@ public class SponsorBlockServiceFailoverTests
 
         Assert.Single(segments);
         Assert.Equal(2, handler.RequestedHosts.Count);
-        Assert.Equal("bsbsb.top", handler.RequestedHosts[0]);
-        Assert.Equal("bsbsb.cc", handler.RequestedHosts[1]);
-        Assert.Contains(registry.GetCooledNodeAddresses(), key => key.Contains("bsbsb.top"));
+        Assert.Equal("bsb.prts.cc", handler.RequestedHosts[0]);
+        Assert.Equal("bsb.mugendaimewtype.com", handler.RequestedHosts[1]);
+        Assert.Contains(registry.GetCooledNodeAddresses(), key => key.Contains("bsb.prts.cc"));
     }
 
     [Fact]
@@ -129,8 +141,8 @@ public class SponsorBlockServiceFailoverTests
     {
         // 200 + 空数组 [] 是合法的「该视频无片段」应答，不是节点故障，不应触发切换（既有正确行为保持）.
         var handler = new HostRoutingHandler()
-            .Respond("bsbsb.top", HttpStatusCode.OK, "[]")
-            .Respond("bsbsb.cc", HttpStatusCode.OK, ValidJson);
+            .Respond("bsb.prts.cc", HttpStatusCode.OK, "[]")
+            .Respond("bsb.mugendaimewtype.com", HttpStatusCode.OK, BucketJson);
         using var client = new HttpClient(handler);
         var registry = new SponsorServerRegistry();
         var service = new SponsorBlockService(client, serverRegistry: registry);
@@ -138,7 +150,7 @@ public class SponsorBlockServiceFailoverTests
         Assert.Empty(await service.GetSegmentsAsync("BV1xx", "168885122"));
 
         var host = Assert.Single(handler.RequestedHosts);
-        Assert.Equal("bsbsb.top", host);
+        Assert.Equal("bsb.prts.cc", host);
         Assert.Empty(registry.GetCooledNodeAddresses());
     }
 
@@ -146,22 +158,22 @@ public class SponsorBlockServiceFailoverTests
     public async Task GetSegments_TransportError_FailsOverAndCools()
     {
         var handler = new HostRoutingHandler()
-            .Throw("bsbsb.top")
-            .Respond("bsbsb.cc", HttpStatusCode.OK, ValidJson);
+            .Throw("bsb.prts.cc")
+            .Respond("bsb.mugendaimewtype.com", HttpStatusCode.OK, BucketJson);
         using var client = new HttpClient(handler);
         var registry = new SponsorServerRegistry();
         var service = new SponsorBlockService(client, serverRegistry: registry);
 
         Assert.Single(await service.GetSegmentsAsync("BV1xx", "168885122"));
-        Assert.Contains(registry.GetCooledNodeAddresses(), key => key.Contains("bsbsb.top"));
+        Assert.Contains(registry.GetCooledNodeAddresses(), key => key.Contains("bsb.prts.cc"));
     }
 
     [Fact]
     public async Task GetSegments_AllNodesDown_ReturnsEmpty()
     {
         var handler = new HostRoutingHandler()
-            .Fail("bsbsb.top", HttpStatusCode.InternalServerError)
-            .Fail("bsbsb.cc", HttpStatusCode.InternalServerError);
+            .Fail("bsb.prts.cc", HttpStatusCode.InternalServerError)
+            .Fail("bsb.mugendaimewtype.com", HttpStatusCode.InternalServerError);
         using var client = new HttpClient(handler);
         var service = new SponsorBlockService(client, serverRegistry: new SponsorServerRegistry());
 
@@ -187,11 +199,13 @@ public class SponsorBlockServiceFailoverTests
     {
         // 镜像开关开启后，只读查询允许回退到官方明文镜像兜底.
         var handler = new HostRoutingHandler()
-            .Fail("bsbsb.top", HttpStatusCode.InternalServerError)
-            .Fail("bsbsb.cc", HttpStatusCode.InternalServerError)
-            .Respond("103.236.70.57", HttpStatusCode.OK, ValidJson);
+            .Fail("bsb.prts.cc", HttpStatusCode.InternalServerError)
+            .Fail("bsb.mugendaimewtype.com", HttpStatusCode.InternalServerError)
+            .Respond("mirror.example", HttpStatusCode.OK, BucketJson);
         using var client = new HttpClient(handler);
         var registry = new SponsorServerRegistry();
+        Assert.True(registry.TryApplySnapshot(new SponsorServerSnapshot(2,
+            [.. registry.CurrentSnapshot.Nodes, new("mirror", new Uri("http://mirror.example/"), "mirror")])));
         var service = new SponsorBlockService(
             client,
             serverRegistry: registry,
@@ -214,11 +228,13 @@ public class SponsorBlockServiceFailoverTests
         {
             new Uri(SponsorServerRegistry.DefaultPrimaryUrl),
             new Uri(SponsorServerRegistry.OfficialAliasUrl),
-            new Uri(SponsorServerRegistry.OfficialHttpMirrorUrl),
+            new Uri("http://mirror.example/"),
         };
         for (var mask = 0; mask < 8; mask++)
         {
             var registry = new SponsorServerRegistry();
+            Assert.True(registry.TryApplySnapshot(new SponsorServerSnapshot(2,
+                [.. registry.CurrentSnapshot.Nodes, new("mirror", nodes[2], "mirror")])));
             for (var bit = 0; bit < nodes.Length; bit++)
             {
                 if ((mask & (1 << bit)) != 0)
@@ -294,7 +310,7 @@ public class SponsorBlockServiceFailoverTests
         // 单节点超时应冷却该节点并切换，而不是直接放弃整个查询.
         var handler = new HostRoutingHandler(async (uri, cancellationToken) =>
         {
-            if (uri.Host == "bsbsb.top")
+            if (uri.Host == "bsb.prts.cc")
             {
                 await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
                 return new HttpResponseMessage(HttpStatusCode.OK);
@@ -302,7 +318,7 @@ public class SponsorBlockServiceFailoverTests
 
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(ValidJson, Encoding.UTF8, "application/json"),
+                Content = new StringContent(BucketJson, Encoding.UTF8, "application/json"),
             };
         });
         using var client = new HttpClient(handler);
@@ -314,16 +330,7 @@ public class SponsorBlockServiceFailoverTests
 
         Assert.Single(await service.GetSegmentsAsync("BV1xx", "168885122"));
         Assert.Equal(2, handler.RequestedHosts.Count);
-        Assert.Contains(registry.GetCooledNodeAddresses(), key => key.Contains("bsbsb.top"));
-    }
-
-    private sealed class FakeTimeProvider : TimeProvider
-    {
-        private DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-
-        public override DateTimeOffset GetUtcNow() => _now;
-
-        public void Advance(TimeSpan span) => _now += span;
+        Assert.Contains(registry.GetCooledNodeAddresses(), key => key.Contains("bsb.prts.cc"));
     }
 
     /// <summary>

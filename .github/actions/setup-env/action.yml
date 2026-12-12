@@ -15,8 +15,8 @@ inputs:
     description: "Build configuration"
     required: true
   solution-name:
-    description: "Solution file path"
-    required: true
+    description: "Solution to restore. Omit when the caller restores its own project."
+    required: false
   manifest-path:
     description: "Manifest file path"
     required: true
@@ -153,5 +153,6 @@ runs:
       uses: microsoft/setup-msbuild@v2
 
     - name: Restore dependencies
+      if: inputs.solution-name != ''
       shell: pwsh
       run: msbuild ${{ inputs.solution-name }} /t:Restore /p:Configuration=${{ inputs.configuration }}

@@ -5,136 +5,161 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:comp="using:BiliCopilot.UI.Controls.Components"
     xmlns:controls="using:BiliCopilot.UI.Controls"
-    xmlns:converters="using:BiliCopilot.UI.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:ext="using:BiliCopilot.UI.Extensions"
     xmlns:local="using:BiliCopilot.UI.Controls.Comment"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <UserControl.Resources>
-        <converters:ChildCommentTextConverter x:Key="ChildCommentTextConverter" />
-    </UserControl.Resources>
-
-    <Grid
-        Margin="0,0,0,4"
-        Padding="12"
-        HorizontalAlignment="Stretch"
-        VerticalAlignment="Stretch"
-        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-        BorderBrush="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-        BorderThickness="1"
-        ColumnSpacing="12"
-        CornerRadius="{StaticResource ControlCornerRadius}">
+    <Grid ColumnSpacing="8">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
-        <StackPanel>
-            <Button
-                x:Name="UserButton"
-                VerticalAlignment="Top"
-                Command="{x:Bind ViewModel.ShowUserSpaceCommand, Mode=OneWay}"
-                Style="{StaticResource AvatarButtonStyle}">
-                <Grid>
-                    <controls:BasicCoverImage
-                        Width="40"
-                        Height="40"
-                        CornerRadius="20"
-                        DecodeWidth="80"
-                        Source="{x:Bind ViewModel.Avatar, Mode=OneWay}" />
-                    <Image
-                        Width="16"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Bottom"
-                        Source="ms-appx:///Assets/vip.png"
-                        Visibility="{x:Bind ViewModel.IsVip, Mode=OneWay}" />
-                </Grid>
-            </Button>
-            <Border
-                x:Name="TopContainer"
-                Margin="0,12,0,0"
-                Padding="2"
-                HorizontalAlignment="Center"
-                BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="{StaticResource ControlCornerRadius}"
-                Visibility="{x:Bind ViewModel.IsTop, Mode=OneWay}">
-                <TextBlock
-                    HorizontalAlignment="Center"
-                    FontSize="10"
-                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                    Text="{ext:Locale Name=Top}" />
-            </Border>
-        </StackPanel>
-        <Grid Grid.Column="1" RowSpacing="8">
+        <Button
+            x:Name="UserButton"
+            VerticalAlignment="Top"
+            AutomationProperties.AutomationId="UserButton"
+            AutomationProperties.Name="{x:Bind ViewModel.UserName, Mode=OneWay}"
+            Click="OnAvatarClick"
+            Style="{StaticResource AvatarButtonStyle}">
+            <Grid x:Name="AvatarGroup" VerticalAlignment="Top" Background="Transparent">
+                <controls:RecommendationCoverImage
+                    x:Name="AvatarCover"
+                    Width="{x:Bind AvatarSize, Mode=OneWay}"
+                    Height="{x:Bind AvatarSize, Mode=OneWay}"
+                    CornerRadius="20"
+                    IsHitTestVisible="False"
+                    ShowRetryButton="False"
+                    Source="{x:Bind ViewModel.Avatar, Mode=OneWay}" />
+                <Image
+                    Width="12" Height="12"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom"
+                    IsHitTestVisible="False"
+                    Source="{StaticResource AvatarVipBadge}"
+                    Visibility="{x:Bind ViewModel.IsVip, Mode=OneWay}" />
+            </Grid>
+        </Button>
+        <Grid Grid.Column="1" RowSpacing="2">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <Grid ColumnSpacing="8">
+            <Grid ColumnSpacing="6" SizeChanged="OnHeaderSizeChanged">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock
-                    x:Name="UserNameBlock"
-                    FontWeight="Bold"
-                    Style="{StaticResource BodyTextBlockStyle}"
-                    Text="{x:Bind ViewModel.UserName, Mode=OneWay}" />
-                <Image
-                    x:Name="LevelImage"
-                    Grid.Column="1"
-                    Height="8"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Center"
-                    Source="{x:Bind ViewModel.Level, Converter={StaticResource LevelImageConverter}, Mode=OneWay}" />
+                <Grid x:Name="IdentityPanel" HorizontalAlignment="Left" ColumnSpacing="4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                        x:Name="UserNameBlock"
+                        VerticalAlignment="Center"
+                        TextWrapping="NoWrap"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.UserName, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis"
+                        FontWeight="SemiBold"
+                        Style="{StaticResource BodyTextBlockStyle}"
+                        Text="{x:Bind ViewModel.UserName, Mode=OneWay}" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                        <Border
+                            Padding="5,1"
+                            VerticalAlignment="Center"
+                            Background="{ThemeResource AccentFillColorDefaultBrush}"
+                            CornerRadius="{StaticResource ControlCornerRadius}"
+                            Visibility="{x:Bind ViewModel.IsUploader, Mode=OneWay}">
+                            <TextBlock
+                                AutomationProperties.Name="{ext:Locale Name=UpMaster}"
+                                FontSize="12"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                Text="UP" />
+                        </Border>
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="{ext:Locale Name=Top}"
+                            Visibility="{x:Bind ViewModel.IsTop, Mode=OneWay}" />
+                        <Image
+                            x:Name="LevelImage"
+                            Height="8"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            Source="{x:Bind ViewModel.Level, Converter={StaticResource LevelImageConverter}, Mode=OneWay}" />
+                    </StackPanel>
+                </Grid>
                 <TextBlock
                     x:Name="PublishTimeBlock"
-                    Grid.Column="2"
+                    Grid.Column="1"
                     VerticalAlignment="Center"
-                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Style="{StaticResource CaptionTextBlockStyle}"
                     Text="{x:Bind ViewModel.RelativeTime, Mode=OneWay}"
                     ToolTipService.ToolTip="{x:Bind ViewModel.ActualTime, Mode=OneWay}" />
             </Grid>
             <Grid Grid.Row="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <HyperlinkButton
+                    x:Name="ReplyPrefixBlock"
+                    x:Load="{x:Bind ViewModel.ReplyPrefix, Converter={StaticResource ObjectToBoolConverter}, Mode=OneWay}"
+                    MinHeight="28"
+                    Padding="0"
+                    HorizontalAlignment="Left"
+                    HorizontalContentAlignment="Stretch"
+                    AutomationProperties.AutomationId="ReplyPrefixBlock"
+                    AutomationProperties.Name="{x:Bind ViewModel.ReplyPrefix.Label, Mode=OneWay, FallbackValue={x:Null}}"
+                    Command="{x:Bind ViewModel.ShowReplyUserSpaceCommand, Mode=OneWay}"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.ReplyPrefix.Label, Mode=OneWay, FallbackValue={x:Null}}">
+                    <TextBlock
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="{x:Bind ViewModel.ReplyPrefix.Label, Mode=OneWay, FallbackValue={x:Null}}"
+                        TextTrimming="CharacterEllipsis"
+                        TextWrapping="NoWrap" />
+                </HyperlinkButton>
                 <comp:EmoteTextBlock
                     x:Name="ReplyContentBlock"
-                    HorizontalAlignment="Left"
+                    Grid.Row="1"
+                    MultiPictureSize="88"
                     SeekCommand="{x:Bind ViewModel.SeekToTimestampCommand, Mode=OneWay}"
-                    Text="{x:Bind ViewModel.Content, Mode=OneWay}" />
+                    Text="{x:Bind ViewModel.ReplyBody, Mode=OneWay}" />
             </Grid>
-            <Grid Grid.Row="2" ColumnSpacing="12">
+            <Grid Grid.Row="2" Margin="-6,0,0,0" ColumnSpacing="4">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <comp:CommentLikeButton ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
-                <StackPanel
-                    Grid.Column="1"
-                    HorizontalAlignment="Left"
-                    Visibility="{x:Bind ViewModel.ChildCount, Converter={StaticResource ObjectToVisibilityConverter}, Mode=OneWay}">
-                    <HyperlinkButton
-                        x:Name="MoreButton"
-                        Command="{x:Bind ShowMoreCommand, Mode=OneWay}"
-                        Visibility="{x:Bind IsMoreEnabled, Converter={StaticResource BoolToVisibilityConverter}}">
-                        <TextBlock FontSize="12" Text="{x:Bind ViewModel.ChildCount, Converter={StaticResource ChildCommentTextConverter}, Mode=OneWay}" />
-                    </HyperlinkButton>
-                </StackPanel>
                 <Button
                     x:Name="ReplyButton"
-                    Grid.Column="2"
-                    VerticalAlignment="Center"
+                    Grid.Column="1"
+                    AutomationProperties.AutomationId="ReplyButton"
+                    MinHeight="32"
+                    MinWidth="44"
+                    Padding="6,2"
                     Command="{x:Bind ViewModel.MarkReplyTargetCommand, Mode=OneWay}"
-                    Style="{StaticResource SmallIconButtonStyle}"
-                    ToolTipService.ToolTip="{ext:Locale Name=Reply}"
-                    Visibility="{x:Bind IsMoreEnabled, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="12" Glyph="{StaticResource IconCommentMention}" />
-                </Button>
+                    Content="{ext:Locale Name=ReplyAction}"
+                    FontSize="{StaticResource ControlContentThemeFontSize}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource SubtleButtonStyle}"
+                    Visibility="{x:Bind IsReplyEnabled, Mode=OneWay}" />
+                <ContentPresenter
+                    Grid.Column="2"
+                    HorizontalAlignment="Left"
+                    Content="{x:Bind ThreadAction, Mode=OneWay}" />
             </Grid>
         </Grid>
     </Grid>

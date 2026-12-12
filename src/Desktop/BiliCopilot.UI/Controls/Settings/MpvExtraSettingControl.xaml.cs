@@ -1,6 +1,7 @@
 // Copyright (c) Bili Copilot. All rights reserved.
 
 using BiliCopilot.UI.Models.Constants;
+using BiliCopilot.UI.Resolvers;
 using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Core;
 using Richasy.MpvKernel.Core.Enums;
@@ -20,7 +21,7 @@ public sealed partial class MpvExtraSettingControl : SettingsPageControlBase
     protected override void OnControlLoaded()
     {
         AudioChannelLayoutComboBox.SelectedIndex = (int)ViewModel.PreferAudioChannelLayout;
-        ProfileComboBox.SelectedIndex = BiliCopilot.UI.Resolvers.MpvRenderProfilePolicy.ToComboBoxIndex(ViewModel.MpvBuiltInProfile);
+        ProfileComboBox.SelectedIndex = MpvRenderProfilePolicy.ToComboBoxIndex(ViewModel.MpvBuiltInProfile);
         HrSeekComboBox.SelectedIndex = (int)ViewModel.HrSeek;
         CacheSizeBox.Value = ViewModel.MaxCacheSize;
         CacheSecondsBox.Value = ViewModel.MaxCacheSeconds;
@@ -69,7 +70,7 @@ public sealed partial class MpvExtraSettingControl : SettingsPageControlBase
         }
 
         var selectedIndex = ProfileComboBox.SelectedIndex;
-        ViewModel.MpvBuiltInProfile = BiliCopilot.UI.Resolvers.MpvRenderProfilePolicy.FromComboBoxIndex(selectedIndex);
+        ViewModel.MpvBuiltInProfile = MpvRenderProfilePolicy.FromComboBoxIndex(selectedIndex);
     }
 
     private void OnHrSeekChanged(object sender, SelectionChangedEventArgs e)

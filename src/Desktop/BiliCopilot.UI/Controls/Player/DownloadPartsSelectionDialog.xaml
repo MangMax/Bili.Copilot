@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentDialog
+    x:Class="BiliCopilot.UI.Controls.Player.DownloadPartsSelectionDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:ext="using:BiliCopilot.UI.Extensions"
+    xmlns:local="using:BiliCopilot.UI.Controls.Player"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    Title="{ext:Locale Name=DownloadSelectPartsTitle}"
+    CloseButtonText="{ext:Locale Name=Cancel}"
+    DefaultButton="None"
+    PrimaryButtonText="{ext:Locale Name=StartDownload}"
+    Style="{StaticResource DefaultContentDialogStyle}"
+    mc:Ignorable="d">
+
+    <Grid MaxWidth="480" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <!-- 只提供首选宽度，窄窗由父级约束，避免随计数或可见行内容收缩。 -->
+        <Border Width="480" Height="0" IsHitTestVisible="False" />
+        <Grid ColumnSpacing="4">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="SelectionSummaryText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center" Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Button x:Name="SelectAllButton" Width="80" AutomationProperties.AutomationId="SelectAllDownloadParts" Grid.Column="1" Padding="8,4" Click="OnSelectAll" Content="{ext:Locale Name=DownloadSelectAllParts}" Style="{StaticResource SubtleButtonStyle}" />
+            <Button x:Name="InvertButton" AutomationProperties.AutomationId="InvertDownloadParts" Grid.Column="2" Padding="8,4" Click="OnInvertSelection" Content="{ext:Locale Name=DownloadInvertParts}" Style="{StaticResource SubtleButtonStyle}" />
+            <TextBlock x:Name="SkipRuleText" Grid.Row="1" Grid.ColumnSpan="3" Visibility="Collapsed"
+                Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+        </Grid>
+        <ScrollViewer Grid.Row="1" MaxHeight="440" Padding="0,0,10,0" VerticalScrollBarVisibility="Auto"
+            HorizontalContentAlignment="Stretch" TabFocusNavigation="Once">
+            <ItemsRepeater x:Name="PartList" KeyDown="OnPartListKeyDown">
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="local:DownloadPartSelectionRow">
+                        <Grid>
+                            <CheckBox x:Name="PartCheckBox"
+                                Margin="0,0,0,4" Padding="8,4"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                CornerRadius="{ThemeResource ControlCornerRadius}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                AutomationProperties.AutomationId="{x:Bind IndexLabel, Mode=OneTime}"
+                                AutomationProperties.Name="{x:Bind AccessibleTitle, Mode=OneTime}"
+                                IsEnabled="{x:Bind IsSelectable, Mode=OneTime}"
+                                IsChecked="{x:Bind IsSelected, Mode=TwoWay}"
+                                ToolTipService.ToolTip="{x:Bind FullTitle, Mode=OneTime}">
+                                <Grid ColumnSpacing="8" Background="Transparent">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" MinWidth="44" />
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" MinWidth="52" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind IndexLabel, Mode=OneTime}" />
+                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{x:Bind Title, Mode=OneTime}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}"
+                                        Text="{ext:Locale Name=QualityAlreadyDownloaded}" Visibility="{x:Bind IsDownloaded, Mode=OneTime}" />
+                                    <TextBlock Grid.Column="3" VerticalAlignment="Center" HorizontalTextAlignment="Right"
+                                        Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind DurationLabel, Mode=OneTime}" />
+                                </Grid>
+                            </CheckBox>
+                            <!-- 禁用的 CheckBox 不接收指针，单独为已下载行提供悬停提示。 -->
+                            <Border Background="Transparent" Margin="0,0,0,4" Visibility="{x:Bind IsDownloaded, Mode=OneTime}"
+                                ToolTipService.ToolTip="{x:Bind FullTitle, Mode=OneTime}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+        </ScrollViewer>
+        <Grid Grid.Row="2" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <TextBlock VerticalAlignment="Center" Text="{ext:Locale Name=DownloadQualityLabel}" />
+            <ComboBox
+                x:Name="QualityBox"
+                AutomationProperties.AutomationId="DownloadPartsQuality"
+                AutomationProperties.Name="{ext:Locale Name=DownloadQualityLabel}"
+                Grid.Column="1"
+                HorizontalAlignment="Stretch"
+                ItemsSource="{x:Bind QualityOptions, Mode=OneTime}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="local:DownloadQualityOption">
+                        <TextBlock Text="{x:Bind Label, Mode=OneTime}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </Grid>
+        <TextBlock
+            x:Name="EstimateSizeText"
+            AutomationProperties.AutomationId="DownloadPartsEstimate"
+            AutomationProperties.LiveSetting="Polite"
+            Grid.Row="3"
+            Style="{StaticResource CaptionTextBlockStyle}"
+            TextWrapping="Wrap"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Visibility="Collapsed" />
+    </Grid>
+</ContentDialog>

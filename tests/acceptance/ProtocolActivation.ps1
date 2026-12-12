@@ -14,27 +14,27 @@ param(
 # counters the routing writes, never for payloads (none are logged by design).
 $ErrorActionPreference = 'Stop'
 $ExecutablePath = [IO.Path]::GetFullPath($ExecutablePath)
-Add-Type @'
-using System;
-using System.Runtime.InteropServices;
-public static class ProtocolAcceptanceWindow {
-    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
-    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);
-    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd, int command);
-    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
-}
-'@
+. "$PSScriptRoot/Activation.Common.ps1"
 
-function Read-SharedLog([string]$path) {
-    $stream = [IO.File]::Open($path, 'Open', 'Read', 'ReadWrite')
+function Read-ActivationLog {
+    if (-not $LoggerFolder -or -not (Test-Path -LiteralPath $LoggerFolder)) { return }
+    $file = Get-ChildItem -LiteralPath $LoggerFolder -Filter 'log-*.txt' |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $file) { return '' }
+    $stream = [IO.File]::Open($file.FullName, 'Open', 'Read', 'ReadWrite')
     try {
         $reader = [IO.StreamReader]::new($stream)
         try { return $reader.ReadToEnd() } finally { $reader.Dispose() }
     } finally { $stream.Dispose() }
 }
-function Get-TestProcesses {
-    @(Get-Process -Name BiliCopilot.UI -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -eq $ExecutablePath })
+
+function Get-ActivationEvidence([string]$pattern, [string]$other) {
+    if ($null -eq $logBefore) { return 'not-checked' }
+    $log = Read-ActivationLog
+    if (-not $log) { return 'missing' }
+    $fresh = $log.StartsWith($logBefore, [StringComparison]::Ordinal) ? $log.Substring($logBefore.Length) : $log
+    if ($fresh.Contains($pattern)) { return 'matched' }
+    return $fresh.Contains('AppLink |') ? $other : 'missing'
 }
 
 # The cases that must behave: in-app kinds, a valid-but-unknown host (notice, no crash)
@@ -51,61 +51,26 @@ $cases = @(
 
 $results = [Collections.Generic.List[object]]::new()
 try {
-    if ((Get-Process -Id $PrimaryProcessId).Path -ne $ExecutablePath) {
-        throw 'Primary process does not match the explicit acceptance executable.'
-    }
-    [uint32]$windowProcessId = 0
-    [ProtocolAcceptanceWindow]::GetWindowThreadProcessId([IntPtr]$MainWindowHandle, [ref]$windowProcessId) | Out-Null
-    if ($windowProcessId -ne $PrimaryProcessId) { throw 'Window does not belong to the selected acceptance process.' }
-    $baseline = @(Get-TestProcesses | ForEach-Object Id)
-    $logBefore = ''
-    if ($LoggerFolder -and (Test-Path -LiteralPath $LoggerFolder)) {
-        $logBefore = Get-ChildItem -LiteralPath $LoggerFolder -Filter 'log-*.txt' |
-            Sort-Object LastWriteTime -Descending | Select-Object -First 1 |
-            ForEach-Object { Read-SharedLog $_.FullName }
-    }
+    $baseline = @(Get-ActivationBaseline)
     foreach ($case in $cases) {
-        [ProtocolAcceptanceWindow]::ShowWindow([IntPtr]$MainWindowHandle, 6) | Out-Null
-        $minimizeDeadline = [DateTime]::UtcNow.AddSeconds(5)
-        while (-not [ProtocolAcceptanceWindow]::IsIconic([IntPtr]$MainWindowHandle)) {
-            if ([DateTime]::UtcNow -ge $minimizeDeadline) { throw 'Could not establish the minimized precondition.' }
-            Start-Sleep -Milliseconds 100
-        }
+        Minimize-ActivationWindow
+        $logBefore = Read-ActivationLog
         Start-Process $case.uri
         # Activation delivery, dispatch and player setup are asynchronous: poll until the
         # window is restored and the routing evidence appears in the log, or give up.
         $deadline = [DateTime]::UtcNow.AddSeconds(12)
         $restored = $false
-        $logResult = $LoggerFolder -and (Test-Path -LiteralPath $LoggerFolder) ? 'missing' : 'not-checked'
         $pattern = "AppLink | kind=$($case.expect)"
         do {
-            $remaining = @(Get-TestProcesses | Where-Object { $_.Id -notin $baseline })
+            $remaining = @(Get-SecondaryProcessIds)
             # A video may re-hide the main window for playback right after the activation
             # restored it; what is proven is the restore itself, not the final state.
-            $restored = $restored -or ([ProtocolAcceptanceWindow]::IsWindowVisible([IntPtr]$MainWindowHandle) -and
-                -not [ProtocolAcceptanceWindow]::IsIconic([IntPtr]$MainWindowHandle))
-            if ($logResult -ne 'not-checked') {
-                $logNow = Get-ChildItem -LiteralPath $LoggerFolder -Filter 'log-*.txt' |
-                    Sort-Object LastWriteTime -Descending | Select-Object -First 1 |
-                    ForEach-Object { Read-SharedLog $_.FullName }
-                $fresh = $logNow.Length -gt $logBefore.Length ? $logNow.Substring($logBefore.Length) : ''
-                if ($fresh.Contains($pattern)) { $logResult = 'matched' }
-            }
+            $restored = $restored -or (Test-ActivationWindowRestored)
+            $logResult = Get-ActivationEvidence $pattern 'other-kind'
             if ($restored -and $logResult -eq 'matched' -and -not $remaining.Count) { break }
             if ($restored -and $logResult -eq 'not-checked' -and -not $remaining.Count -and [DateTime]::UtcNow -gt $deadline.AddSeconds(-9)) { break }
             Start-Sleep -Milliseconds 200
         } while ([DateTime]::UtcNow -lt $deadline)
-        if ($logResult -ne 'not-checked' -and $logResult -ne 'matched') {
-            $logNow = Get-ChildItem -LiteralPath $LoggerFolder -Filter 'log-*.txt' |
-                Sort-Object LastWriteTime -Descending | Select-Object -First 1 |
-                ForEach-Object { Read-SharedLog $_.FullName }
-            $fresh = $logNow.Length -gt $logBefore.Length ? $logNow.Substring($logBefore.Length) : ''
-            $logResult = $fresh.Contains($pattern) ? 'matched' : ($fresh -match 'AppLink \|' ? 'other-kind' : 'missing')
-        }
-        $logNow2 = Get-ChildItem -LiteralPath $LoggerFolder -Filter 'log-*.txt' -ErrorAction SilentlyContinue |
-            Sort-Object LastWriteTime -Descending | Select-Object -First 1 |
-            ForEach-Object { Read-SharedLog $_.FullName }
-        if ($logNow2) { $logBefore = $logNow2 }
         $primary = Get-Process -Id $PrimaryProcessId
         # A malformed activation is dropped silently by design: nothing valid exists to act on,
         # so it neither restores nor notifies. Every other kind must restore the window.
@@ -118,40 +83,22 @@ try {
             status = $(if ($passed) { 'PASS' } else { 'FAIL' })
             restored = $restored
             logEvidence = $logResult
-            survivingSecondaryIds = @($remaining | ForEach-Object Id)
+            survivingSecondaryIds = $remaining
         })
     }
 
     # Concurrent burst: three activations back to back. The app must stay in one process,
     # restore the same window, and the log must show the supersede contract of the gate.
-    [ProtocolAcceptanceWindow]::ShowWindow([IntPtr]$MainWindowHandle, 6) | Out-Null
-    $minimizeDeadline = [DateTime]::UtcNow.AddSeconds(5)
-    while (-not [ProtocolAcceptanceWindow]::IsIconic([IntPtr]$MainWindowHandle)) {
-        if ([DateTime]::UtcNow -ge $minimizeDeadline) { throw 'Could not establish the minimized precondition.' }
-        Start-Sleep -Milliseconds 100
-    }
+    Minimize-ActivationWindow
+    $logBefore = Read-ActivationLog
     Start-Process 'bilibili://video/170001'
     Start-Process 'bilibili://video/170002?t=30'
     Start-Process 'bilibili://live/12345'
     Start-Sleep -Seconds 4
-    $deadline = [DateTime]::UtcNow.AddSeconds(10)
-    do {
-        $remaining = @(Get-TestProcesses | Where-Object { $_.Id -notin $baseline })
-        if (-not $remaining.Count) { break }
-        Start-Sleep -Milliseconds 100
-    } while ([DateTime]::UtcNow -lt $deadline)
+    $remaining = @(Wait-SecondaryExit)
     $primary = Get-Process -Id $PrimaryProcessId
-    $restored = [ProtocolAcceptanceWindow]::IsWindowVisible([IntPtr]$MainWindowHandle) -and
-        -not [ProtocolAcceptanceWindow]::IsIconic([IntPtr]$MainWindowHandle)
-    $supersedeEvidence = 'not-checked'
-    if ($LoggerFolder -and (Test-Path -LiteralPath $LoggerFolder)) {
-        $logNow = Get-ChildItem -LiteralPath $LoggerFolder -Filter 'log-*.txt' |
-            Sort-Object LastWriteTime -Descending | Select-Object -First 1 |
-            ForEach-Object { Read-SharedLog $_.FullName }
-        $fresh = $logNow.Length -gt $logBefore.Length ? $logNow.Substring($logBefore.Length) : ''
-        $logBefore = $logNow
-        $supersedeEvidence = $fresh.Contains('dropped-superseded') ? 'matched' : ($fresh -match 'AppLink \|' ? 'no-supersede' : 'missing')
-    }
+    $restored = Test-ActivationWindowRestored
+    $supersedeEvidence = Get-ActivationEvidence 'dropped-superseded' 'no-supersede'
     $passed = $remaining.Count -eq 0 -and $restored -and $primary.Path -eq $ExecutablePath -and $supersedeEvidence -in 'matched', 'not-checked', 'no-supersede'
     $results.Add([pscustomobject]@{
         name = 'ConcurrentProtocolActivationsSupersedeAndStabilize'
@@ -160,7 +107,7 @@ try {
         status = $(if ($passed) { 'PASS' } else { 'FAIL' })
         restored = $restored
         logEvidence = $supersedeEvidence
-        survivingSecondaryIds = @($remaining | ForEach-Object Id)
+        survivingSecondaryIds = $remaining
     })
     if (@($results | Where-Object status -eq 'FAIL').Count) {
         throw 'One or more protocol activations failed acceptance; see the result file.'

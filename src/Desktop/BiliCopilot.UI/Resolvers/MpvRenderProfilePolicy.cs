@@ -16,24 +16,6 @@ internal readonly record struct RenderAdapterInfo(bool QuerySucceeded, uint Vend
 }
 
 /// <summary>
-/// DXGI 枚举出的一个适配器条目.
-/// </summary>
-internal readonly record struct DxgiAdapterEntry(string Description, uint VendorId, ulong DedicatedVideoMemory, bool IsSoftware)
-{
-    internal RenderAdapterInfo ToRenderAdapterInfo()
-        => new(true, VendorId, DedicatedVideoMemory);
-}
-
-/// <summary>
-/// 适配器选择结果：最终用于档位判定的适配器、用户偏好是否命中、命中时的适配器名.
-/// </summary>
-internal readonly record struct RenderAdapterSelection(
-    RenderAdapterInfo Adapter,
-    string? MatchedAdapterName,
-    bool AdapterMatched,
-    bool WasPreferredRequested);
-
-/// <summary>
 /// 渲染档位判定结果与原因（用于诊断日志）.
 /// </summary>
 internal readonly record struct RenderProfileDecision(bool UseFast, string Reason);

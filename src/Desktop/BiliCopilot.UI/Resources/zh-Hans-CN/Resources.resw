@@ -1087,6 +1087,14 @@
   <data name="NativeSignInRegion" xml:space="preserve"><value>国家或地区</value></data>
   <data name="NativeSignInPhone" xml:space="preserve"><value>手机号</value></data>
   <data name="NativeSignInCode" xml:space="preserve"><value>短信验证码</value></data>
+  <data name="NativeSignInMainlandChina" xml:space="preserve"><value>中国大陆</value></data>
+  <data name="NativeSignInMissingCredentials" xml:space="preserve"><value>请输入账号和密码。</value></data>
+  <data name="NativeSignInCodeCooldown" xml:space="preserve"><value>验证码已发送，请等 60 秒后再试。</value></data>
+  <data name="NativeSignInCodeSent" xml:space="preserve"><value>验证码已发送。</value></data>
+  <data name="NativeSignInCodeRequired" xml:space="preserve"><value>请先为当前手机号获取验证码。</value></data>
+  <data name="NativeSignInInvalidCode" xml:space="preserve"><value>请输入六位短信验证码。</value></data>
+  <data name="NativeSignInInvalidPhone" xml:space="preserve"><value>请选择国家或地区并输入有效的手机号。</value></data>
+  <data name="NativeSignInCaptchaLoadFailed" xml:space="preserve"><value>安全验证加载失败，请重试或使用网页登录。</value></data>
   <data name="NativeSignInCaptcha" xml:space="preserve"><value>完成安全验证</value></data>
   <data name="AddBiliAccount" xml:space="preserve"><value>添加账户</value></data>
   <data name="BiliAccountAdded" xml:space="preserve"><value>账户已添加，可在头像菜单中切换。</value></data>
@@ -1131,8 +1139,14 @@
   <data name="MorePeople" xml:space="preserve">
     <value>等人</value>
   </data>
+  <data name="ReplyAction" xml:space="preserve"><value>回复</value></data>
+  <data name="ViewNestedReplies" xml:space="preserve"><value>查看对话</value></data>
+  <data name="BackToComments" xml:space="preserve"><value>返回评论列表</value></data>
+  <data name="RetryLoadReplies" xml:space="preserve"><value>重试加载回复</value></data>
+  <data name="LoadMoreReplies" xml:space="preserve"><value>加载更多回复</value></data>
+  <data name="CollapseReplies" xml:space="preserve"><value>收起回复</value></data>
   <data name="MoreReplyDisplay" xml:space="preserve">
-    <value>共{0}条回复 ⪢</value>
+    <value>{0} 条回复</value>
   </data>
   <data name="Movie" xml:space="preserve">
     <value>电影</value>
@@ -1230,6 +1244,12 @@
   <data name="NoMatchFavoriteFolder" xml:space="preserve">
     <value>没有找到匹配的收藏夹</value>
   </data>
+  <data name="DownloadCategoryEmpty" xml:space="preserve"><value>该类别下还没有文件</value></data>
+  <data name="DownloadCategoryEmptyVideoHint" xml:space="preserve"><value>还没有视频文件，在播放器的下载菜单中选择清晰度开始下载</value></data>
+  <data name="DownloadCategoryEmptyAudioHint" xml:space="preserve"><value>在播放器下载菜单的「附加内容」里可以单独下载音频</value></data>
+  <data name="DownloadCategoryEmptyDanmakuHint" xml:space="preserve"><value>在播放器下载菜单的「附加内容」里可以单独下载弹幕</value></data>
+  <data name="DownloadCategoryEmptySubtitleHint" xml:space="preserve"><value>在播放器下载菜单的「附加内容」里可以单独下载字幕；无字幕的视频不会产生文件</value></data>
+  <data name="DownloadCategoryEmptyCoverHint" xml:space="preserve"><value>在播放器下载菜单的「附加内容」里可以单独下载封面</value></data>
   <data name="NoFiles" xml:space="preserve">
     <value>没有文件</value>
   </data>
@@ -2303,6 +2323,9 @@
   <data name="Yellow" xml:space="preserve">
     <value>黄色</value>
   </data>
+  <data name="GalleryThumbnailName" xml:space="preserve">
+    <value>图片 {0}，共 {1} 张</value>
+  </data>
   <data name="ZoomIn" xml:space="preserve">
     <value>放大</value>
   </data>
@@ -3333,7 +3356,7 @@
     <value>空降助手</value>
   </data>
   <data name="SponsorBlockDescription" xml:space="preserve">
-    <value>按片段类别自动跳过、静音或显示跳过提示（数据来自 SponsorBlock，仅发送 BV 号与分P ID）</value>
+    <value>按片段类别自动跳过、静音或提示。默认向社区节点发送 BV 号哈希的前四位，在本机匹配分 P。</value>
   </data>
   <data name="SponsorBlockSkippedTemplate" xml:space="preserve">
     <value>已跳过：{0}</value>
@@ -3410,20 +3433,14 @@
   <data name="SponsorBlockMarkerVisibleDescription" xml:space="preserve">
     <value>关闭后进度条上不再绘制片段色块，跳过、静音与跳过按钮不受影响</value>
   </data>
-  <data name="SponsorBlockHttpMirror" xml:space="preserve">
-    <value>允许只读回退官方 HTTP 镜像</value>
-  </data>
-  <data name="SponsorBlockHttpMirrorDescription" xml:space="preserve">
-    <value>当官方 HTTPS 节点全部不可用时，允许回退到官方明文 HTTP 镜像只读查询片段；写入操作在任何情况下都不会经过明文节点</value>
-  </data>
   <data name="SponsorBlockCustomServer" xml:space="preserve">
     <value>自定义服务器地址</value>
   </data>
   <data name="SponsorBlockCustomServerDescription" xml:space="preserve">
-    <value>留空即自动使用官方节点并按需故障切换；如需使用自建或第三方镜像，可填写完整的 http:// 或 https:// 地址</value>
+    <value>留空使用社区节点。旧版自定义接口会收到 BV 号和分 P ID，请使用可信的 HTTPS 地址。</value>
   </data>
   <data name="SponsorBlockCustomServerPlaceholder" xml:space="preserve">
-    <value>默认自动（https://bsbsb.top）</value>
+    <value>https://example.com</value>
   </data>
   <data name="SponsorBlockApplyCustomServer" xml:space="preserve">
     <value>应用</value>
@@ -3432,31 +3449,31 @@
     <value>恢复默认</value>
   </data>
   <data name="SponsorBlockServerNodes" xml:space="preserve">
-    <value>服务器节点与动态更新</value>
+    <value>服务器状态</value>
   </data>
-  <data name="SponsorBlockRefreshServerList" xml:space="preserve">
-    <value>更新节点清单</value>
+  <data name="SponsorBlockCheckServers" xml:space="preserve">
+    <value>检测节点</value>
   </data>
-  <data name="SponsorBlockServerRefreshing" xml:space="preserve">
-    <value>正在检查最新官方服务器清单…</value>
+  <data name="SponsorBlockChecking" xml:space="preserve">
+    <value>正在检测社区节点…</value>
   </data>
-  <data name="SponsorBlockServerStatusAuto" xml:space="preserve">
-    <value>自动（官方清单 v{0}）：{1}</value>
+  <data name="SponsorBlockServerAvailable" xml:space="preserve">
+    <value>可用</value>
   </data>
-  <data name="SponsorBlockServerStatusMirrorSuffix" xml:space="preserve">
-    <value>（仅只读兜底）</value>
+  <data name="SponsorBlockServerUnavailable" xml:space="preserve">
+    <value>不可用</value>
   </data>
-  <data name="SponsorBlockServerStatusCooledSuffix" xml:space="preserve">
-    <value>（冷却中）</value>
+  <data name="SponsorBlockServerRetiredAddress" xml:space="preserve">
+    <value>这个地址属于已停服的官方节点，请更换地址。</value>
   </data>
-  <data name="SponsorBlockServerStatusCustomHttps" xml:space="preserve">
-    <value>自定义节点（HTTPS）：{0}</value>
+  <data name="SponsorBlockCommunityServers" xml:space="preserve">
+    <value>社区节点（自动切换）　{0} → {1}</value>
   </data>
-  <data name="SponsorBlockServerStatusCustomHttp" xml:space="preserve">
-    <value>自定义节点（明文 HTTP）：{0}</value>
+  <data name="SponsorBlockServerStatusCustom" xml:space="preserve">
+    <value>当前使用自定义服务器 {0}</value>
   </data>
   <data name="SponsorBlockCustomServerInvalid" xml:space="preserve">
-    <value>地址格式无效：请输入完整的 http:// 或 https:// 服务器地址（不含参数和账号信息），或留空恢复默认。</value>
+    <value>请输入完整的 HTTP 或 HTTPS 地址，不能包含账号信息、查询参数或片段。</value>
   </data>
   <data name="SponsorBlockCustomServerAppliedHttps" xml:space="preserve">
     <value>已切换到自定义 HTTPS 服务器。</value>
@@ -3465,25 +3482,7 @@
     <value>已切换到自定义明文 HTTP 服务器，请注意该服务器能看到你的查询内容。</value>
   </data>
   <data name="SponsorBlockCustomServerRestored" xml:space="preserve">
-    <value>已恢复自动使用官方节点。</value>
-  </data>
-  <data name="SponsorBlockServerListUpdatedTemplate" xml:space="preserve">
-    <value>已更新官方节点清单至 v{0}（来源：{1}）。</value>
-  </data>
-  <data name="SponsorBlockServerListUpToDateTemplate" xml:space="preserve">
-    <value>当前已是最新官方节点清单（v{0}，来源：{1}）。</value>
-  </data>
-  <data name="SponsorBlockServerListRateLimited" xml:space="preserve">
-    <value>刚刚检查过清单，请稍后再试。</value>
-  </data>
-  <data name="SponsorBlockServerListUnreachable" xml:space="preserve">
-    <value>暂时无法获取服务器清单，请稍后重试。</value>
-  </data>
-  <data name="SponsorBlockServerSourceOfficial" xml:space="preserve">
-    <value>官方 OTA</value>
-  </data>
-  <data name="SponsorBlockServerSourceSnapshot" xml:space="preserve">
-    <value>上游仓库快照</value>
+    <value>已恢复自动使用社区节点。</value>
   </data>
   <data name="Advanced" xml:space="preserve">
     <value>高级</value>
@@ -3950,7 +3949,8 @@
     <value>重试下载</value>
   </data>
   <data name="DownloadTaskEmpty" xml:space="preserve">
-    <value>暂无下载任务。在播放器中选择要下载的内容。</value>
+    <value>暂无进行中的下载。
+在播放器的下载菜单里开始第一个任务。</value>
   </data>
   <data name="DownloadTaskOpenFolder" xml:space="preserve">
     <value>打开文件夹</value>
@@ -3961,12 +3961,18 @@
   <data name="DownloadTaskQueued" xml:space="preserve">
     <value>已加入下载，可在主窗口的「下载」查看。</value>
   </data>
+  <data name="DownloadPartVideoUnavailable" xml:space="preserve"><value>无法播放，未找到可用的本地视频</value></data>
+  <data name="DownloadPartIndexUnavailable" xml:space="preserve"><value>无法播放，分集索引缺失或不匹配</value></data>
   <data name="DownloadFileMissing" xml:space="preserve">
     <value>下载文件已移动或删除。</value>
   </data>
   <data name="DownloadedVersions" xml:space="preserve"><value>已下载版本</value></data>
-  <data name="DownloadPendingTab" xml:space="preserve"><value>正在下载</value></data>
-  <data name="DownloadCompletedEmpty" xml:space="preserve"><value>暂无已下载的内容。</value></data>
+  <data name="DownloadExtrasGroup" xml:space="preserve"><value>附加内容</value></data>
+  <data name="QualityAlreadyDownloaded" xml:space="preserve"><value>已下载</value></data>
+  <data name="DownloadPlayLocal" xml:space="preserve"><value>播放本地</value></data>
+  <data name="DownloadAgain" xml:space="preserve"><value>重新下载</value></data>
+  <data name="DownloadPendingTab" xml:space="preserve"><value>下载任务</value></data>
+  <data name="DownloadCompletedEmpty" xml:space="preserve"><value>还没有下载完成的内容，完成后会出现在这里。</value></data>
   <data name="DownloadCoverTag" xml:space="preserve"><value>封面</value></data>
   <data name="DownloadPlayOnline" xml:space="preserve"><value>播放在线视频</value></data>
   <data name="DownloadBatchManage" xml:space="preserve"><value>批量管理</value></data>
@@ -3980,6 +3986,10 @@
   <data name="DownloadDanmakuCompleted" xml:space="preserve"><value>弹幕已保存，可离线播放。</value></data>
   <data name="DownloadDanmakuProgress" xml:space="preserve"><value>弹幕下载进度</value></data>
   <data name="DownloadNoOutput" xml:space="preserve"><value>未找到可下载的内容，没有生成文件。</value></data>
+  <data name="DownloadSubtitleNone" xml:space="preserve"><value>该视频没有字幕。</value></data>
+  <data name="DownloadSubtitleEmpty" xml:space="preserve"><value>没有下载到字幕：该视频没有提供字幕，或 AI 字幕已被当前设置跳过。</value></data>
+  <data name="DownloadSubtitleOnlyAi" xml:space="preserve"><value>该视频只有 AI 生成字幕，已按当前设置跳过。可在下载设置中关闭“跳过 AI 字幕下载”，或现在仍然下载。</value></data>
+  <data name="DownloadSubtitleAnyway" xml:space="preserve"><value>仍然下载</value></data>
   <data name="DownloadAlreadySaved" xml:space="preserve"><value>这份文件已下载，已更新原有记录。</value></data>
   <data name="DownloadCleanMissing" xml:space="preserve"><value>清理失效记录</value></data>
   <data name="DownloadCleanResult" xml:space="preserve"><value>已清理 {0} 个失效文件引用。</value></data>
@@ -3987,7 +3997,14 @@
   <data name="DownloadOpenFile" xml:space="preserve"><value>打开文件</value></data>
   <data name="DownloadDeleteFileConfirm" xml:space="preserve"><value>确定从磁盘删除“{0}”？</value></data>
   <data name="DownloadPreviewAudio" xml:space="preserve"><value>试听</value></data>
-  <data name="DownloadDanmakuSummary" xml:space="preserve"><value>{0:N0} 条 · 获取于 {1:d}</value></data>
+  <data name="DownloadAudioFailed" xml:space="preserve"><value>无法试听，文件可能已损坏或格式不受支持。请打开文件夹检查文件，或重新试听。</value></data>
+  <data name="DownloadAudioPosition" xml:space="preserve"><value>试听进度（百分比）</value></data>
+  <data name="DownloadFileAccessFailed" xml:space="preserve"><value>无法访问文件，请检查文件位置、占用情况和访问权限。</value></data>
+  <data name="DownloadFailureReason" xml:space="preserve"><value>失败原因，可按 Ctrl+A 全选，按 Ctrl+C 复制</value></data>
+  <data name="DownloadRetryHelp" xml:space="preserve"><value>重试此下载任务。如需只重试一集，请打开分集详情。</value></data>
+  <data name="DownloadPartRetryHelp" xml:space="preserve"><value>只重试这一集。</value></data>
+  <data name="DownloadPreviewSubtitle" xml:space="preserve"><value>预览字幕</value></data>
+  <data name="DownloadDanmakuSummary" xml:space="preserve"><value>{0:N0} 条 · 下载于 {1:d}</value></data>
   <data name="DownloadDeleteDanmakuConfirm" xml:space="preserve"><value>确定从磁盘删除“{0}”及同一分P的其他 XML 弹幕副本？</value></data>
   <data name="DownloadWaiting" xml:space="preserve"><value>等待下载</value></data>
   <data name="DownloadResolving" xml:space="preserve"><value>正在解析播放地址</value></data>
@@ -4029,4 +4046,47 @@
   <data name="AppLinkDefaultOpenSettings" xml:space="preserve"><value>默认应用设置</value></data>
   <data name="AppLinkDefaultOpenSettingsFailed" xml:space="preserve"><value>没能打开系统设置</value></data>
   <data name="SettingsSubsectionLinks" xml:space="preserve"><value>链接与协议</value></data>
+  <data name="DownloadNeedVip" xml:space="preserve"><value>需大会员</value></data>
+  <data name="DownloadNeedLogin" xml:space="preserve"><value>需登录</value></data>
+  <data name="DownloadQueuedPosition" xml:space="preserve"><value>排队等待（第 {0} 位）</value></data>
+  <data name="DownloadNaming" xml:space="preserve"><value>文件命名与目录</value></data>
+  <data name="DownloadNamingStandard" xml:space="preserve"><value>按作品分类</value></data>
+  <data name="DownloadNamingCreator" xml:space="preserve"><value>按 UP 主</value></data>
+  <data name="DownloadNamingMediaLibrary" xml:space="preserve"><value>媒体库</value></data>
+  <data name="DownloadNamingLegacy" xml:space="preserve"><value>保留旧规则</value></data>
+  <data name="DownloadNamingStandardExample" xml:space="preserve"><value>按类型分目录，普通视频用标题和 BV 号区分同名作品。&#xA;视频/旅行 [BV…]/P02 - 海边.mp4</value></data>
+  <data name="DownloadNamingCreatorExample" xml:space="preserve"><value>先按 UP 主分目录，再按作品分类。&#xA;小明/视频/旅行 [BV…]/P02 - 海边.mp4</value></data>
+  <data name="DownloadNamingMediaLibraryExample" xml:space="preserve"><value>按 Emby、Plex、Jellyfin 常用格式整理。&#xA;TV Shows/旅行/Season 01/旅行 - S01E02 - 海边.mp4&#xA;Movies/片名/片名.mp4&#xA;不查询 TMDB，匹配结果取决于媒体库。</value></data>
+  <data name="DownloadNamingLegacyExample" xml:space="preserve"><value>沿用原有目录和文件名格式。&#xA;旅行/[P02]海边.mp4</value></data>
+  <data name="DownloadNamingScope" xml:space="preserve"><value>示例省略版本后缀。仅影响新建的内置任务，已有文件不变。</value></data>
+  <data name="DownloadNamingExternal" xml:space="preserve"><value>外部 BBDown 沿用原有规则。关闭外部下载后可更改命名方式。</value></data>
+  <data name="MaxConcurrentDownloads" xml:space="preserve"><value>同时下载数量</value></data>
+  <data name="MaxConcurrentDownloadsDescription" xml:space="preserve"><value>同时进行几个下载任务，任务过多会互相抢占带宽。</value></data>
+  <data name="DownloadPauseAll" xml:space="preserve"><value>全部暂停</value></data>
+  <data name="DownloadResumeAll" xml:space="preserve"><value>全部继续</value></data>
+  <data name="DownloadSelectPartsTitle" xml:space="preserve"><value>选择要下载的分集</value></data>
+  <data name="DownloadSelectAllParts" xml:space="preserve"><value>全选</value></data>
+  <data name="DownloadInvertParts" xml:space="preserve"><value>反选</value></data>
+  <data name="DownloadQualityLabel" xml:space="preserve"><value>清晰度</value></data>
+  <data name="DownloadQualityAuto" xml:space="preserve"><value>自动（最高可用）</value></data>
+  <data name="DownloadTimeRemaining" xml:space="preserve"><value>剩余约 {0}</value></data>
+  <data name="DownloadPartsCompletedSummary" xml:space="preserve"><value>已完成 {0}/{1} 集</value></data>
+  <data name="DownloadCancelPart" xml:space="preserve"><value>取消本集下载</value></data>
+  <data name="DownloadRemovePart" xml:space="preserve"><value>从列表移除本集</value></data>
+  <data name="DownloadBatchProgressLabel" xml:space="preserve"><value>总进度</value></data>
+  <data name="DownloadSelectionWithExisting" xml:space="preserve"><value>跳过已下载的 {0} 集（不限清晰度）</value></data>
+  <data name="DownloadSelectedPartsSummary" xml:space="preserve"><value>可下载 {1} 集，已选 {0} 集</value></data>
+  <data name="DownloadStartWithCount" xml:space="preserve"><value>开始下载 ({0})</value></data>
+  <data name="DownloadEstimatedTotalSize" xml:space="preserve"><value>预计总大小约 {0}（按所选清晰度与分集时长估算）</value></data>
+  <data name="DownloadFailNeedLogin" xml:space="preserve"><value>登录状态失效或缺失，请在「我的」中重新登录后重试。</value></data>
+  <data name="DownloadFailNeedVip" xml:space="preserve"><value>该内容或清晰度需要大会员；请开通大会员，或选择普通清晰度重试。</value></data>
+  <data name="DownloadFailRegionLocked" xml:space="preserve"><value>该内容存在地区限制，当前地区无法下载。</value></data>
+  <data name="DownloadFailRateLimited" xml:space="preserve"><value>请求过于频繁被 B 站暂时限制，请稍等几分钟再重试。</value></data>
+  <data name="DownloadFailNotFound" xml:space="preserve"><value>视频不存在或已删除，无法下载。</value></data>
+  <data name="DownloadFailNetwork" xml:space="preserve"><value>网络连接失败，请检查网络（或代理）后重试。</value></data>
+  <data name="DownloadFailDisk" xml:space="preserve"><value>磁盘读写失败，请检查下载目录的剩余空间和权限。</value></data>
+  <data name="DownloadFailStale" xml:space="preserve"><value>重新解析后点击重试即可继续。</value></data>
+  <data name="DownloadEpisodeCountWithSize" xml:space="preserve"><value>{0} 集 · {1}</value></data>
+  <data name="DownloadCompletedTip" xml:space="preserve"><value>「{0}」下载完成</value></data>
+  <data name="DownloadFailedTip" xml:space="preserve"><value>「{0}」下载失败</value></data>
 </root>

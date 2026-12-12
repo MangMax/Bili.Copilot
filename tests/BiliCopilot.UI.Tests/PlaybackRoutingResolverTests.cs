@@ -61,22 +61,7 @@ public sealed class PlaybackRoutingResolverTests
             [Segment("80", "https://a.mountaintoys.cn/v", [video])],
             [Segment("30280", "https://a.szbdyd.com/a", [audio])],
             [new(80, "1080P", false, false)]);
-        var cookies = DispatchProxy.Create<IBiliCookiesResolver, CookieService>();
-        var snapshot = new MediaSnapshot(new VideoInformation(new("video", "Title", null), null!));
-        MediaSourceResolverBase resolver;
-        if (pgc)
-        {
-            snapshot.Episode = new(new("episode", "Episode", null));
-            var source = new PgcMediaSourceResolver(service, cookies, NullLogger<PgcMediaSourceResolver>.Instance);
-            source.Initialize(snapshot, snapshot.Episode);
-            resolver = source;
-        }
-        else
-        {
-            var source = new VideoMediaSourceResolver(service, cookies, new AnonymousTokenResolver(), NullLogger<VideoMediaSourceResolver>.Instance);
-            source.Initialize(snapshot, new(new("1", "Part", null), 1, 60));
-            resolver = source;
-        }
+        var resolver = CreateResolver(pgc, service);
 
         var result = await resolver.GetSourceAsync();
 
@@ -85,6 +70,54 @@ public sealed class PlaybackRoutingResolverTests
         Assert.Equal("cookie", result.Options.HttpHeaders!["Cookie"]);
         Assert.Equal(1, ((PlaybackService)(object)service).Calls);
         Assert.DoesNotContain(NavigationTestServices.Settings.Value.Values, value => value is string text && text.Contains("sign="));
+    }
+
+    [Theory]
+    [InlineData(false, "https://preview.example/v", "video", "Title")]
+    [InlineData(true, "https://dash.example/v", "episode", "Episode")]
+    public async Task MixedResponse_PreservesPreviewPriorityAndRelay(bool pgc, string url, string id, string title)
+    {
+        NavigationTestServices.Settings.Value = new();
+        NavigationTestServices.Current.Value = new() { [typeof(AccountViewModel)] = new AccountViewModel() };
+        var service = DispatchProxy.Create<IPlayerService, PlaybackService>();
+        ((PlaybackService)(object)service).Information = new(
+            [Segment("80", "https://dash.example/v", [])], null, [new(80, "1080P", false, false)],
+            isPreview: true, previewUrls: ["https://preview.example/v"]);
+        var resolver = CreateResolver(pgc, service);
+
+        var source = await resolver.GetSourceAsync();
+
+        Assert.Equal((url, id, title), (source.Url, source.Id, source.Title));
+        Assert.Equal(url, Assert.Single(source.Relay!.Video!.Upstreams).Url);
+        Assert.Equal("cookie", source.Relay.Headers!["Cookie"]);
+        Assert.Equal(pgc, resolver.CurrentStreams is not null);
+        Assert.Equal(pgc, NavigationTestServices.Settings.Value.ContainsKey(SettingNames.LastSelectedPgcQuality));
+        Assert.False(NavigationTestServices.Settings.Value.ContainsKey(SettingNames.LastSelectedVideoQuality));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConcurrentRequests_ShareOneFetchAndRetryAfterFailure(bool pgc)
+    {
+        NavigationTestServices.Settings.Value = new();
+        NavigationTestServices.Current.Value = new() { [typeof(AccountViewModel)] = new AccountViewModel() };
+        var service = DispatchProxy.Create<IPlayerService, PlaybackService>();
+        var api = (PlaybackService)(object)service;
+        var pending = new TaskCompletionSource<DashMediaInformation>();
+        api.Fetch = () => pending.Task;
+        var resolver = CreateResolver(pgc, service);
+        var first = resolver.GetSourceAsync();
+        var second = resolver.GetSourceAsync();
+        Assert.Equal(1, api.Calls);
+        pending.SetException(new HttpRequestException());
+        await Assert.ThrowsAsync<HttpRequestException>(() => first);
+        await Assert.ThrowsAsync<HttpRequestException>(() => second);
+
+        api.Fetch = null;
+        api.Information = new([Segment("80", "https://retry.example/v", [])], null, [new(80, "1080P", false, false)]);
+        Assert.Equal("https://retry.example/v", (await resolver.GetSourceAsync()).Url);
+        Assert.Equal(2, api.Calls);
     }
 
     [Theory]
@@ -151,10 +184,11 @@ public sealed class PlaybackRoutingResolverTests
         var resolver = CreateResolver(pgc, service);
         await resolver.GetSourceAsync();
         api.Information = new([Segment("64", "https://lower.example/v", [])], null!, [new(64, "720P", false, false)]);
-        await Assert.ThrowsAnyAsync<Exception>(() => resolver.RefreshSourceAsync(CancellationToken.None));
+        await Assert.ThrowsAsync(pgc ? typeof(InvalidOperationException) : typeof(InvalidCastException),
+            () => resolver.RefreshSourceAsync(CancellationToken.None));
         Assert.Equal("https://old.example/v", (await resolver.GetSourceAsync()).Url);
         api.Fetch = () => Task.FromException<DashMediaInformation>(new InvalidOperationException("Network failed"));
-        await Assert.ThrowsAnyAsync<Exception>(() => resolver.RefreshSourceAsync(CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => resolver.RefreshSourceAsync(CancellationToken.None));
         Assert.Equal("https://old.example/v", (await resolver.GetSourceAsync()).Url);
     }
 
@@ -171,7 +205,7 @@ public sealed class PlaybackRoutingResolverTests
         var resolver = CreateResolver(pgc, api);
         await resolver.GetSourceAsync();
         service.Information = new([new("80", "https://hevc.example/v", 100, "", "hev", 0, 0, "", "", [])], null!, [new(80, "1080P", false, false)]);
-        await Assert.ThrowsAnyAsync<Exception>(() => resolver.RefreshSourceAsync(CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => resolver.RefreshSourceAsync(CancellationToken.None));
         Assert.Equal("https://old.example/v", (await resolver.GetSourceAsync()).Url);
     }
 

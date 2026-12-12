@@ -9,10 +9,11 @@
 
     <StackPanel Spacing="8">
         <ProgressRing
+            x:Name="Ring"
             Width="32"
             Height="32"
             HorizontalAlignment="Center"
-            IsActive="{x:Bind IsAnimationActive, Mode=OneWay}" />
+            IsActive="False" />
         <Border
             HorizontalAlignment="Center"
             Style="{x:Bind TextBorderStyle, Mode=OneWay}">

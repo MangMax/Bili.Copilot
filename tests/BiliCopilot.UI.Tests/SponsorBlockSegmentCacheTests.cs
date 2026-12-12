@@ -87,6 +87,25 @@ public class SponsorBlockSegmentCacheTests
         Assert.False(cache.TryGet("BV1b", "1", later, out _));
     }
 
+    [Fact]
+    public void Overwrite_RefreshesValueWithoutChangingEvictionOrder()
+    {
+        var cache = new SponsorBlockSegmentCache(capacity: 2);
+        cache.Set("BV1a", "1", CreateSegments(1, 2), Now);
+        cache.Set("BV1a", "2", CreateSegments(3, 4), Now);
+        var replacement = CreateSegments(5, 8);
+        cache.Set("BV1a", "1", replacement, Now.AddMinutes(1));
+        Assert.True(cache.TryGet("BV1a", "1", Now.AddMinutes(1), out var current));
+        Assert.Same(replacement, current);
+
+        cache.Set("BV1b", "1", CreateSegments(9, 10), Now.AddMinutes(2));
+        Assert.False(cache.TryGet("BV1a", "1", Now.AddMinutes(2), out _));
+        Assert.True(cache.TryGet("BV1a", "2", Now.AddMinutes(2), out _));
+        cache.Clear();
+        Assert.False(cache.TryGet("BV1a", "2", Now.AddMinutes(2), out _));
+        Assert.False(cache.TryGet("BV1b", "1", Now.AddMinutes(2), out _));
+    }
+
     private static IReadOnlyList<SponsorBlockSegment> CreateSegments(double start, double end)
         => [new SponsorBlockSegment(SponsorBlockCategory.Sponsor, start, end, "uuid")];
 }

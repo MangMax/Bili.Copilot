@@ -13,6 +13,11 @@ namespace Microsoft.UI.Xaml
     public class RoutedEventArgs : EventArgs { }
     public class FrameworkElement : DependencyObject
     {
+        public int Column { get; init; }
+        public Size DesiredSize { get; protected set; }
+        public Rect Slot { get; private set; }
+        public virtual void Measure(Size constraint) { }
+        public void Arrange(Rect slot) => Slot = slot;
         public event Action<object, RoutedEventArgs>? Loaded;
         public event Action<object, RoutedEventArgs>? Unloaded;
         public event EventHandler<object>? LayoutUpdated;
@@ -46,7 +51,32 @@ namespace Microsoft.UI.Xaml.Controls
 {
     public class UserControl : FrameworkElement { }
     public class Border : FrameworkElement { }
-    public class Grid : FrameworkElement { }
+    public class Grid : FrameworkElement
+    {
+        public static int GetColumn(FrameworkElement child) => child.Column;
+    }
+    public sealed class LayoutChild : FrameworkElement
+    {
+        public LayoutChild(int column, double width, double height)
+        {
+            Column = column;
+            Width = width;
+            Height = height;
+            Visibility = Visibility.Visible;
+        }
+        public override void Measure(Size constraint) => DesiredSize = new(Math.Min(Width, constraint.Width), Height);
+    }
+    public abstract class Panel
+    {
+        public List<LayoutChild> Children { get; } = new();
+        protected abstract Size MeasureOverride(Size availableSize);
+        protected abstract Size ArrangeOverride(Size finalSize);
+        public Size Layout(double width)
+        {
+            var desired = MeasureOverride(new(width, double.PositiveInfinity));
+            return ArrangeOverride(new(width, Math.Max(56, desired.Height)));
+        }
+    }
     public class Button : FrameworkElement { public bool IsEnabled { get; set; } }
     public class ScrollViewerViewChangedEventArgs : EventArgs { }
     public class ScrollViewer : FrameworkElement
@@ -121,6 +151,7 @@ namespace BiliCopilot.UI.Controls.Components
 
 namespace Windows.Foundation
 {
+    public record struct Size(double Width, double Height);
     public readonly record struct Point(double X, double Y);
     public readonly record struct Rect(double X, double Y, double Width, double Height);
 }

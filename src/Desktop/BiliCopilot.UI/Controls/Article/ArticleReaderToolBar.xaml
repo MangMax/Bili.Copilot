@@ -46,20 +46,23 @@
         <StackPanel Padding="12" Spacing="8">
             <Button
                 Margin="0,0,0,4"
-                Command="{x:Bind ViewModel.ShowUserSpaceCommand, Mode=OneWay}"
+                Click="OnAvatarClick"
+                AutomationProperties.Name="{x:Bind ViewModel.Author, Mode=OneWay}"
+                ToolTipService.ToolTip="{x:Bind ViewModel.Author, Mode=OneWay}"
                 Style="{StaticResource AvatarButtonStyle}">
-                <Grid>
-                    <controls:BasicCoverImage
+                <Grid x:Name="AvatarGroup" Background="Transparent">
+                    <controls:RecommendationCoverImage
                         x:Name="Avatar"
                         Width="48"
                         Height="48"
                         x:Load="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource ObjectToBoolReverseConverter}}"
                         CornerRadius="24"
-                        DecodeWidth="100"
-                        Source="{x:Bind ViewModel.Avatar, Mode=OneWay}"
-                        ToolTipService.ToolTip="{x:Bind ViewModel.Author, Mode=OneWay}" />
+                        IsHitTestVisible="False"
+                        ShowRetryButton="False"
+                        Source="{x:Bind ViewModel.Avatar, Mode=OneWay}" />
                     <Image
-                        Width="16"
+                        Width="16" Height="16"
+                        IsHitTestVisible="False"
                         HorizontalAlignment="Right"
                         VerticalAlignment="Bottom"
                         Source="ms-appx:///Assets/vip.png"
