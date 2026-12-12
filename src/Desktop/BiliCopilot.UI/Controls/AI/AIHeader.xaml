@@ -67,6 +67,7 @@
                 Margin="8,0,0,0"
                 VerticalAlignment="Center"
                 Style="{StaticResource SmallIconButtonStyle}"
+                AutomationProperties.Name="{ext:Locale Name=ShowMore}"
                 ToolTipService.ToolTip="{ext:Locale Name=ShowMore}">
                 <FontIcon
                     FontFamily="{StaticResource BiliIconsFontFamily}"

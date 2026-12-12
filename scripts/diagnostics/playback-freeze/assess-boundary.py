@@ -6,8 +6,8 @@ Output contains only synthetic aggregate evidence, never URLs or bulk logs.
 import argparse
 import json
 from pathlib import Path
-import re
 import struct
+from analyze import decoded_frames, video_requests
 
 
 def packet_durations(path):
@@ -55,11 +55,7 @@ def assess(root):
         data = json.loads((root / name / "result.json").read_text(encoding="utf-8"))
         raw[name] = data
         assert not any(e["event"] == 24 for e in data["events"]), "native event queue overflow"
-        frames = []
-        for event in data["events"]:
-            match = re.search(r"pts_time:([0-9.]+).*?checksum:([0-9A-F]+)", event.get("text", ""))
-            if match:
-                frames.append((float(match[1]), match[2]))
+        frames = decoded_frames(data)
         failures = [e for e in data["events"] if "transfer failed:" in e.get("text", "")]
         eof = [e for e in data["events"] if e.get("prefix") == "cplayer"
                and e.get("text") == "video EOF (status=4)"]
@@ -74,8 +70,8 @@ def assess(root):
                        "video-frame-info/duration", "current-tracks/video/eof"])
         assert not any(a["action"] == "automatic reopen" for a in data["actions"])
         results[name] = {
-            "frames": len(frames), "last_frame_pts": frames[-1][0],
-            "distinct_frames": len({checksum for _, checksum in frames}),
+            "frames": len(frames), "last_frame_pts": frames[-1][1],
+            "distinct_frames": len({checksum for _, _, checksum in frames}),
             "max_audio_pts": max((s["audio-pts"] for s in data["samples"] if s["audio-pts"] is not None), default=None),
             "duration": last["duration"], "cache_end": last["demuxer-cache-state"].get("cache-end"),
             "file_size": last["file-size"], "stream_pos": last["stream-pos"],
@@ -84,7 +80,7 @@ def assess(root):
             "first_native_video_eof_wall": eof[0]["t"] if eof else None,
             "first_generic_error_plus_cache_match": corroborated[0]["t"] if corroborated else None,
             "first_match_position": corroborated[0]["time-pos"] if corroborated else None,
-            "video_truncations": sum(r["truncated"] for r in data["requests"] if r["path"] == "/video.mp4"),
+            "video_truncations": sum(r["truncated"] for r in video_requests(data)),
             "audio_truncations": sum(r["truncated"] for r in data["requests"] if r["path"] == "/audio.m4a"),
         }
     for name in ["fault-debug", "unavailable"]:
@@ -113,7 +109,7 @@ def assess(root):
     unfiltered = json.loads((root / "audio-sparse-no-filter" / "result.json").read_text(encoding="utf-8"))
     assert unfiltered["metadata"]["options"]["vf"] == ""
     assert unfiltered["metadata"]["media"]["/video.mp4"] == raw["sparse"]["metadata"]["media"]["/video.mp4"]
-    assert all(not r["truncated"] for r in unfiltered["requests"] if r["path"] == "/video.mp4")
+    assert all(not r["truncated"] for r in video_requests(unfiltered))
     eof = next(e for e in unfiltered["events"] if e.get("prefix") == "cplayer"
                and e.get("text") == "video EOF (status=4)")
     at_eof = min(unfiltered["samples"], key=lambda s: abs(s["t"] - eof["t"]))

@@ -178,56 +178,6 @@ public sealed partial class MomentCardControl : LayoutControlBase<MomentItemView
         return null;
     }
 
-    private static MenuFlyoutItem CreatePrivatePlayItem()
-    {
-        return new MenuFlyoutItem()
-        {
-            Text = ResourceToolkit.GetLocalizedString(StringNames.PlayInPrivate),
-            Icon = new FontIcon { FontFamily = IconGlyph.FontFamily, Glyph = IconGlyph.EyeOff },
-            Tag = nameof(ViewModel.PlayInPrivateCommand),
-        };
-    }
-
-    private static MenuFlyoutItem CreateUserSpaceItem()
-    {
-        return new MenuFlyoutItem()
-        {
-            Text = ResourceToolkit.GetLocalizedString(StringNames.EnterUserSpace),
-            Icon = new FontIcon { FontFamily = IconGlyph.FontFamily, Glyph = IconGlyph.Person },
-            Tag = nameof(ViewModel.ShowUserSpaceCommand),
-        };
-    }
-
-    private static MenuFlyoutItem CreateAddViewLaterItem()
-    {
-        return new MenuFlyoutItem()
-        {
-            Text = ResourceToolkit.GetLocalizedString(StringNames.AddToViewLater),
-            Icon = new FontIcon { FontFamily = IconGlyph.FontFamily, Glyph = IconGlyph.CalendarAdd },
-            Tag = nameof(ViewModel.AddToViewLaterCommand),
-        };
-    }
-
-    private static MenuFlyoutItem CreateOpenInBroswerItem()
-    {
-        return new MenuFlyoutItem()
-        {
-            Text = ResourceToolkit.GetLocalizedString(StringNames.OpenInBrowser),
-            Icon = new FontIcon { FontFamily = IconGlyph.FontFamily, Glyph = IconGlyph.Globe },
-            Tag = nameof(ViewModel.OpenInBroswerCommand),
-        };
-    }
-
-    private static MenuFlyoutItem CreateCopyUriItem()
-    {
-        return new MenuFlyoutItem()
-        {
-            Text = ResourceToolkit.GetLocalizedString(StringNames.CopyVideoUrl),
-            Icon = new FontIcon { FontFamily = IconGlyph.FontFamily, Glyph = IconGlyph.Copy },
-            Tag = nameof(ViewModel.CopyUrlCommand),
-        };
-    }
-
     private void OnContextRequested(UIElement sender, ContextRequestedEventArgs args)
     {
         CreateContextFlyout();
@@ -242,19 +192,19 @@ public sealed partial class MomentCardControl : LayoutControlBase<MomentItemView
         var menuFlyout = new MenuFlyout() { ShouldConstrainToRootBounds = false };
         if (ViewModel.VideoCover is not null)
         {
-            menuFlyout.Items.Add(CreatePrivatePlayItem());
-            menuFlyout.Items.Add(CreateOpenInBroswerItem());
+            menuFlyout.Items.Add(CardTemplate.MenuItem(StringNames.PlayInPrivate, IconGlyph.EyeOff, nameof(ViewModel.PlayInPrivateCommand)));
+            menuFlyout.Items.Add(CardTemplate.MenuItem(StringNames.OpenInBrowser, IconGlyph.Globe, nameof(ViewModel.OpenInBroswerCommand)));
             if (ShowUserSpaceEntry)
             {
-                menuFlyout.Items.Add(CreateUserSpaceItem());
+                menuFlyout.Items.Add(CardTemplate.MenuItem(StringNames.EnterUserSpace, IconGlyph.Person, nameof(ViewModel.ShowUserSpaceCommand)));
             }
 
-            menuFlyout.Items.Add(CreateAddViewLaterItem());
-            menuFlyout.Items.Add(CreateCopyUriItem());
+            menuFlyout.Items.Add(CardTemplate.MenuItem(StringNames.AddToViewLater, IconGlyph.CalendarAdd, nameof(ViewModel.AddToViewLaterCommand)));
+            menuFlyout.Items.Add(CardTemplate.MenuItem(StringNames.CopyVideoUrl, IconGlyph.Copy, nameof(ViewModel.CopyUrlCommand)));
         }
         else
         {
-            menuFlyout.Items.Add(CreateOpenInBroswerItem());
+            menuFlyout.Items.Add(CardTemplate.MenuItem(StringNames.OpenInBrowser, IconGlyph.Globe, nameof(ViewModel.OpenInBroswerCommand)));
         }
 
         menuFlyout.Items.Add(new MenuFlyoutItem

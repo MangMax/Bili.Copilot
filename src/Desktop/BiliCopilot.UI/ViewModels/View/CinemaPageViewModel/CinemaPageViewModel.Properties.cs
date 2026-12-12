@@ -20,9 +20,4 @@ public sealed partial class CinemaPageViewModel
 
     [ObservableProperty]
     public partial EntertainmentIndexViewModel? SelectedSection { get; set; }
-
-    /// <summary>
-    /// 区块加载完成.
-    /// </summary>
-    public event EventHandler SectionInitialized;
 }

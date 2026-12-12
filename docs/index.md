@@ -1,11 +1,10 @@
 ---
-# https://vitepress.dev/reference/default-theme-home-page
 layout: home
 
 hero:
   name: 哔哩助理
-  text: 基于 Windows App SDK 和 AI 构建的 BiliBili 第三方应用
-  tagline: 提供 Windows 原生体验
+  text: Windows 第三方哔哩哔哩客户端
+  tagline: 独立维护版
   actions:
     - theme: brand
       text: 安装应用
@@ -14,22 +13,22 @@ hero:
       text: 关于此应用
       link: /about
     - theme: alt
-      text: Github
-      link: https://github.com/Richasy/Bili.Copilot
+      text: GitHub
+      link: https://github.com/MangMax/Bili.Copilot
   image:
     src: /logo-big.png
     alt: 哔哩助理
 
 features:
-  - icon: 📺
-    title: 本机播放
-    details: 使用本机硬件的解码能力播放视频。
-  - icon: 🍻
-    title: 功能丰富
-    details: 涵盖绝大部分常用功能，满足大多数人的浏览需求。
-  - icon: 🤖
-    title: AI 赋能
-    details: 支持20余种AI服务，视频一键总结，即问即答。
+  - title: 浏览内容
+    details: 查看推荐、动态、直播与番剧更新。
+    link: /partition
+  - title: 播放设置
+    details: 调整画质与播放线路，按类别跳过已标注的片段。
+    link: /player
+  - title: AI 服务
+    details: 配置模型服务和提示词。
+    link: /ai
 ---
 <style>
 :root {

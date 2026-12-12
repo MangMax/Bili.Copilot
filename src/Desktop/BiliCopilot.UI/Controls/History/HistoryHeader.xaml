@@ -47,6 +47,7 @@
                 VerticalAlignment="Center"
                 Command="{x:Bind ViewModel.ExitSearchCommand}"
                 Style="{StaticResource IconButtonStyle}"
+                AutomationProperties.Name="{ext:Locale Name=ExitSearch}"
                 ToolTipService.ToolTip="{ext:Locale Name=ExitSearch}">
                 <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Glyph="{StaticResource IconDismiss}" />
             </Button>

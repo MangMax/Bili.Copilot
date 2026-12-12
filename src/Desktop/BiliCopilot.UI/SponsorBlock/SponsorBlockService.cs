@@ -1,20 +1,14 @@
 // Copyright (c) Bili Copilot. All rights reserved.
 
 using System.Net;
+using System.Security.Cryptography;
 
 namespace BiliCopilot.UI.SponsorBlock;
 
 /// <summary>
 /// 空降助手片段服务.
-/// <para>
-/// 只向第三方接口发送 BV 号与 cid，不附带 Cookie、token 或任何账号信息。
-/// 网络、超时或解析异常均静默降级为空片段列表，不影响播放.
-/// </para>
-/// <para>
-/// 服务器节点由 <see cref="SponsorServerRegistry"/> 管理：官方节点遇传输错误、
-/// 5xx、408、429 时自动切换到下一节点并短暂冷却异常节点；自定义服务器隔离请求、
-/// 不参与冷却。明文 HTTP 镜像只在用户显式允许时承载只读查询.
-/// </para>
+/// 社区节点只接收 BV 号的 SHA-256 前四位，旧版自定义服务器使用 BV 号和 cid。
+/// 请求失败时切换社区节点，自定义服务器始终独立使用。查询失败不影响播放。
 /// </summary>
 public sealed class SponsorBlockService : IDisposable
 {
@@ -25,8 +19,7 @@ public sealed class SponsorBlockService : IDisposable
     private readonly TimeProvider _timeProvider;
     private readonly TimeSpan _requestTimeout;
     private readonly SponsorServerRegistry _serverRegistry;
-    private readonly Func<SponsorServerOptions>? _optionsProvider;
-    private readonly bool _enableAutoServerRefresh;
+    private readonly Func<SponsorServerOptions?>? _optionsProvider;
     private readonly bool _ownsHttpClient;
     private bool _isDisposed;
 
@@ -38,25 +31,25 @@ public sealed class SponsorBlockService : IDisposable
     /// <param name="timeProvider">可选的时钟，便于测试.</param>
     /// <param name="requestTimeout">单次请求超时时间，默认五秒.</param>
     /// <param name="serverRegistry">可选的服务器节点注册表，为空时使用内存态默认注册表.</param>
-    /// <param name="optionsProvider">可选的服务器选项提供器，每次请求时读取最新配置.</param>
-    /// <param name="enableAutoServerRefresh">是否允许在请求后调度自动 OTA 清单刷新，默认关闭.</param>
+    /// <param name="optionsProvider">可选的服务器选项提供器，每次请求时读取最新配置，返回 null 表示暂停查询.</param>
     public SponsorBlockService(
         HttpClient? httpClient = null,
         SponsorBlockSegmentCache? cache = null,
         TimeProvider? timeProvider = null,
         TimeSpan? requestTimeout = null,
         SponsorServerRegistry? serverRegistry = null,
-        Func<SponsorServerOptions>? optionsProvider = null,
-        bool enableAutoServerRefresh = false)
+        Func<SponsorServerOptions?>? optionsProvider = null)
     {
         _ownsHttpClient = httpClient is null;
-        _httpClient = httpClient ?? new HttpClient();
+        _httpClient = httpClient ?? new HttpClient(new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false })
+        {
+            MaxResponseContentBufferSize = 2 * 1024 * 1024,
+        };
         _cache = cache ?? new SponsorBlockSegmentCache();
         _timeProvider = timeProvider ?? TimeProvider.System;
         _requestTimeout = requestTimeout ?? DefaultRequestTimeout;
         _serverRegistry = serverRegistry ?? new SponsorServerRegistry(timeProvider);
         _optionsProvider = optionsProvider;
-        _enableAutoServerRefresh = enableAutoServerRefresh;
     }
 
     /// <inheritdoc/>
@@ -91,15 +84,21 @@ public sealed class SponsorBlockService : IDisposable
             return Array.Empty<SponsorBlockSegment>();
         }
 
-        var now = _timeProvider.GetUtcNow();
-        if (_cache.TryGet(bvid, cid, now, out var cached))
-        {
-            return cached;
-        }
-
         try
         {
-            return await RequestSegmentsAsync(bvid, cid, now, cancellationToken).ConfigureAwait(false);
+            var options = _optionsProvider is null ? new SponsorServerOptions(null, false) : _optionsProvider();
+            if (options is null)
+            {
+                return [];
+            }
+
+            var now = _timeProvider.GetUtcNow();
+            if (_cache.TryGet(bvid, cid, now, out var cached, options.CustomServerAddress))
+            {
+                return cached;
+            }
+
+            return await RequestSegmentsAsync(bvid, cid, options, now, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
@@ -109,141 +108,107 @@ public sealed class SponsorBlockService : IDisposable
     }
 
     /// <summary>
-    /// 按候选节点顺序请求片段：传输错误、超时、5xx、408、429 切换到下一节点并冷却当前节点；
-    /// 其余 HTTP 错误（如 400、404 之外的 4xx）不切换；调用方取消立即放弃且不冷却任何节点.
+    /// 使用固定前缀并行检测社区片段接口，不发送当前视频信息。有效空数组也表示接口可用。
     /// </summary>
+    public Task<(string Host, bool Available)[]> CheckCommunityServersAsync(CancellationToken cancellationToken = default)
+        => Task.WhenAll(_serverRegistry.CurrentSnapshot.Nodes.Where(node => node.IsHttps).Select(async node =>
+        {
+            var result = await QueryAsync(node.Address, "api/skipSegments/0000", string.Empty, string.Empty, true, cancellationToken)
+                .ConfigureAwait(false);
+            var available = result.HasValue && !result.Value.IsCorrupt;
+            ReportHealth(node.Address, available);
+            return (node.Address.Host, available);
+        }));
+
     private async Task<IReadOnlyList<SponsorBlockSegment>> RequestSegmentsAsync(
         string bvid,
         string cid,
+        SponsorServerOptions options,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        var options = _optionsProvider?.Invoke() ?? new SponsorServerOptions(null, false);
+        var automatic = string.IsNullOrWhiteSpace(options.CustomServerAddress);
         var candidates = _serverRegistry.GetReadCandidates(options.CustomServerAddress, options.AllowHttpMirrorFallback);
-        if (candidates.Count == 0)
-        {
-            return Array.Empty<SponsorBlockSegment>();
-        }
-
-        var isOfficialMode = string.IsNullOrWhiteSpace(options.CustomServerAddress);
-        var attemptedHttps = 0;
-        var anyHttpsSucceeded = false;
-        var relativePath = $"api/skipSegments?videoID={Uri.EscapeDataString(bvid)}&cid={Uri.EscapeDataString(cid)}";
-
         foreach (var candidate in candidates)
         {
-            var isHttps = string.Equals(candidate.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
-            if (isHttps)
+            cancellationToken.ThrowIfCancellationRequested();
+            var hashed = automatic || SponsorServerRegistry.IsCommunityServer(candidate);
+            var path = candidate.AbsolutePath.EndsWith("/api/", StringComparison.OrdinalIgnoreCase) ? "skipSegments" : "api/skipSegments";
+            path += hashed
+                ? "/" + Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(bvid)).AsSpan(0, 2))
+                : $"?videoID={Uri.EscapeDataString(bvid)}&cid={Uri.EscapeDataString(cid)}";
+
+            var result = await QueryAsync(candidate, path, bvid, cid, hashed, cancellationToken).ConfigureAwait(false);
+            if (automatic)
             {
-                attemptedHttps++;
+                ReportHealth(candidate, result is not { IsCorrupt: true });
             }
 
-            try
+            if (result is null)
             {
-                using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                timeoutSource.CancelAfter(_requestTimeout);
+                return [];
+            }
 
-                var url = new Uri(candidate, relativePath);
-                using var response = await _httpClient
-                    .GetAsync(url, HttpCompletionOption.ResponseHeadersRead, timeoutSource.Token)
-                    .ConfigureAwait(false);
-
-                if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.NoContent)
-                {
-                    // 节点存活且明确无数据，视为成功应答，不再尝试后续节点.
-                    ReportNodeSucceeded(isOfficialMode, candidate, isHttps, ref anyHttpsSucceeded);
-                    ScheduleAutoServerRefresh(isOfficialMode, attemptedHttps, anyHttpsSucceeded);
-                    return Array.Empty<SponsorBlockSegment>();
-                }
-
-                if (!response.IsSuccessStatusCode)
-                {
-                    var statusCode = (int)response.StatusCode;
-                    if (statusCode >= 500 || statusCode is 408 or 429)
-                    {
-                        ReportNodeFailed(isOfficialMode, candidate);
-                        continue;
-                    }
-
-                    ScheduleAutoServerRefresh(isOfficialMode, attemptedHttps, anyHttpsSucceeded);
-                    return Array.Empty<SponsorBlockSegment>();
-                }
-
-                var json = await response.Content.ReadAsStringAsync(timeoutSource.Token).ConfigureAwait(false);
-                var parsed = SponsorBlockSegmentParser.ParseWithStatus(json, cid);
-                if (parsed.IsCorrupt)
-                {
-                    // 200 但返回坏数据：与 5xx/超时的节点故障同质，冷却并切换下一节点，
-                    // 否则受污染/损坏的节点响应会被永久当作「该视频无片段」（#279）.
-                    ReportNodeFailed(isOfficialMode, candidate);
-                    continue;
-                }
-
-                var segments = parsed.Segments;
-                ReportNodeSucceeded(isOfficialMode, candidate, isHttps, ref anyHttpsSucceeded);
-
-                // 只缓存有片段的结果，避免把「暂无数据」长期锁住.
+            if (!result.Value.IsCorrupt)
+            {
+                var segments = result.Value.Segments;
                 if (segments.Count > 0)
                 {
-                    _cache.Set(bvid, cid, segments, now);
+                    _cache.Set(bvid, cid, segments, now, options.CustomServerAddress);
                 }
 
-                ScheduleAutoServerRefresh(isOfficialMode, attemptedHttps, anyHttpsSucceeded);
                 return segments;
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                // 调用方主动取消（切换视频等）：不属于节点故障，不冷却、不切换，直接放弃.
-                return Array.Empty<SponsorBlockSegment>();
-            }
-            catch (OperationCanceledException)
-            {
-                // 单节点请求超时：冷却该节点并尝试下一节点.
-                ReportNodeFailed(isOfficialMode, candidate);
-            }
-            catch (Exception ex) when (ex is HttpRequestException or IOException)
-            {
-                // 传输层故障：冷却该节点并尝试下一节点.
-                ReportNodeFailed(isOfficialMode, candidate);
-            }
         }
 
-        ScheduleAutoServerRefresh(isOfficialMode, attemptedHttps, anyHttpsSucceeded);
-        return Array.Empty<SponsorBlockSegment>();
+        return [];
     }
 
-    private void ReportNodeSucceeded(bool isOfficialMode, Uri candidate, bool isHttps, ref bool anyHttpsSucceeded)
+    // null 表示请求被拒绝或无数据，不再切换节点；传输失败和损坏响应允许重试备用节点。
+    private async Task<SponsorBlockParseResult?> QueryAsync(
+        Uri server, string path, string bvid, string cid, bool hashed, CancellationToken cancellationToken)
     {
-        if (isHttps)
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(_requestTimeout);
+        try
         {
-            anyHttpsSucceeded = true;
-        }
+            using var response = await _httpClient.GetAsync(new Uri(server, path), timeout.Token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                return (int)response.StatusCode is >= 500 or 408 or 429 or < 400
+                    ? SponsorBlockParseResult.Corrupt()
+                    : null;
+            }
 
-        if (isOfficialMode)
+            if (response.StatusCode == HttpStatusCode.NoContent)
+            {
+                return null;
+            }
+
+            var json = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
+            return hashed
+                ? SponsorBlockSegmentParser.ParseBucket(json, bvid, cid)
+                : SponsorBlockSegmentParser.ParseWithStatus(json, cid);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            _serverRegistry.MarkNodeSucceeded(candidate);
+            return SponsorBlockParseResult.Corrupt();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException)
+        {
+            return SponsorBlockParseResult.Corrupt();
         }
     }
 
-    private void ReportNodeFailed(bool isOfficialMode, Uri candidate)
+    private void ReportHealth(Uri server, bool available)
     {
-        if (isOfficialMode)
+        if (available)
         {
-            _serverRegistry.MarkNodeFailed(candidate);
+            _serverRegistry.MarkNodeSucceeded(server);
         }
-    }
-
-    /// <summary>
-    /// 官方模式下按需调度后台 OTA 清单刷新：刷新频率由注册表的 24h/6h 闸门控制，
-    /// 这里只负责在每次请求后给出触发机会。全部 HTTPS 节点失联时允许快照兜底.
-    /// </summary>
-    private void ScheduleAutoServerRefresh(bool isOfficialMode, int attemptedHttps, bool anyHttpsSucceeded)
-    {
-        if (!_enableAutoServerRefresh || !isOfficialMode || attemptedHttps == 0)
+        else
         {
-            return;
+            _serverRegistry.MarkNodeFailed(server);
         }
-
-        _serverRegistry.TryScheduleAutoRefresh(_httpClient, allHttpsFailed: !anyHttpsSucceeded);
     }
 }

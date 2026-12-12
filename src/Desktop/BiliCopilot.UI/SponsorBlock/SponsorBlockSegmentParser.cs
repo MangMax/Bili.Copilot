@@ -9,6 +9,26 @@ namespace BiliCopilot.UI.SponsorBlock;
 /// </summary>
 public static class SponsorBlockSegmentParser
 {
+    // 同一哈希前缀会命中多个视频。社区响应必须同时匹配 BV 号和分 P，不能套用旧接口的缺省 cid 规则。
+    internal static SponsorBlockParseResult ParseBucket(string json, string bvid, string cid)
+    {
+        try
+        {
+            var groups = JsonSerializer.Deserialize(json, SponsorBlockJsonContext.Default.ListSponsorBlockVideoGroup);
+            if (groups is null || groups.Any(group => group?.Segments is null || string.IsNullOrWhiteSpace(group.VideoID)))
+            {
+                return SponsorBlockParseResult.Corrupt();
+            }
+
+            var matches = groups.Where(group => group.VideoID == bvid).SelectMany(group => group.Segments);
+            return SponsorBlockParseResult.Success(CollectSegments(matches, cid, requireCid: true));
+        }
+        catch (JsonException)
+        {
+            return SponsorBlockParseResult.Corrupt();
+        }
+    }
+
     /// <summary>
     /// 解析接口返回的平铺片段数组，并区分「无数据」与「坏数据」.
     /// </summary>
@@ -51,9 +71,9 @@ public static class SponsorBlockSegmentParser
     public static IReadOnlyList<SponsorBlockSegment> Parse(string? json, string? expectedCid = null)
         => ParseWithStatus(json, expectedCid).Segments;
 
-    private static IReadOnlyList<SponsorBlockSegment> CollectSegments(List<SponsorBlockSegmentDto> items, string? expectedCid)
+    private static IReadOnlyList<SponsorBlockSegment> CollectSegments(IEnumerable<SponsorBlockSegmentDto> items, string? expectedCid, bool requireCid = false)
     {
-        var segments = new List<SponsorBlockSegment>(items.Count);
+        var segments = new List<SponsorBlockSegment>();
         foreach (var item in items)
         {
             if (item?.Segment is not { Length: >= 2 } range)
@@ -65,7 +85,7 @@ public static class SponsorBlockSegmentParser
             var end = range[1];
             if (!SponsorBlockSegment.IsValidRange(start, end)
                 || !IsSupportedActionType(item.ActionType)
-                || !MatchesCid(item.Cid, expectedCid))
+                || !MatchesCid(item.Cid, expectedCid, requireCid))
             {
                 continue;
             }
@@ -107,11 +127,11 @@ public static class SponsorBlockSegmentParser
         };
     }
 
-    private static bool MatchesCid(JsonElement? cid, string? expectedCid)
+    private static bool MatchesCid(JsonElement? cid, string? expectedCid, bool requireCid)
     {
         if (string.IsNullOrWhiteSpace(expectedCid) || cid is null)
         {
-            return true;
+            return !requireCid;
         }
 
         var value = cid.Value.ValueKind switch
@@ -121,7 +141,7 @@ public static class SponsorBlockSegmentParser
             _ => null,
         };
 
-        return string.IsNullOrEmpty(value)
+        return (!requireCid && string.IsNullOrEmpty(value))
             || string.Equals(value, expectedCid, StringComparison.Ordinal);
     }
 }

@@ -104,6 +104,7 @@
                 Command="{x:Bind ViewModel.CopyAnswerCommand, Mode=OneWay}"
                 IsEnabled="{x:Bind ViewModel.IsGenerating, Mode=OneWay, Converter={StaticResource ObjectToBoolReverseConverter}}"
                 Style="{StaticResource IconButtonStyle}"
+                AutomationProperties.Name="{ext:Locale Name=CopyAnswer}"
                 ToolTipService.ToolTip="{ext:Locale Name=CopyAnswer}">
                 <FontIcon
                     FontFamily="{StaticResource BiliIconsFontFamily}"
@@ -117,6 +118,7 @@
                 Command="{x:Bind ViewModel.DiscardCommand, Mode=OneWay}"
                 IsEnabled="{x:Bind ViewModel.IsGenerating, Mode=OneWay, Converter={StaticResource ObjectToBoolReverseConverter}}"
                 Style="{StaticResource IconButtonStyle}"
+                AutomationProperties.Name="{ext:Locale Name=DiscardAnswer}"
                 ToolTipService.ToolTip="{ext:Locale Name=DiscardAnswer}">
                 <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Glyph="{StaticResource IconEraser}" />
             </Button>
@@ -126,6 +128,7 @@
                 Command="{x:Bind ViewModel.RegenerateCommand, Mode=OneWay}"
                 IsEnabled="{x:Bind ViewModel.IsGenerating, Mode=OneWay, Converter={StaticResource ObjectToBoolReverseConverter}}"
                 Style="{StaticResource IconButtonStyle}"
+                AutomationProperties.Name="{ext:Locale Name=Regenerate}"
                 ToolTipService.ToolTip="{ext:Locale Name=Regenerate}">
                 <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Glyph="{StaticResource IconArrowSync}" />
             </Button>

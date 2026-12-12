@@ -38,6 +38,7 @@
                     Grid.Column="1"
                     VerticalAlignment="Center"
                     Style="{StaticResource SmallIconButtonStyle}"
+                    AutomationProperties.Name="{ext:Locale Name=Tip}"
                     ToolTipService.ToolTip="{ext:Locale Name=Tip}">
                     <Button.Flyout>
                         <Flyout>

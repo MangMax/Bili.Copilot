@@ -34,7 +34,12 @@
             Height="1"
             HorizontalAlignment="Stretch"
             Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
-        <pgc:CinemaSideHeader Margin="0,0,-6,0" Visibility="{x:Bind ViewModel.IsNavColumnManualHide, Mode=OneWay, Converter={StaticResource BoolToVisibilityReverseConverter}}" />
+        <pgc:PgcSideHeader
+            Margin="0,0,-6,0"
+            Sections="{x:Bind local:CinemaPage.GetHeaderSections(ViewModel.Sections), Mode=OneWay}"
+            SelectSectionCommand="{x:Bind ViewModel.SelectSectionCommand}"
+            SelectedSection="{x:Bind ViewModel.SelectedSection, Mode=OneWay}"
+            Visibility="{x:Bind ViewModel.IsNavColumnManualHide, Mode=OneWay, Converter={StaticResource BoolToVisibilityReverseConverter}}" />
         <pgc:EntertainmentIndexSideControl
             Grid.Row="2"
             Margin="0,0,-6,0"

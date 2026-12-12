@@ -221,13 +221,7 @@ internal static class GlobalDependencies
     public static IKernelBuilder AddSponsorBlockService(this IKernelBuilder builder)
     {
         // 使用工厂注册，避免 DI 尝试注入可选参数中的 HttpClient.
-        // 节点注册表带磁盘缓存、全应用共享；服务器选项每次请求时从本地设置读取，
-        // 用户在设置页的修改对后续请求立即生效，无需重启.
-        builder.Services.AddSingleton(_ => SponsorServerSettings.CreateRegistry());
-        builder.Services.AddSingleton(services => new SponsorBlockService(
-            serverRegistry: services.GetRequiredService<SponsorServerRegistry>(),
-            optionsProvider: SponsorServerSettings.ReadOptions,
-            enableAutoServerRefresh: true));
+        builder.Services.AddSingleton(_ => new SponsorBlockService(optionsProvider: SponsorServerSettings.ReadOptions));
         return builder;
     }
 

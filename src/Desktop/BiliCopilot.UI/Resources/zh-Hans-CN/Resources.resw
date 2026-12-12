@@ -1087,6 +1087,14 @@
   <data name="NativeSignInRegion" xml:space="preserve"><value>国家或地区</value></data>
   <data name="NativeSignInPhone" xml:space="preserve"><value>手机号</value></data>
   <data name="NativeSignInCode" xml:space="preserve"><value>短信验证码</value></data>
+  <data name="NativeSignInMainlandChina" xml:space="preserve"><value>中国大陆</value></data>
+  <data name="NativeSignInMissingCredentials" xml:space="preserve"><value>请输入账号和密码。</value></data>
+  <data name="NativeSignInCodeCooldown" xml:space="preserve"><value>验证码已发送，请等 60 秒后再试。</value></data>
+  <data name="NativeSignInCodeSent" xml:space="preserve"><value>验证码已发送。</value></data>
+  <data name="NativeSignInCodeRequired" xml:space="preserve"><value>请先为当前手机号获取验证码。</value></data>
+  <data name="NativeSignInInvalidCode" xml:space="preserve"><value>请输入六位短信验证码。</value></data>
+  <data name="NativeSignInInvalidPhone" xml:space="preserve"><value>请选择国家或地区并输入有效的手机号。</value></data>
+  <data name="NativeSignInCaptchaLoadFailed" xml:space="preserve"><value>安全验证加载失败，请重试或使用网页登录。</value></data>
   <data name="NativeSignInCaptcha" xml:space="preserve"><value>完成安全验证</value></data>
   <data name="AddBiliAccount" xml:space="preserve"><value>添加账户</value></data>
   <data name="BiliAccountAdded" xml:space="preserve"><value>账户已添加，可在头像菜单中切换。</value></data>
@@ -3333,7 +3341,7 @@
     <value>空降助手</value>
   </data>
   <data name="SponsorBlockDescription" xml:space="preserve">
-    <value>按片段类别自动跳过、静音或显示跳过提示（数据来自 SponsorBlock，仅发送 BV 号与分P ID）</value>
+    <value>按片段类别自动跳过、静音或提示。默认向社区节点发送 BV 号哈希的前四位，在本机匹配分 P。</value>
   </data>
   <data name="SponsorBlockSkippedTemplate" xml:space="preserve">
     <value>已跳过：{0}</value>
@@ -3410,20 +3418,14 @@
   <data name="SponsorBlockMarkerVisibleDescription" xml:space="preserve">
     <value>关闭后进度条上不再绘制片段色块，跳过、静音与跳过按钮不受影响</value>
   </data>
-  <data name="SponsorBlockHttpMirror" xml:space="preserve">
-    <value>允许只读回退官方 HTTP 镜像</value>
-  </data>
-  <data name="SponsorBlockHttpMirrorDescription" xml:space="preserve">
-    <value>当官方 HTTPS 节点全部不可用时，允许回退到官方明文 HTTP 镜像只读查询片段；写入操作在任何情况下都不会经过明文节点</value>
-  </data>
   <data name="SponsorBlockCustomServer" xml:space="preserve">
     <value>自定义服务器地址</value>
   </data>
   <data name="SponsorBlockCustomServerDescription" xml:space="preserve">
-    <value>留空即自动使用官方节点并按需故障切换；如需使用自建或第三方镜像，可填写完整的 http:// 或 https:// 地址</value>
+    <value>留空使用社区节点。旧版自定义接口会收到 BV 号和分 P ID，请使用可信的 HTTPS 地址。</value>
   </data>
   <data name="SponsorBlockCustomServerPlaceholder" xml:space="preserve">
-    <value>默认自动（https://bsbsb.top）</value>
+    <value>https://example.com</value>
   </data>
   <data name="SponsorBlockApplyCustomServer" xml:space="preserve">
     <value>应用</value>
@@ -3432,31 +3434,31 @@
     <value>恢复默认</value>
   </data>
   <data name="SponsorBlockServerNodes" xml:space="preserve">
-    <value>服务器节点与动态更新</value>
+    <value>服务器状态</value>
   </data>
-  <data name="SponsorBlockRefreshServerList" xml:space="preserve">
-    <value>更新节点清单</value>
+  <data name="SponsorBlockCheckServers" xml:space="preserve">
+    <value>检测节点</value>
   </data>
-  <data name="SponsorBlockServerRefreshing" xml:space="preserve">
-    <value>正在检查最新官方服务器清单…</value>
+  <data name="SponsorBlockChecking" xml:space="preserve">
+    <value>正在检测社区节点…</value>
   </data>
-  <data name="SponsorBlockServerStatusAuto" xml:space="preserve">
-    <value>自动（官方清单 v{0}）：{1}</value>
+  <data name="SponsorBlockServerAvailable" xml:space="preserve">
+    <value>可用</value>
   </data>
-  <data name="SponsorBlockServerStatusMirrorSuffix" xml:space="preserve">
-    <value>（仅只读兜底）</value>
+  <data name="SponsorBlockServerUnavailable" xml:space="preserve">
+    <value>不可用</value>
   </data>
-  <data name="SponsorBlockServerStatusCooledSuffix" xml:space="preserve">
-    <value>（冷却中）</value>
+  <data name="SponsorBlockServerRetiredAddress" xml:space="preserve">
+    <value>这个地址属于已停服的官方节点，请更换地址。</value>
   </data>
-  <data name="SponsorBlockServerStatusCustomHttps" xml:space="preserve">
-    <value>自定义节点（HTTPS）：{0}</value>
+  <data name="SponsorBlockCommunityServers" xml:space="preserve">
+    <value>社区节点（自动切换）　{0} → {1}</value>
   </data>
-  <data name="SponsorBlockServerStatusCustomHttp" xml:space="preserve">
-    <value>自定义节点（明文 HTTP）：{0}</value>
+  <data name="SponsorBlockServerStatusCustom" xml:space="preserve">
+    <value>当前使用自定义服务器 {0}</value>
   </data>
   <data name="SponsorBlockCustomServerInvalid" xml:space="preserve">
-    <value>地址格式无效：请输入完整的 http:// 或 https:// 服务器地址（不含参数和账号信息），或留空恢复默认。</value>
+    <value>请输入完整的 HTTP 或 HTTPS 地址，不能包含账号信息、查询参数或片段。</value>
   </data>
   <data name="SponsorBlockCustomServerAppliedHttps" xml:space="preserve">
     <value>已切换到自定义 HTTPS 服务器。</value>
@@ -3465,25 +3467,7 @@
     <value>已切换到自定义明文 HTTP 服务器，请注意该服务器能看到你的查询内容。</value>
   </data>
   <data name="SponsorBlockCustomServerRestored" xml:space="preserve">
-    <value>已恢复自动使用官方节点。</value>
-  </data>
-  <data name="SponsorBlockServerListUpdatedTemplate" xml:space="preserve">
-    <value>已更新官方节点清单至 v{0}（来源：{1}）。</value>
-  </data>
-  <data name="SponsorBlockServerListUpToDateTemplate" xml:space="preserve">
-    <value>当前已是最新官方节点清单（v{0}，来源：{1}）。</value>
-  </data>
-  <data name="SponsorBlockServerListRateLimited" xml:space="preserve">
-    <value>刚刚检查过清单，请稍后再试。</value>
-  </data>
-  <data name="SponsorBlockServerListUnreachable" xml:space="preserve">
-    <value>暂时无法获取服务器清单，请稍后重试。</value>
-  </data>
-  <data name="SponsorBlockServerSourceOfficial" xml:space="preserve">
-    <value>官方 OTA</value>
-  </data>
-  <data name="SponsorBlockServerSourceSnapshot" xml:space="preserve">
-    <value>上游仓库快照</value>
+    <value>已恢复自动使用社区节点。</value>
   </data>
   <data name="Advanced" xml:space="preserve">
     <value>高级</value>

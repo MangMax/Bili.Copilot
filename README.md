@@ -40,6 +40,11 @@ git clone --recurse-submodules https://github.com/MangMax/Bili.Copilot.git
 
 两者包身份不同，可与原项目发布的包同时安装、互不覆盖。
 
+## 测试与文档
+
+- [单元测试工作流](.github/workflows/run-unit-tests.yml)列出了各项目的测试命令。[搜索恢复测试](tests/BiliCopilot.UI.Tests/SEARCH-RECOVERY-INVESTIGATION.md)需要单独编译。
+- 在仓库根目录运行 `npm ci`，然后用 `npm run docs:dev` 预览文档或用 `npm run docs:build` 构建静态站点。
+
 ## 许可
 
 [GPL-3.0](LICENSE)，与原项目一致。

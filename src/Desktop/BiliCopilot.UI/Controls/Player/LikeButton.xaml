@@ -25,6 +25,7 @@
                 Command="{x:Bind Command, Mode=OneWay}"
                 CornerRadius="24"
                 IsChecked="{x:Bind IsLiked, Mode=OneWay}"
+                AutomationProperties.Name="{ext:Locale Name=Like}"
                 ToolTipService.ToolTip="{ext:Locale Name=Like}">
                 <FontIcon
                     FontFamily="{StaticResource BiliIconsFontFamily}"

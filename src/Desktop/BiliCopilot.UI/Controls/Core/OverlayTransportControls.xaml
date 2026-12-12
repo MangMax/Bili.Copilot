@@ -673,6 +673,7 @@
                         Margin="0,0,8,0"
                         VerticalAlignment="Center"
                         Style="{StaticResource BasicPlayerIconButtonStyle}"
+                        AutomationProperties.Name="{ext:Locale Name=CurrentVolume}"
                         ToolTipService.ToolTip="{ext:Locale Name=CurrentVolume}"
                         Visibility="Collapsed">
                         <Button.Flyout>
@@ -1336,6 +1337,7 @@
                         Margin="0,0,8,0"
                         VerticalAlignment="Center"
                         Style="{StaticResource BasicPlayerIconButtonStyle}"
+                        AutomationProperties.Name="{ext:Locale Name=MoreOptions}"
                         ToolTipService.ToolTip="{ext:Locale Name=MoreOptions}"
                         Visibility="Collapsed">
                         <Button.Flyout>

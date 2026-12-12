@@ -3,6 +3,7 @@
 using System.Net;
 using System.Text;
 using BiliCopilot.UI.SponsorBlock;
+using static BiliCopilot.UI.Tests.SponsorTestData;
 
 namespace BiliCopilot.UI.Tests;
 
@@ -10,7 +11,7 @@ public class SponsorServerRegistryTests
 {
     private static readonly Uri Primary = new(SponsorServerRegistry.DefaultPrimaryUrl);
     private static readonly Uri Alias = new(SponsorServerRegistry.OfficialAliasUrl);
-    private static readonly Uri HttpMirror = new(SponsorServerRegistry.OfficialHttpMirrorUrl);
+    private static readonly Uri HttpMirror = new("http://mirror.example/");
 
     // ---------- 地址规范化 ----------
 
@@ -87,7 +88,10 @@ public class SponsorServerRegistryTests
     [InlineData("https://www.bsbsb.top")]    // 旧版 www 主域（无尾斜杠）
     [InlineData("https://bsbsb.top")]        // 当前主域（无尾斜杠）
     [InlineData("https://bsbsb.top/")]       // 当前主域
-    public void Migration_OfficialPrimary_FoldsIntoAutoMode(string persisted)
+    [InlineData("https://BSBSB.CC/")]
+    [InlineData("http://103.236.70.57:9876/")]
+    [InlineData("https://bsbsb.top./api/")]
+    public void Migration_RetiredServer_ClearsOldAddress(string persisted)
     {
         var migration = SponsorServerRegistry.ResolvePersistedCustomServer(persisted);
         Assert.Null(migration.EffectiveAddress);
@@ -129,6 +133,7 @@ public class SponsorServerRegistryTests
         var registry = new SponsorServerRegistry();
         var candidates = registry.GetReadCandidates(null, allowHttpMirrorFallback: false);
         Assert.Equal([Primary, Alias], candidates);
+        Assert.Equal([Primary, Alias], registry.GetReadCandidates(null, allowHttpMirrorFallback: true));
         Assert.DoesNotContain(candidates, uri => uri.Scheme == Uri.UriSchemeHttp);
     }
 
@@ -136,6 +141,7 @@ public class SponsorServerRegistryTests
     public void ReadCandidates_MirrorEnabled_AppendsHttpMirrorAfterHttps()
     {
         var registry = new SponsorServerRegistry();
+        Assert.True(registry.TryApplySnapshot(CreateSnapshot(2, Primary.AbsoluteUri, Alias.AbsoluteUri, HttpMirror.AbsoluteUri)));
         var candidates = registry.GetReadCandidates(null, allowHttpMirrorFallback: true);
         Assert.Equal([Primary, Alias, HttpMirror], candidates);
     }
@@ -156,6 +162,7 @@ public class SponsorServerRegistryTests
     public void ReadCandidates_AllHttpsCooled_MirrorStillLast()
     {
         var registry = new SponsorServerRegistry();
+        Assert.True(registry.TryApplySnapshot(CreateSnapshot(2, Primary.AbsoluteUri, Alias.AbsoluteUri, HttpMirror.AbsoluteUri)));
         registry.MarkNodeFailed(Primary);
         registry.MarkNodeFailed(Alias);
 
@@ -228,6 +235,7 @@ public class SponsorServerRegistryTests
         // 最恶劣场景：全部 HTTPS 节点冷却，且用户开启了 HTTP 镜像只读回退。
         // 写入目标仍必须是 HTTPS 节点（哪怕在冷却中），绝不落到明文镜像.
         var registry = new SponsorServerRegistry();
+        Assert.True(registry.TryApplySnapshot(CreateSnapshot(2, Primary.AbsoluteUri, Alias.AbsoluteUri, HttpMirror.AbsoluteUri)));
         registry.MarkNodeFailed(Primary);
         registry.MarkNodeFailed(Alias);
         registry.MarkNodeFailed(HttpMirror);
@@ -413,8 +421,8 @@ public class SponsorServerRegistryTests
         var payload = """
             {"version":9,"nodes":[{"id":"n1","address":"https://n1.example.com","kind":"primary"}]}
             """;
-        var handler = new RoutingHandler((uri, _) =>
-            uri.AbsolutePath == "/api/ota"
+        var handler = new RecordingHandler((request, _) =>
+            request.RequestUri!.AbsolutePath == "/api/ota"
                 ? Task.FromResult(JsonResponse(payload))
                 : Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)));
         using var client = new HttpClient(handler);
@@ -436,8 +444,8 @@ public class SponsorServerRegistryTests
         var payload = """
             {"version":6,"nodes":[{"id":"n1","address":"https://n1.example.com","kind":"primary"}]}
             """;
-        var handler = new RoutingHandler((uri, _) =>
-            uri.Host == "cdn.jsdelivr.net"
+        var handler = new RecordingHandler((request, _) =>
+            request.RequestUri!.Host == "cdn.jsdelivr.net"
                 ? Task.FromResult(JsonResponse(payload))
                 : Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)));
         using var client = new HttpClient(handler);
@@ -454,7 +462,7 @@ public class SponsorServerRegistryTests
     [Fact]
     public async Task RefreshFromOta_AllUnreachable_ReportsUnreachable()
     {
-        var handler = new RoutingHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)));
+        var handler = new RecordingHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)));
         using var client = new HttpClient(handler);
         var registry = new SponsorServerRegistry();
 
@@ -469,7 +477,7 @@ public class SponsorServerRegistryTests
     public async Task RefreshFromOta_ManualRateLimited_Within15Seconds()
     {
         var clock = new FakeTimeProvider();
-        var handler = new RoutingHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)));
+        var handler = new RecordingHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)));
         using var client = new HttpClient(handler);
         var registry = new SponsorServerRegistry(clock);
 
@@ -490,8 +498,8 @@ public class SponsorServerRegistryTests
         var payload = """
             {"version":9,"nodes":[{"id":"n1","address":"https://n1.example.com","kind":"primary"}]}
             """;
-        var handler = new RoutingHandler((uri, _) =>
-            uri.AbsolutePath == "/api/ota"
+        var handler = new RecordingHandler((request, _) =>
+            request.RequestUri!.AbsolutePath == "/api/ota"
                 ? Task.FromResult(JsonResponse(payload))
                 : Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)));
         using var client = new HttpClient(handler);
@@ -515,7 +523,7 @@ public class SponsorServerRegistryTests
     public async Task AutoRefreshThrottling_FailureBackoffSixHours()
     {
         var clock = new FakeTimeProvider();
-        var handler = new RoutingHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)));
+        var handler = new RecordingHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)));
         using var client = new HttpClient(handler);
         var registry = new SponsorServerRegistry(clock);
 
@@ -532,31 +540,4 @@ public class SponsorServerRegistryTests
     private static SponsorServerSnapshot CreateSnapshot(int version, params string[] addresses)
         => new(version, [.. addresses.Select((address, index) =>
             new SponsorServerNode($"node-{index}", new Uri(address), "primary"))]);
-
-    private static HttpResponseMessage JsonResponse(string content)
-        => new(HttpStatusCode.OK)
-        {
-            Content = new StringContent(content, Encoding.UTF8, "application/json"),
-        };
-
-    private sealed class FakeTimeProvider : TimeProvider
-    {
-        private DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-
-        public override DateTimeOffset GetUtcNow() => _now;
-
-        public void Advance(TimeSpan span) => _now += span;
-    }
-
-    private sealed class RoutingHandler(Func<Uri, CancellationToken, Task<HttpResponseMessage>> handler)
-        : HttpMessageHandler
-    {
-        public List<Uri> RequestedUris { get; } = [];
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            RequestedUris.Add(request.RequestUri!);
-            return handler(request.RequestUri!, cancellationToken);
-        }
-    }
 }

@@ -9,6 +9,7 @@ namespace BiliCopilot.UI.SponsorBlock;
 /// </summary>
 [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
 [JsonSerializable(typeof(List<SponsorBlockSegmentDto>))]
+[JsonSerializable(typeof(List<SponsorBlockVideoGroup>))]
 internal sealed partial class SponsorBlockJsonContext : JsonSerializerContext
 {
 }

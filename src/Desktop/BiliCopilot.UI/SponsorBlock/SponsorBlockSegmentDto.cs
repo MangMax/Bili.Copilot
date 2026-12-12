@@ -25,3 +25,5 @@ internal sealed class SponsorBlockSegmentDto
     [JsonPropertyName("cid")]
     public JsonElement? Cid { get; set; }
 }
+
+internal sealed record SponsorBlockVideoGroup(string VideoID, List<SponsorBlockSegmentDto> Segments);

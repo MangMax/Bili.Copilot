@@ -83,6 +83,7 @@
             HorizontalAlignment="Left"
             VerticalAlignment="Top"
             Style="{StaticResource SmallIconButtonStyle}"
+            AutomationProperties.Name="{ext:Locale Name=Emote}"
             ToolTipService.ToolTip="{ext:Locale Name=Emote}">
             <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Glyph="{StaticResource IconEmoji}" />
             <Button.Flyout>

@@ -28,6 +28,7 @@
                 CornerRadius="24"
                 IsChecked="{x:Bind IsFavorited, Mode=OneWay}"
                 IsEnabled="True"
+                AutomationProperties.Name="{ext:Locale Name=Favorite}"
                 ToolTipService.ToolTip="{ext:Locale Name=Favorite}"
                 Unchecked="OnUnchecked">
                 <FontIcon

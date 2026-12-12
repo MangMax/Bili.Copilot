@@ -95,11 +95,11 @@ public class UpdateSourcePolicyTests
         => Assert.Empty(UpdateSourcePolicy.BuildCandidates("  ", ["https://a.example"]));
 
     [Fact]
-    public void Select_PrefersRememberedSourceWhenStillAvailable()
+    public void Select_PrefersRememberedOnlyWhenEquallyFast()
     {
         var probes = new[]
         {
-            new UpdateSourceProbe("slow", Succeeded: true, ElapsedMs: 900, SupportsRange: true, TotalBytes: 10),
+            new UpdateSourceProbe("other", Succeeded: true, ElapsedMs: 3000, SupportsRange: true, TotalBytes: 10),
             new UpdateSourceProbe("remembered", Succeeded: true, ElapsedMs: 3000, SupportsRange: true, TotalBytes: 10),
         };
 
@@ -157,7 +157,7 @@ public class UpdateSourcePolicyTests
             UpdateSourcePolicy.Select([new UpdateSourceProbe("only", true, 10, true, 5)], null));
 
     [Fact]
-    public void GetDownloadOrder_RetriesOtherSourcesAfterRememberedSource()
+    public void GetDownloadOrder_FasterSourceBeatsSlowRememberedSource()
     {
         var probes = new UpdateSourceProbe[]
         {
@@ -166,7 +166,7 @@ public class UpdateSourcePolicyTests
             new("https://remembered.example/" + Url, true, 50, true, 100),
         };
 
-        Assert.Equal([probes[2].Url, probes[1].Url, Url], UpdateSourcePolicy.GetDownloadOrder(probes, probes[2].Url, Url));
+        Assert.Equal([probes[1].Url, probes[2].Url, Url], UpdateSourcePolicy.GetDownloadOrder(probes, probes[2].Url, Url));
     }
 
     [Fact]
@@ -195,4 +195,24 @@ public class UpdateSourcePolicyTests
 
         Assert.Equal([Url, mirror], UpdateSourcePolicy.GetDownloadOrder(probes, mirror, Url));
     }
+
+    [Theory]
+    [InlineData(1, true, "fast")]
+    [InlineData(90, true, "partial")]
+    [InlineData(90, false, "fast")]
+    [InlineData(101, true, "fast")]
+    public void ResumableBytesCountOnlyWhenTheyReduceRemainingTime(int existing, bool supportsRange, string first)
+    {
+        UpdateSourceProbe[] probes = [new("fast", true, 100, true, 100), new("partial", true, 500, supportsRange, 100)];
+        var order = UpdateSourcePolicy.GetDownloadOrder(probes, null, null, url => url == "partial" ? existing : 0);
+        Assert.Equal(first, order[0]);
+    }
+
+    [Theory]
+    [InlineData(9, 0, 1000, false)]
+    [InlineData(10, 0, 1000, true)]
+    [InlineData(10, 0, 1500000, false)]
+    [InlineData(10, 10000000, 10000100, false)]
+    public void SlowStartDoesNotDiscardSignificantProgress(int seconds, long existing, long written, bool expected)
+        => Assert.Equal(expected, UpdateSourcePolicy.ShouldSwitchSource(TimeSpan.FromSeconds(seconds), existing, written, 100000000));
 }

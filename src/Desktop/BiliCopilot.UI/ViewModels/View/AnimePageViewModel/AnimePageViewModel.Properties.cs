@@ -20,9 +20,4 @@ public sealed partial class AnimePageViewModel
 
     [ObservableProperty]
     public partial IPgcSectionDetailViewModel? SelectedSection { get; set; }
-
-    /// <summary>
-    /// 区块加载完成.
-    /// </summary>
-    public event EventHandler SectionInitialized;
 }

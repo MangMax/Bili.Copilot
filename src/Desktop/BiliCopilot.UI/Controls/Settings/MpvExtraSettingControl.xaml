@@ -160,6 +160,7 @@
                         <Button
                             Click="OnRemoveCacheDirButtonClick"
                             Style="{StaticResource SmallIconButtonStyle}"
+                            AutomationProperties.Name="{ext:Locale Name=RestoreDefault}"
                             ToolTipService.ToolTip="{ext:Locale Name=RestoreDefault}">
                             <FontIcon
                                 FontFamily="{StaticResource BiliIconsFontFamily}"

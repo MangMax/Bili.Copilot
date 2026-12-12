@@ -2,7 +2,6 @@
 
 using BiliCopilot.UI.Icons;
 using BiliCopilot.UI.Models.Constants;
-using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Items;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
@@ -51,26 +50,6 @@ public sealed partial class EpisodeCardControl : LayoutControlBase<EpisodeItemVi
         _rootCard?.Command = newValue?.PlayCommand;
     }
 
-    private static MenuFlyoutItem CreateOpenInBroswerItem()
-    {
-        return new MenuFlyoutItem()
-        {
-            Text = ResourceToolkit.GetLocalizedString(StringNames.OpenInBrowser),
-            Icon = new FontIcon { FontFamily = IconGlyph.FontFamily, Glyph = IconGlyph.Globe },
-            Tag = nameof(ViewModel.OpenInBroswerCommand),
-        };
-    }
-
-    private static MenuFlyoutItem CreatePinItem()
-    {
-        return new MenuFlyoutItem()
-        {
-            Text = ResourceToolkit.GetLocalizedString(StringNames.FixContent),
-            Icon = new FontIcon { FontFamily = IconGlyph.FontFamily, Glyph = IconGlyph.Pin },
-            Tag = nameof(ViewModel.PinCommand),
-        };
-    }
-
     private void OnContextRequest(object sender, ContextRequestedEventArgs args)
     {
         if (ContextFlyout is null)
@@ -87,8 +66,8 @@ public sealed partial class EpisodeCardControl : LayoutControlBase<EpisodeItemVi
     private void CreateContextFlyout()
     {
         var flyout = new MenuFlyout();
-        flyout.Items.Add(CreateOpenInBroswerItem());
-        flyout.Items.Add(CreatePinItem());
+        flyout.Items.Add(CardTemplate.MenuItem(StringNames.OpenInBrowser, IconGlyph.Globe, nameof(ViewModel.OpenInBroswerCommand)));
+        flyout.Items.Add(CardTemplate.MenuItem(StringNames.FixContent, IconGlyph.Pin, nameof(ViewModel.PinCommand)));
         ContextFlyout = flyout;
     }
 

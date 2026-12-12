@@ -131,6 +131,7 @@
                     VerticalAlignment="Center"
                     Command="{x:Bind ViewModel.MarkReplyTargetCommand, Mode=OneWay}"
                     Style="{StaticResource SmallIconButtonStyle}"
+                    AutomationProperties.Name="{ext:Locale Name=Reply}"
                     ToolTipService.ToolTip="{ext:Locale Name=Reply}"
                     Visibility="{x:Bind IsMoreEnabled, Converter={StaticResource BoolToVisibilityConverter}}">
                     <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="12" Glyph="{StaticResource IconCommentMention}" />

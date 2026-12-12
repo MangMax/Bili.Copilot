@@ -9,18 +9,29 @@ from pathlib import Path
 import re
 
 
-def summarize(path):
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+def decoded_frames(data):
+    """Return (wall seconds, presentation seconds, checksum) for each decoded frame."""
     frames = []
     for event in data["events"]:
         match = re.search(r"pts_time:([0-9.]+).*?checksum:([0-9A-F]+)", event.get("text", ""))
         if match:
             frames.append((event["t"], float(match[1]), match[2]))
+    return frames
+
+
+def video_requests(data):
+    return [r for r in data["requests"] if r.get("path") == "/video.mp4"]
+
+
+def summarize(path):
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    frames = decoded_frames(data)
+    requests = video_requests(data)
     late = [frame for frame in frames if frame[0] >= 18 and frame[1] >= 18]
     audio = [sample["audio-pts"] for sample in data["samples"] if isinstance(sample["audio-pts"], (float, int))]
     last = data["samples"][-1]
     cache = last.get("demuxer-cache-state") or {}
-    tail = [sample for sample in data["samples"] if sample["t"] >= 6]
+    tail = [s["time-pos"] for s in data["samples"] if s["t"] >= 6 and s["time-pos"] is not None]
     return {
         "case": Path(path).parent.name,
         "frame_count": len(frames),
@@ -28,13 +39,13 @@ def summarize(path):
         "last_frame_wall_seconds": frames[-1][0] if frames else None,
         "late_unique_frame_checksums": len({frame[2] for frame in late}),
         "max_audio_pts": max(audio, default=None),
-        "final_eof_reached": data["samples"][-1]["eof-reached"],
+        "final_eof_reached": last["eof-reached"],
         "final_duration": last["duration"],
         "final_cache_end": cache.get("cache-end"),
         "final_pause": last["pause"],
-        "tail_time_pos_span": max((s["time-pos"] for s in tail if s["time-pos"] is not None), default=0) - min((s["time-pos"] for s in tail if s["time-pos"] is not None), default=0),
-        "video_requests": [{k: r[k] for k in ("t", "first", "sent", "truncated")} for r in data["requests"] if r["path"] == "/video.mp4"],
-        "late_video_requests": sum(r["t"] >= 12 for r in data["requests"] if r["path"] == "/video.mp4"),
+        "tail_time_pos_span": max(tail, default=0) - min(tail, default=0),
+        "video_requests": [{k: r[k] for k in ("t", "first", "sent", "truncated")} for r in requests],
+        "late_video_requests": sum(r["t"] >= 12 for r in requests),
         "actions": data["actions"],
     }
 

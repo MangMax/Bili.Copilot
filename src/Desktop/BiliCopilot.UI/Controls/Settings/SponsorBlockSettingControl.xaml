@@ -53,10 +53,6 @@
                         AutomationProperties.AutomationId="SponsorBlockMarkerVisibleToggle"
                         IsOn="{x:Bind ViewModel.IsSponsorBlockMarkerVisible, Mode=TwoWay}" />
                 </base:SettingsCard>
-                <!--
-                    服务器节点状态与手动更新：状态链展示官方清单版本、节点顺序与冷却标记，
-                    反馈文案（地址校验结果、清单刷新结果）为空时整行隐藏.
-                -->
                 <base:SettingsCard
                     HorizontalContentAlignment="Stretch"
                     Header="{ext:Locale Name=SponsorBlockServerNodes}"
@@ -73,17 +69,12 @@
                         </StackPanel>
                     </base:SettingsCard.Description>
                     <Button
-                        VerticalAlignment="Center"
-                        AutomationProperties.AutomationId="SponsorBlockRefreshServerList"
-                        AutomationProperties.Name="{ext:Locale Name=SponsorBlockRefreshServerList}"
-                        Command="{x:Bind ViewModel.RefreshSponsorBlockServerListCommand, Mode=OneWay}"
-                        Content="{ext:Locale Name=SponsorBlockRefreshServerList}"
-                        IsEnabled="{x:Bind ViewModel.CanRefreshSponsorBlockServerList, Mode=OneWay}" />
+                        AutomationProperties.AutomationId="SponsorBlockCheckServers"
+                        AutomationProperties.Name="{ext:Locale Name=SponsorBlockCheckServers}"
+                        Command="{x:Bind ViewModel.CheckSponsorBlockServersCommand}"
+                        Content="{ext:Locale Name=SponsorBlockCheckServers}"
+                        Visibility="{x:Bind ViewModel.IsSponsorBlockCommunityMode, Mode=OneWay}" />
                 </base:SettingsCard>
-                <!--
-                    自定义服务器：输入不即时生效，点击「应用」时校验并持久化，
-                    「恢复默认」清空输入并回到官方节点自动模式.
-                -->
                 <base:SettingsCard
                     Description="{ext:Locale Name=SponsorBlockCustomServerDescription}"
                     Header="{ext:Locale Name=SponsorBlockCustomServer}"
@@ -118,15 +109,6 @@
                             Command="{x:Bind ViewModel.ResetSponsorBlockCustomServerCommand, Mode=OneWay}"
                             Content="{ext:Locale Name=SponsorBlockResetCustomServer}" />
                     </Grid>
-                </base:SettingsCard>
-                <base:SettingsCard
-                    Description="{ext:Locale Name=SponsorBlockHttpMirrorDescription}"
-                    Header="{ext:Locale Name=SponsorBlockHttpMirror}"
-                    Style="{StaticResource DefaultSettingsExpanderItemStyle}">
-                    <ToggleSwitch
-                        AutomationProperties.AutomationId="SponsorBlockHttpMirrorToggle"
-                        AutomationProperties.Name="{ext:Locale Name=SponsorBlockHttpMirror}"
-                        IsOn="{x:Bind ViewModel.AllowSponsorBlockHttpMirror, Mode=TwoWay}" />
                 </base:SettingsCard>
                 <ItemsControl ItemsSource="{x:Bind ViewModel.SponsorBlockCategorySettings, Mode=OneWay}">
                     <ItemsControl.ItemsPanel>

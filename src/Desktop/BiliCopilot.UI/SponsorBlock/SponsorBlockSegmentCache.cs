@@ -3,12 +3,12 @@
 namespace BiliCopilot.UI.SponsorBlock;
 
 /// <summary>
-/// 空降助手片段缓存，以「BV 号 + 分 P cid」为键，避免不同分 P 串用片段.
+/// 空降助手片段缓存，按服务器、BV 号和分 P cid 隔离.
 /// </summary>
 public sealed class SponsorBlockSegmentCache
 {
     private const int DefaultCapacity = 200;
-    private readonly OrderedDictionary<(string Bvid, string Cid), CacheEntry> _entries = new();
+    private readonly OrderedDictionary<(string Bvid, string Cid, string? Server), CacheEntry> _entries = new();
     private readonly Lock _lock = new();
     private readonly TimeSpan _timeToLive;
     private readonly int _capacity;
@@ -31,11 +31,12 @@ public sealed class SponsorBlockSegmentCache
     /// <param name="cid">分 P cid.</param>
     /// <param name="now">当前时间.</param>
     /// <param name="segments">命中的片段列表.</param>
+    /// <param name="server">自定义服务器地址.</param>
     /// <returns>命中有效缓存时返回 <c>true</c>.</returns>
-    public bool TryGet(string bvid, string cid, DateTimeOffset now, out IReadOnlyList<SponsorBlockSegment> segments)
+    public bool TryGet(string bvid, string cid, DateTimeOffset now, out IReadOnlyList<SponsorBlockSegment> segments, string? server = null)
     {
         segments = [];
-        var key = (bvid, cid);
+        var key = (bvid, cid, server);
 
         lock (_lock)
         {
@@ -62,9 +63,10 @@ public sealed class SponsorBlockSegmentCache
     /// <param name="cid">分 P cid.</param>
     /// <param name="segments">片段列表.</param>
     /// <param name="now">当前时间.</param>
-    public void Set(string bvid, string cid, IReadOnlyList<SponsorBlockSegment> segments, DateTimeOffset now)
+    /// <param name="server">自定义服务器地址.</param>
+    public void Set(string bvid, string cid, IReadOnlyList<SponsorBlockSegment> segments, DateTimeOffset now, string? server = null)
     {
-        var key = (bvid, cid);
+        var key = (bvid, cid, server);
 
         lock (_lock)
         {
