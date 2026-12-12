@@ -37,7 +37,6 @@ jobs:
     env:
       Project_Path: src/Desktop/BiliCopilot.UI/BiliCopilot.UI.csproj
       Manifest_Path: src/Desktop/BiliCopilot.UI/Package.appxmanifest
-      Solution_Path: src/Bili.Copilot.sln
       Configuration: Release
       Platform: x64
 
@@ -45,7 +44,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           submodules: recursive
 
       - name: Setup Environment
@@ -55,9 +53,21 @@ jobs:
           sideload: "true"
           platform: ${{ env.Platform }}
           configuration: ${{ env.Configuration }}
-          solution-name: ${{ env.Solution_Path }}
           manifest-path: ${{ env.Manifest_Path }}
           gh-token: ${{ secrets.GITHUB_TOKEN }}
+
+      # Only restore the x64 app and its project references, using the same
+      # platform and packaging properties as the build.
+      - name: Restore x64 app
+        shell: pwsh
+        run: |
+          msbuild $env:Project_Path /m /t:Restore `
+            /p:Configuration=$env:Configuration `
+            /p:Platform=$env:Platform `
+            /p:RuntimeIdentifiers=win-x64 `
+            /p:SolutionDir="${{ github.workspace }}\src\" `
+            /p:CustomAfterMicrosoftCommonProps="${{ github.workspace }}\.github\packaging.props" `
+            /v:m
 
       - name: Prepare Signing Certificate
         shell: pwsh
@@ -92,15 +102,15 @@ jobs:
       - name: Build and Package
         shell: pwsh
         run: |
-          msbuild $env:Project_Path `
-            /t:Build `
+          msbuild $env:Project_Path /m /t:Build `
             /p:Configuration=$env:Configuration `
             /p:Platform=$env:Platform `
+            /p:RuntimeIdentifiers=win-x64 `
             /p:SolutionDir="${{ github.workspace }}\src\" `
             /p:CustomAfterMicrosoftCommonProps="${{ github.workspace }}\.github\packaging.props" `
             /p:PackageCertificateKeyFile="${{ github.workspace }}\signing.pfx" `
             /p:PackageCertificatePassword="${{ secrets.SIDELOAD_PFX_PASSWORD }}" `
-            /v:m
+            /v:m /clp:PerformanceSummary
 
       - name: Collect and Compress
         shell: pwsh
@@ -133,6 +143,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: BiliCopilot-x64
+          compression-level: 0
           path: ${{ github.workspace }}\FinalPackages\*
 
       - name: Create GitHub Release
