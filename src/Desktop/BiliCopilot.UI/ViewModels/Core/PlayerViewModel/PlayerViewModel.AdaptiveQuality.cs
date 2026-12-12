@@ -74,7 +74,7 @@ public sealed partial class PlayerViewModel
 
     /// <summary>
     /// 起播四维决策的宿主侧入口：取源器在「自动」起播时调用。
-    /// 决策由纯状态机产出并在此记录（SelectStart 自带 OnStartSelected 语义）。
+    /// 决策由纯状态机产出并在此记录。
     /// </summary>
     private int? ProvideAdaptiveStartQuality(IReadOnlyList<AdaptiveQualityCandidate> candidates, int audioBandwidth, double speed)
     {
@@ -318,6 +318,11 @@ public sealed partial class PlayerViewModel
         _adaptiveDeviceStability.Reset();
         // 换档后 cache-speed 的码率含义变化：速率窗与缓存趋势不重置会污染故障切换的预测。
         _failover.OnStreamsChanged(NetworkNow);
+        CompleteAdaptiveSelection(decision);
+    }
+
+    private void CompleteAdaptiveSelection(AdaptiveQualityDecision decision)
+    {
         if (decision.FromQuality != decision.ToQuality)
         {
             _adaptiveQuality.OnSelectionCompleted(NetworkNow, decision.FromQuality, decision.ToQuality, decision.Reason);
@@ -413,12 +418,7 @@ public sealed partial class PlayerViewModel
                 return;
             }
 
-            if (decision.FromQuality != decision.ToQuality)
-            {
-                _adaptiveQuality.OnSelectionCompleted(NetworkNow, decision.FromQuality, decision.ToQuality, _adaptiveSwitchReason);
-            }
-
-            SyncQualitySelectionMarker(decision.ToQuality);
+            CompleteAdaptiveSelection(decision);
         }
         catch (Exception ex)
         {

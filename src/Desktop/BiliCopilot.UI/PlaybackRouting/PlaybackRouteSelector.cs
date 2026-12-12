@@ -13,7 +13,7 @@ internal static class PlaybackRouteSelector
         CdnHostHealth? health = null, DateTimeOffset? now = null)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        var entries = new List<(string Url, string HostKey, bool IsRisky, bool IsPrimary)>();
+        var entries = new List<(string Url, string HostKey, bool IsRisky, bool Preferred)>();
         foreach (var url in new[] { baseUrl }.Concat(backupUrls ?? []))
         {
             if (url is not null
@@ -22,39 +22,29 @@ internal static class PlaybackRouteSelector
                 && seen.Add(url))
             {
                 var hostKey = uri.Host.TrimEnd('.').ToLowerInvariant();
-                entries.Add((url, hostKey, IsRiskyHost(hostKey), url == baseUrl));
+                var preferred = preference switch
+                {
+                    PlaybackRoutePreference.Primary => url == baseUrl,
+                    PlaybackRoutePreference.Backup => url != baseUrl,
+                    _ => MatchesProvider(hostKey, preference),
+                };
+                entries.Add((url, hostKey, IsRiskyHost(hostKey), preferred));
             }
         }
 
-        if (withoutP2P)
+        if (withoutP2P && entries.Exists(entry => !entry.IsRisky))
         {
-            var lowerRisk = entries.Where(static entry => !entry.IsRisky).ToList();
-            if (lowerRisk.Count > 0)
-            {
-                entries = lowerRisk;
-            }
+            entries.RemoveAll(entry => entry.IsRisky);
         }
 
-        var preferredFlags = entries.Select(entry => preference switch
-        {
-            PlaybackRoutePreference.Primary => entry.IsPrimary,
-            PlaybackRoutePreference.Backup => !entry.IsPrimary,
-            _ => MatchesProvider(entry.HostKey, preference),
-        }).ToList();
-        var hasPreferred = preferredFlags.Contains(true);
         var healthNow = now ?? DateTimeOffset.UtcNow;
         var avoidPrevious = preference is not (PlaybackRoutePreference.Primary or PlaybackRoutePreference.Backup);
         var normalizedPreviousHost = previousHost?.TrimEnd('.');
         return entries
-            .Select((entry, index) =>
-            {
-                var cooling = health?.IsCoolingDown(entry.HostKey, healthNow) == true;
-                return (Entry: entry, Cooling: cooling,
-                    // 失败冷却中的主机不算偏好命中：节点在冷却就是不可用，用户的运营商偏好不复活它。
-                    Rank: hasPreferred && (!preferredFlags[index] || cooling) ? 1 : 0);
-            })
-            .OrderBy(item => item.Rank)
-            .ThenBy(item => (item.Entry.IsRisky ? 1 : 0) + (item.Cooling ? 2 : 0))
+            .Select(entry => (Entry: entry, Cooling: health?.IsCoolingDown(entry.HostKey, healthNow) == true))
+            .OrderByDescending(item => item.Entry.Preferred && !item.Cooling)
+            .ThenBy(item => item.Cooling)
+            .ThenBy(item => item.Entry.IsRisky)
             .ThenBy(item => avoidPrevious && item.Entry.HostKey.Equals(normalizedPreviousHost, StringComparison.OrdinalIgnoreCase))
             .Select(item => new StreamCandidate(item.Entry.Url, item.Entry.HostKey, CdnHost.Classify(item.Entry.Url)))
             .ToList();

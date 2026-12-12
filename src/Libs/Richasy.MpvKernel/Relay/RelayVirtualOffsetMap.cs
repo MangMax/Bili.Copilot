@@ -19,6 +19,7 @@ public sealed class RelayVirtualOffsetMap
         HeadLength = headLength;
         PrefixLength = checked((long)headLength + preloadedFragmentBytes);
         FirstFragmentOffset = firstFragmentOffset;
+        UpstreamTailOffset = checked(firstFragmentOffset + preloadedFragmentBytes);
         UpstreamLength = upstreamLength;
         Length = checked(headLength + (upstreamLength - firstFragmentOffset));
     }
@@ -31,6 +32,9 @@ public sealed class RelayVirtualOffsetMap
 
     /// <summary>The first fragment's offset in the original file.</summary>
     public long FirstFragmentOffset { get; }
+
+    /// <summary>The first byte not in memory, in original-file coordinates.</summary>
+    public long UpstreamTailOffset { get; }
 
     /// <summary>The original file's full length, used when checking replacement nodes.</summary>
     public long UpstreamLength { get; }
@@ -48,5 +52,13 @@ public sealed class RelayVirtualOffsetMap
         if (virtualOffset < HeadLength || virtualOffset > Length) return false;
         upstreamOffset = FirstFragmentOffset + (virtualOffset - HeadLength);
         return true;
+    }
+
+    /// <summary>Maps an original fragment/tail offset, including the exclusive end, to the virtual file.</summary>
+    public long MapToVirtual(long upstreamOffset)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(upstreamOffset, FirstFragmentOffset);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(upstreamOffset, UpstreamLength);
+        return HeadLength + (upstreamOffset - FirstFragmentOffset);
     }
 }

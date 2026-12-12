@@ -76,8 +76,11 @@ internal readonly record struct AdaptiveQualityCap(AdaptiveQualityDisplayCap Dis
         var allowed = levels.Where(device.Allows).ToList();
         // Never fail startup solely because every available tier exceeds remembered device evidence.
         if (allowed.Count == 0 && (device.AvcMaximum > 0 || device.HevcMaximum > 0 || device.Av1Maximum > 0) && levels.Count > 0)
-            return [levels.OrderBy(candidate => candidate.PixelRate > 0 ? candidate.PixelRate : double.MaxValue)
-                .ThenBy(candidate => candidate.Pixels).ThenBy(candidate => candidate.Quality).First()];
+        {
+            allowed.Add(levels.OrderBy(candidate => candidate.PixelRate > 0 ? candidate.PixelRate : double.MaxValue)
+                .ThenBy(candidate => candidate.Pixels).ThenBy(candidate => candidate.Quality).First());
+        }
+
         return allowed;
     }
 }
@@ -398,8 +401,7 @@ internal sealed class AdaptiveQualityPolicy(AdaptiveBandwidthHistory history)
     private (int Quality, double Rate)? _downgradeEvidenceCap;
     private TimeSpan? _lastSample;
     private TimeSpan? _bufferStarted;
-    private TimeSpan? _upgradeSince;
-    private int _upgradeTarget;
+    private (int Quality, TimeSpan Since)? _pendingUpgrade;
     private TimeSpan _noDecisionBefore;
     private TimeSpan? _lastDowngrade;
     private double? _lastSpeed;
@@ -426,7 +428,7 @@ internal sealed class AdaptiveQualityPolicy(AdaptiveBandwidthHistory history)
         if (current is null || !double.IsFinite(framesPerSecond) || framesPerSecond <= 0) return null;
         var rate = current.Pixels * framesPerSecond * NormalizeSpeed(sample.PlaybackSpeed);
         _deviceMaximumPixelRate = _deviceMaximumPixelRate > 0 ? Math.Min(_deviceMaximumPixelRate, rate) : rate;
-        ClearUpgrade();
+        _pendingUpgrade = null;
         if (_deviceSwitches >= 2) return null;
         var target = levels.Where(level => level.PixelRate > 0 && level.PixelRate * NormalizeSpeed(sample.PlaybackSpeed) < rate && cap.Allows(level))
             .OrderByDescending(level => level.PixelRate).ThenByDescending(level => level.Quality).FirstOrDefault();
@@ -478,7 +480,7 @@ internal sealed class AdaptiveQualityPolicy(AdaptiveBandwidthHistory history)
         _deferredUpgrades.TryGetValue(targetQuality, out var previous);
         var attempts = Math.Min(previous.Attempts + 1, AdaptiveQualityThresholds.MaxUpgradeAttemptsPerTarget);
         _deferredUpgrades[targetQuality] = (attempts, now + AdaptiveQualityThresholds.UpgradeRetryCooldown);
-        ClearUpgrade();
+        _pendingUpgrade = null;
         return (attempts, attempts < AdaptiveQualityThresholds.MaxUpgradeAttemptsPerTarget
             ? (int)AdaptiveQualityThresholds.UpgradeRetryCooldown.TotalSeconds : 0);
     }
@@ -569,7 +571,7 @@ internal sealed class AdaptiveQualityPolicy(AdaptiveBandwidthHistory history)
             && levels.Where(level => level.PixelRate > 0 && level.PixelRate < current.PixelRate)
                 .OrderByDescending(level => level.PixelRate).ThenByDescending(level => level.Quality).FirstOrDefault() is { } deviceTarget)
         {
-            ClearUpgrade();
+            _pendingUpgrade = null;
             return new(AdaptiveQualityAction.Down, sample.CurrentQuality, deviceTarget.Quality, AdaptiveQualityReason.DeviceCap, estimate,
                 deviceTarget.RequiredBandwidth(sample.SelectedAudioBandwidth, speed, 1), sample.ForwardCacheSeconds);
         }
@@ -578,7 +580,7 @@ internal sealed class AdaptiveQualityPolicy(AdaptiveBandwidthHistory history)
             if (current is null || cap.Display.Allows(current)) _displayCorrectionPending = false;
             else if (_displaySwitches < AdaptiveQualityThresholds.MaxDisplaySwitchesPerMedia && levels.FirstOrDefault() is { } displayTarget)
             {
-                ClearUpgrade();
+                _pendingUpgrade = null;
                 return new(AdaptiveQualityAction.Down, sample.CurrentQuality, displayTarget.Quality, AdaptiveQualityReason.DisplayCap, estimate,
                     displayTarget.RequiredBandwidth(sample.SelectedAudioBandwidth, speed, 1), sample.ForwardCacheSeconds);
             }
@@ -598,7 +600,7 @@ internal sealed class AdaptiveQualityPolicy(AdaptiveBandwidthHistory history)
             : AdaptiveQualityReason.None;
         if (downReason != AdaptiveQualityReason.None)
         {
-            ClearUpgrade();
+            _pendingUpgrade = null;
             var lower = levels.Find(level => level.Quality < sample.CurrentQuality);
             if (lower is null) return Hold(AdaptiveQualityReason.Lowest);
             // A special audio stream alone exceeding the connection is not grounds to lower video.
@@ -616,7 +618,7 @@ internal sealed class AdaptiveQualityPolicy(AdaptiveBandwidthHistory history)
         var recovering = _lastDowngrade is not null;
         if (_lastDowngrade is { } downgraded && now - downgraded < AdaptiveQualityThresholds.RecoveryCooldown)
         {
-            ClearUpgrade();
+            _pendingUpgrade = null;
             return Hold(AdaptiveQualityReason.RecoveryCooldown);
         }
 
@@ -631,13 +633,13 @@ internal sealed class AdaptiveQualityPolicy(AdaptiveBandwidthHistory history)
         var target = estimate.Source == AdaptiveBandwidthSource.None ? null : Affordable(upgradeLevels, upgradeRate, sample.SelectedAudioBandwidth, speed, ratio);
         if (sample.PausedForCache || sample.ForwardCacheSeconds < cacheSeconds || target is not { } upgrade || upgrade.Quality <= sample.CurrentQuality)
         {
-            ClearUpgrade();
+            _pendingUpgrade = null;
             return Hold(AdaptiveQualityReason.None);
         }
 
         if (_deferredUpgrades.TryGetValue(upgrade.Quality, out var deferred) && now < deferred.RetryAt)
         {
-            ClearUpgrade();
+            _pendingUpgrade = null;
             return Hold(AdaptiveQualityReason.UpgradePending);
         }
 
@@ -645,13 +647,13 @@ internal sealed class AdaptiveQualityPolicy(AdaptiveBandwidthHistory history)
             return new(AdaptiveQualityAction.Up, sample.CurrentQuality, upgrade.Quality, AdaptiveQualityReason.Initial, estimate,
                 upgrade.RequiredBandwidth(sample.SelectedAudioBandwidth, speed, ratio), sample.ForwardCacheSeconds);
 
-        if (_upgradeTarget != upgrade.Quality)
+        if (_pendingUpgrade is not { } pending || pending.Quality != upgrade.Quality)
         {
-            _upgradeTarget = upgrade.Quality;
-            _upgradeSince = now;
+            pending = (upgrade.Quality, now);
+            _pendingUpgrade = pending;
         }
 
-        if (now - _upgradeSince!.Value < duration) return Hold(AdaptiveQualityReason.UpgradePending);
+        if (now - pending.Since < duration) return Hold(AdaptiveQualityReason.UpgradePending);
         return new(AdaptiveQualityAction.Up, sample.CurrentQuality, upgrade.Quality, AdaptiveQualityReason.Affordable, estimate,
             upgrade.RequiredBandwidth(sample.SelectedAudioBandwidth, speed, ratio), sample.ForwardCacheSeconds);
     }
@@ -712,16 +714,10 @@ internal sealed class AdaptiveQualityPolicy(AdaptiveBandwidthHistory history)
 
     private void ResetContinuity()
     {
-        ClearUpgrade();
+        _pendingUpgrade = null;
         _bufferStarted = null;
         _cachePauses.Clear();
         _bufferIntervals.Clear();
-    }
-
-    private void ClearUpgrade()
-    {
-        _upgradeSince = null;
-        _upgradeTarget = 0;
     }
 
     private static double NormalizeSpeed(double speed) => double.IsFinite(speed) && speed > 0 ? speed : 1;

@@ -853,20 +853,12 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
         _continuePosition = Player?.Position;
         // 手动选择清晰度即退出本媒体的自动调档（#264）：钉档清空、状态机挂起。
         ExitAdaptiveAutomatic();
-        if (_sourceResolver is VideoMediaSourceResolver videoResolver)
+        if (_sourceResolver is DashMediaSourceResolver resolver)
         {
             _snapshot.PreferQuality = selected.Data.Quality;
-            videoResolver.ResetSnapshot(_snapshot);
+            resolver.ResetSnapshot(_snapshot);
             await ReplayCurrentPositionAsync(isCurrent);
         }
-        else if (_sourceResolver is PgcMediaSourceResolver pgcResolver)
-        {
-            _snapshot.PreferQuality = selected.Data.Quality;
-            pgcResolver.ResetSnapshot(_snapshot);
-            await ReplayCurrentPositionAsync(isCurrent);
-        }
-
-        await Task.CompletedTask;
     }
 
     private void CheckBottomProgressBarVisible()

@@ -7,6 +7,7 @@ namespace BiliCopilot.UI.PlaybackRouting;
 /// </summary>
 internal sealed class CdnHostHealth
 {
+    private readonly Lock _sync = new();
     private readonly Dictionary<string, DateTimeOffset> _failures = new(StringComparer.Ordinal);
 
     /// <summary>
@@ -21,7 +22,7 @@ internal sealed class CdnHostHealth
             return;
         }
 
-        lock (_failures)
+        lock (_sync)
         {
             _failures[hostKey] = now;
         }
@@ -34,7 +35,7 @@ internal sealed class CdnHostHealth
             return false;
         }
 
-        lock (_failures)
+        lock (_sync)
         {
             if (!_failures.TryGetValue(hostKey, out var failed))
             {

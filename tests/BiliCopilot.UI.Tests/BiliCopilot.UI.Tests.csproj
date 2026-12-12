@@ -30,6 +30,7 @@
     <Compile Include="../../src/Desktop/BiliCopilot.UI/Resolvers/VideoMediaSourceResolver.cs" Link="Routing/VideoMediaSourceResolver.cs" />
     <Compile Include="../../src/Desktop/BiliCopilot.UI/Resolvers/PgcMediaSourceResolver.cs" Link="Routing/PgcMediaSourceResolver.cs" />
     <Compile Include="../../src/Desktop/BiliCopilot.UI/Resolvers/MediaSourceResolverBase.cs" Link="Routing/MediaSourceResolverBase.cs" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/Resolvers/DashMediaSourceResolver.cs" Link="Routing/DashMediaSourceResolver.cs" />
     <Compile Include="../../src/Desktop/BiliCopilot.UI/Resolvers/QualitySelectionAdapter.cs" Link="Routing/QualitySelectionAdapter.cs" />
     <Compile Include="../../src/Desktop/BiliCopilot.UI/ViewModels/View/SettingsPageViewModel/SettingsPageViewModel.PlaybackRouting.cs" Link="Routing/SettingsPageViewModel.PlaybackRouting.cs" />
     <Using Include="Xunit" />

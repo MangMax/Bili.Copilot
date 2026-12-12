@@ -39,7 +39,7 @@ public sealed class ResolverStreamSelectionTests
 
         public void ResetSelection() => ResetStreamSelection();
 
-        public void CopyTriedTo(TestResolver target) => CopyTriedStreamUrlsTo(target);
+        public void CopyTriedTo(TestResolver target) => CopyStreamSelectionTo(target);
 
         public void AdoptFrom(TestResolver fresh) => AdoptStreamSelectionFrom(fresh);
 

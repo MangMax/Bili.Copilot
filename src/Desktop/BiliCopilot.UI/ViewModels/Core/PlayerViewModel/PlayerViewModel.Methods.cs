@@ -1386,59 +1386,44 @@ public sealed partial class PlayerViewModel
     {
         try
         {
-            if (_sourceResolver is VideoMediaSourceResolver videoResolver)
+            if (_sourceResolver is not DashMediaSourceResolver resolver)
             {
-                var sources = await videoResolver.GetSourcesAsync();
-                IsSourceSelectable = sources?.Count > 1;
-                Sources.Clear();
-                if (sources != null)
-                {
-                    var currentSource = videoResolver.GetCurrentFormat();
-                    foreach (var source in sources)
-                    {
-                        var vm = new SourceItemViewModel(source, SelectSourceAsync);
-                        if (currentSource != null)
-                        {
-                            vm.IsSelected = source.Quality == currentSource.Quality;
-                        }
-
-                        Sources.Add(vm);
-                    }
-
-                    SelectedSource = Sources.FirstOrDefault(p => p.IsSelected);
-                }
-
-                var c = ((VideoConnectorViewModel)Connector);
-                DanmakuSend.ResetData(c._view.Information.Identifier.Id, c._part.Identifier.Id);
-                c.InitializeDownloader(IsVideoPreview ? null : sources);
+                return;
             }
-            else if (_sourceResolver is PgcMediaSourceResolver pgcResolver)
-            {
-                var sources = await pgcResolver.GetSourcesAsync();
-                IsSourceSelectable = sources?.Count > 1;
-                Sources.Clear();
-                if (sources != null)
-                {
-                    var currentSource = pgcResolver.GetCurrentFormat();
-                    foreach (var source in sources)
-                    {
-                        var vm = new SourceItemViewModel(source, SelectSourceAsync);
-                        if (currentSource != null)
-                        {
-                            vm.IsSelected = source.Quality == currentSource.Quality;
-                        }
 
-                        Sources.Add(vm);
+            var sources = await resolver.GetSourcesAsync();
+            IsSourceSelectable = sources?.Count > 1;
+            Sources.Clear();
+            if (sources is not null)
+            {
+                var currentSource = resolver.GetCurrentFormat();
+                foreach (var source in sources)
+                {
+                    var item = new SourceItemViewModel(source, SelectSourceAsync);
+                    if (currentSource is not null)
+                    {
+                        item.IsSelected = source.Quality == currentSource.Quality;
                     }
 
-                    SelectedSource = Sources.FirstOrDefault(p => p.IsSelected);
+                    Sources.Add(item);
                 }
 
-                var c = ((PgcConnectorViewModel)Connector);
-                var aid = c._episode.GetExtensionIfNotNull<long>(EpisodeExtensionDataId.Aid).ToString();
-                var cid = c._episode.GetExtensionIfNotNull<long>(EpisodeExtensionDataId.Cid).ToString();
-                DanmakuSend.ResetData(aid.ToString(), cid.ToString());
-                c.InitializeDownloader(sources);
+                SelectedSource = Sources.FirstOrDefault(p => p.IsSelected);
+            }
+
+            if (resolver is VideoMediaSourceResolver)
+            {
+                var video = (VideoConnectorViewModel)Connector;
+                DanmakuSend.ResetData(video._view.Information.Identifier.Id, video._part.Identifier.Id);
+                video.InitializeDownloader(IsVideoPreview ? null : sources);
+            }
+            else
+            {
+                var pgc = (PgcConnectorViewModel)Connector;
+                var aid = pgc._episode.GetExtensionIfNotNull<long>(EpisodeExtensionDataId.Aid).ToString();
+                var cid = pgc._episode.GetExtensionIfNotNull<long>(EpisodeExtensionDataId.Cid).ToString();
+                DanmakuSend.ResetData(aid, cid);
+                pgc.InitializeDownloader(sources ?? []);
             }
         }
         catch (Exception ex)

@@ -1,11 +1,7 @@
 // Copyright (c) Bili Copilot. All rights reserved.
 
 using BiliCopilot.UI.PlaybackRouting;
-using BiliCopilot.UI.Models.Constants;
-using BiliCopilot.UI.Toolkits;
-using BiliCopilot.UI.Extensions;
 using Microsoft.Extensions.Logging;
-using Richasy.BiliKernel.Bili.Authorization;
 using Richasy.BiliKernel.Models.Media;
 using Richasy.MpvKernel.Player;
 using Richasy.MpvKernel.Player.Models;
@@ -15,24 +11,13 @@ namespace BiliCopilot.UI.Resolvers;
 
 internal abstract class MediaSourceResolverBase : IMpvMediaSourceResolver
 {
-    private readonly object _streamSync = new();
+    private readonly Lock _streamSync = new();
 
     // 本媒体已使用过的地址：原地换节点与重载都绕开它们，直到候选耗尽后回头再用。
     private readonly HashSet<string> _triedStreamUrls = new(StringComparer.Ordinal);
     private IReadOnlyList<StreamCandidate> _videoCandidates = [];
     private IReadOnlyList<StreamCandidate> _audioCandidates = [];
     private PlaybackStreamSelection? _streams;
-
-    // UGC/PGC 点播解析器共享的取流状态：快照、播放信息、清晰度与编码的当前选择、
-    // 无缝目标的候选缓存（构建与采纳之间状态不能重排，避免候选表漂移）。
-    private protected Models.MediaSnapshot _snapshot;
-    private protected DashMediaInformation? _playbackInfo;
-    private protected int? _requiredQuality;
-    private protected int? _selectedQuality;
-    private protected string? _selectedCodec;
-    private protected string? _codec;
-    private protected string? _videoHost;
-    private protected (int Quality, DashSegmentInformation Segment, IReadOnlyList<StreamCandidate> Candidates)? _seamlessCache;
 
     // 全新答案的截止期限已经太近：本机时钟不可信，该媒体不再按期限重签。
     private bool _ignoreDeadline;
@@ -41,19 +26,6 @@ internal abstract class MediaSourceResolverBase : IMpvMediaSourceResolver
     public Func<double, double, Task>? PublishDisplayDimensionsAsync { get; set; }
 
     public IntPtr WindowHandle { get; set; }
-
-    /// <inheritdoc cref="IAdaptiveQualityResolver.AdaptiveStartQualityProvider"/>
-    public Func<IReadOnlyList<AdaptiveQualityCandidate>, int, double, int?>? AdaptiveStartQualityProvider { get; set; }
-
-    /// <summary>Cookie 提供者：无缝目标与预览中转的头部都需要；直播/下载源无此能力。</summary>
-    protected virtual IBiliCookiesResolver? CookiesResolver => null;
-
-    /// <summary>媒体标题：取流信息里视频/剧集/季三选一。</summary>
-    private protected string? MediaTitle
-        => _snapshot.Video?.Identifier.Title ?? _snapshot.Episode?.Identifier.Title ?? _snapshot.Season?.Identifier.Title;
-
-    /// <summary>是否试看播放：取流信息标记为准。</summary>
-    internal bool IsPreviewPlayback => _playbackInfo?.IsPreview == true;
 
     /// <summary>
     /// 最近一次取源服务的地址选择与剩余候选；未取源前为 null。可在任意线程读取。
@@ -93,18 +65,6 @@ internal abstract class MediaSourceResolverBase : IMpvMediaSourceResolver
         }
     }
 
-    /// <summary>把自适应目标档位迁移给刷新克隆（同一媒体的重载不丢档位）。</summary>
-    protected void CopyAdaptiveTargetTo(MediaSourceResolverBase target)
-    {
-        lock (_streamSync)
-        {
-            lock (target._streamSync)
-            {
-                target._adaptiveTargetQuality = _adaptiveTargetQuality;
-            }
-        }
-    }
-
     /// <summary>
     /// 换新媒体时重置候选状态：已试地址表清空，候选表与选择快照归零。
     /// 子类在 Initialize 时调用；刷新（RefreshSourceAsync）属于同一媒体，不重置。
@@ -124,16 +84,17 @@ internal abstract class MediaSourceResolverBase : IMpvMediaSourceResolver
     }
 
     /// <summary>
-    /// 刷新克隆继承本实例的已试地址表：同一媒体的重载不该再落回已经失败的地址，
+    /// 刷新克隆继承目标清晰度和已试地址表：同一媒体的重载不该再落回已经失败的地址，
     /// 克隆的排序从一开始就绕开它们。
     /// </summary>
-    protected void CopyTriedStreamUrlsTo(MediaSourceResolverBase target)
+    protected void CopyStreamSelectionTo(MediaSourceResolverBase target)
     {
         lock (_streamSync)
         {
             lock (target._streamSync)
             {
                 target._triedStreamUrls.UnionWith(_triedStreamUrls);
+                target._adaptiveTargetQuality = _adaptiveTargetQuality;
             }
         }
     }
@@ -177,8 +138,7 @@ internal abstract class MediaSourceResolverBase : IMpvMediaSourceResolver
                 _audioCandidates = ordered;
             }
 
-            var picked = ordered.FirstOrDefault(candidate => !_triedStreamUrls.Contains(candidate.Url)) ?? ordered.FirstOrDefault();
-            return picked?.Url;
+            return PickCurrentCandidate(ordered)?.Url;
         }
     }
 
@@ -190,8 +150,8 @@ internal abstract class MediaSourceResolverBase : IMpvMediaSourceResolver
     {
         lock (_streamSync)
         {
-            var video = CurrentOf(_videoCandidates);
-            var audio = CurrentOf(_audioCandidates);
+            var video = PickCurrentCandidate(_videoCandidates);
+            var audio = PickCurrentCandidate(_audioCandidates);
             CheckFreshDeadline(video, audio);
             Volatile.Write(ref _streams, new(
                 video,
@@ -204,9 +164,6 @@ internal abstract class MediaSourceResolverBase : IMpvMediaSourceResolver
                 standardAudioBandwidth,
                 GetDeadline(video, audio)));
         }
-
-        StreamCandidate? CurrentOf(IReadOnlyList<StreamCandidate> candidates)
-            => candidates.FirstOrDefault(candidate => !_triedStreamUrls.Contains(candidate.Url)) ?? candidates.FirstOrDefault();
     }
 
     /// <summary>
@@ -308,49 +265,20 @@ internal abstract class MediaSourceResolverBase : IMpvMediaSourceResolver
         DashSegmentInformation segment, PlaybackRoutePreference preference, bool withoutP2P)
     {
         var ordered = PlaybackRouteSelector.SelectOrdered(segment.BaseUrl, segment.BackupUrls, preference, withoutP2P, null, CdnHostHealth.Session);
+        var candidates = ordered.Where(candidate => RelayUpstream.IsSupported(candidate.Url)).ToList();
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+
+        var upstreams = candidates.ConvertAll(candidate => new RelayUpstream(candidate.Url, candidate.Category));
         lock (_streamSync)
         {
-            var candidates = new List<StreamCandidate>(ordered.Count);
-            foreach (var candidate in ordered)
-            {
-                if (RelayUpstream.IsSupported(candidate.Url))
-                {
-                    candidates.Add(candidate);
-                }
-            }
-
-            if (candidates.Count == 0)
-            {
-                return null;
-            }
-
-            var upstreams = new List<RelayUpstream>(candidates.Count);
-            foreach (var candidate in candidates)
-            {
-                upstreams.Add(new(candidate.Url, candidate.Category));
-            }
-
-            var current = 0;
-            for (var i = 0; i < candidates.Count; i++)
-            {
-                if (!_triedStreamUrls.Contains(candidates[i].Url))
-                {
-                    current = i;
-                    break;
-                }
-            }
-
-            return (candidates, upstreams, current);
+            var current = candidates.FindIndex(candidate => !_triedStreamUrls.Contains(candidate.Url));
+            return (candidates, upstreams, Math.Max(0, current));
         }
     }
 
-    /// <summary>
-    /// 无缝切换内核提交后迁移取流侧状态：视频候选表换成目标流的地址表，
-    /// 当前项优先对齐内核中继实际选中的地址（selectedUrl，预取轮换后与第一个未试项可能不同），
-    /// 不在候选表或未提供时回退第一个未试过的地址，由采样循环的中继对账兜底校正；
-    /// 选择快照的清晰度与码率同步，
-    /// 自适应目标档位记录为已生效档位。返回新当前候选。
-    /// </summary>
     protected StreamCandidate? AdoptSeamlessVideoSelection(
         DashSegmentInformation segment, IReadOnlyList<StreamCandidate> candidates, int quality, string? selectedUrl = null)
     {
@@ -366,7 +294,7 @@ internal abstract class MediaSourceResolverBase : IMpvMediaSourceResolver
             // 也以它为准——已试表只约束应用侧自己的选择，不否决内核已验证可用的节点。
             var current = selectedUrl is not null && candidates.FirstOrDefault(candidate => string.Equals(candidate.Url, selectedUrl, StringComparison.Ordinal)) is { } kernel
                 ? kernel
-                : candidates.FirstOrDefault(candidate => !_triedStreamUrls.Contains(candidate.Url)) ?? candidates[0];
+                : PickCurrentCandidate(candidates)!;
             Volatile.Write(ref _streams, streams with
             {
                 Video = current,
@@ -401,11 +329,7 @@ internal abstract class MediaSourceResolverBase : IMpvMediaSourceResolver
                 return null;
             }
 
-            var upstreamHeaders = new Dictionary<string, string>(headers, StringComparer.OrdinalIgnoreCase)
-            {
-                ["User-Agent"] = userAgent,
-            };
-            return new() { Video = video, Audio = audio, Headers = upstreamHeaders };
+            return new() { Video = video, Audio = audio, Headers = CreateUpstreamHeaders(headers, userAgent) };
         }
 
         static MpvRelayAddresses? Describe(IReadOnlyList<StreamCandidate> candidates, StreamCandidate? current)
@@ -498,143 +422,12 @@ internal abstract class MediaSourceResolverBase : IMpvMediaSourceResolver
         return audioDeadline < videoDeadline ? audioDeadline : videoDeadline;
     }
 
-    /// <summary>上传者本人视角：UP 主可见未解锁清晰度；PGC 无作者例外，恒为 false。</summary>
-    protected virtual bool IsUploader => false;
+    private StreamCandidate? PickCurrentCandidate(IReadOnlyList<StreamCandidate> candidates)
+        => candidates.FirstOrDefault(candidate => !_triedStreamUrls.Contains(candidate.Url)) ?? candidates.FirstOrDefault();
 
-    /// <summary>账号权益过滤后的清晰度表，与手动选择的过滤同一来源。</summary>
-    private protected IReadOnlyList<PlayerFormatInformation> GetEntitledFormats()
-    {
-        var formats = _playbackInfo?.Formats;
-        if (formats is null || formats.Count == 0)
+    protected static Dictionary<string, string> CreateUpstreamHeaders(IReadOnlyDictionary<string, string> headers, string userAgent)
+        => new(headers, StringComparer.OrdinalIgnoreCase)
         {
-            return [];
-        }
-
-        var entitled = new List<PlayerFormatInformation>(formats.Count);
-        foreach (var format in formats)
-        {
-            if (IsUploader || new ViewModels.Items.SourceItemViewModel(format, default).IsEnabled)
-            {
-                entitled.Add(format);
-            }
-        }
-
-        return entitled;
-    }
-
-    /// <inheritdoc cref="IAdaptiveQualityResolver.GetAdaptiveCandidates"/>
-    public IReadOnlyList<AdaptiveQualityCandidate> GetAdaptiveCandidates()
-        => AdaptiveQualitySelection.BuildCandidates(GetEntitledFormats(), _playbackInfo?.Videos, _codec ?? AppToolkit.GetPreferCodecId());
-
-    /// <inheritdoc cref="IAdaptiveQualityResolver.BuildSeamlessVideoTarget(int)"/>
-    public MpvSeamlessTarget? BuildSeamlessVideoTarget(int quality)
-    {
-        var segments = _playbackInfo?.Videos;
-        var segment = AdaptiveQualitySelection.SelectVideoSegment(segments, quality, _codec ?? AppToolkit.GetPreferCodecId());
-        if (segment is null || string.IsNullOrEmpty(segment.Initialization) || string.IsNullOrEmpty(segment.IndexRange))
-        {
-            return null;
-        }
-
-        var preference = PlaybackRouteSettings.ReadPreference();
-        var withoutP2P = SettingsToolkit.ReadLocalSetting(SettingNames.PlayWithoutP2P, false);
-        if (SelectSeamlessCandidates(segment, preference, withoutP2P) is not { } selection)
-        {
-            return null;
-        }
-
-        var cookies = CookiesResolver?.GetCookieString() ?? string.Empty;
-        var headers = new Dictionary<string, string>(InternalHttpExtensions.CreateVideoPlaybackHeaders(cookies), StringComparer.OrdinalIgnoreCase)
-        {
-            ["User-Agent"] = InternalHttpExtensions.VideoUserAgent,
+            ["User-Agent"] = userAgent,
         };
-        var audioId = _playbackInfo?.Audios?.Max(p => Convert.ToInt32(p.Id)) ?? 0;
-        var restrictions = AdaptiveQualitySelection.GetRestrictions(quality,
-            AdaptiveQualitySelection.IsDolbyAudioId(audioId), AdaptiveQualitySelection.IsHiResAudioId(audioId), segment.Codecs);
-        var target = AdaptiveQualitySelection.BuildSeamlessTarget(segment, selection.Upstreams, selection.Current, headers,
-            MediaTitle, restrictions);
-        _seamlessCache = (quality, segment, selection.Candidates);
-        return target;
-    }
-
-    /// <inheritdoc cref="IAdaptiveQualityResolver.AdoptSeamlessVideoStream(int, string)"/>
-    public void AdoptSeamlessVideoStream(int quality, string? selectedUrl = null)
-    {
-        var cached = _seamlessCache;
-        _seamlessCache = null;
-        var (segment, candidates) = cached is { } cache && cache.Quality == quality
-            ? (cache.Segment, cache.Candidates)
-            : (AdaptiveQualitySelection.SelectVideoSegment(_playbackInfo?.Videos, quality, _codec ?? AppToolkit.GetPreferCodecId()),
-                (IReadOnlyList<StreamCandidate>?)null);
-        if (segment is null)
-        {
-            return;
-        }
-
-        if (candidates is null)
-        {
-            var preference = PlaybackRouteSettings.ReadPreference();
-            var withoutP2P = SettingsToolkit.ReadLocalSetting(SettingNames.PlayWithoutP2P, false);
-            if (SelectSeamlessCandidates(segment, preference, withoutP2P) is not { } selection)
-            {
-                return;
-            }
-
-            candidates = selection.Candidates;
-        }
-
-        if (AdoptSeamlessVideoSelection(segment, candidates, quality, selectedUrl) is { } current)
-        {
-            _selectedQuality = quality;
-            _selectedCodec = segment.Codecs;
-            _videoHost = new Uri(current.Url).Host;
-        }
-    }
-
-    /// <summary>
-    /// 预览地址的中转源：仅单地址（无候选表），与正式流一致的头部。
-    /// 地址不支持中转时返回 null，预览回退直放。
-    /// </summary>
-    private protected static MpvRelaySource? CreateRelaySourceForPreview(string previewUrl, string cookies)
-    {
-        if (!RelayUpstream.IsSupported(previewUrl))
-        {
-            return null;
-        }
-
-        var headers = new Dictionary<string, string>(InternalHttpExtensions.CreateVideoPlaybackHeaders(cookies), StringComparer.OrdinalIgnoreCase)
-        {
-            ["User-Agent"] = InternalHttpExtensions.VideoUserAgent,
-        };
-        return new MpvRelaySource
-        {
-            Video = new(new RelayUpstream[] { new(previewUrl, CdnHost.Classify(previewUrl)) }),
-            Headers = headers,
-        };
-    }
-
-    /// <summary>
-    /// 自适应档位的取源内解析：已生效/钉住的档位直接采用；
-    /// 起播在「自动」偏好、无手动指定、无强制档位且非试看时询问宿主四维决策。
-    /// 任何一条不满足返回 null，按既有偏好规则选择。
-    /// </summary>
-    private protected int? ResolveAdaptiveQuality(int audioBandwidth)
-    {
-        if (GetAdaptiveTargetQuality() is { } pinned)
-        {
-            return pinned;
-        }
-
-        if (AdaptiveStartQualityProvider is not { } provider
-            || SettingsToolkit.ReadLocalSetting(SettingNames.PreferQuality, PreferQualityType.Auto) != PreferQualityType.Auto
-            || _snapshot.PreferQuality is > 0
-            || _requiredQuality.HasValue
-            || IsPreviewPlayback)
-        {
-            return null;
-        }
-
-        var speed = SettingsToolkit.ReadLocalSetting(SettingNames.PlayerSpeed, 1d);
-        return provider(GetAdaptiveCandidates(), audioBandwidth, speed);
-    }
 }

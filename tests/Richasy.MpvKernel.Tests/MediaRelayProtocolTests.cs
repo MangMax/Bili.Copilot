@@ -163,6 +163,20 @@ internal static class RelayTestKit
 /// </summary>
 public sealed class MediaRelayProtocolTests(ITestOutputHelper output)
 {
+    [Theory]
+    [InlineData(100, 20)]
+    [InlineData(140, 60)]
+    [InlineData(500, 420)]
+    public void VirtualFile_MapsFragmentTailAndEndInBothDirections(long upstream, long player)
+    {
+        var map = new RelayVirtualOffsetMap(20, 40, 100, 500);
+        Assert.Equal(140, map.UpstreamTailOffset);
+        Assert.False(map.TryMapToUpstream(19, out _));
+        Assert.Equal(player, map.MapToVirtual(upstream));
+        Assert.True(map.TryMapToUpstream(player, out var mapped));
+        Assert.Equal(upstream, mapped);
+    }
+
     [Fact]
     public Task Requests_WholeFileAndStatistics() => RelayTestKit.Timed(async () =>
     {
@@ -179,7 +193,12 @@ public sealed class MediaRelayProtocolTests(ITestOutputHelper output)
         Assert.Equal("video/mp4", whole.ContentType);
         Assert.Equal("bytes", whole.AcceptRanges);
 
+        Assert.True(await RelayTestKit.WaitAsync(() => relay.GetStatistics("v1")?.ActiveRequests == 0));
         var stats = relay.GetStatistics("v1");
+        Assert.NotNull(stats);
+        Assert.Equal(RelayTestKit.FileLength, stats.Value.ForwardUpstreamOffset);
+        Assert.NotNull(stats.Value.LastDeliveredAt);
+        Assert.Equal(new RelayDeliveredRange(0, RelayTestKit.FileLength), Assert.Single(stats.Value.DeliveryCoverage!.Ranges));
         Assert.True(stats is { Length: RelayTestKit.FileLength, ActiveRequests: 0, Failovers: 0, Handovers: 0, FirstByteTime: not null } && stats.Value.UpstreamBytes == RelayTestKit.FileLength && stats.Value.Current.Label == "a",
             $"statistics: upstream={stats?.UpstreamBytes} length={stats?.Length} label={stats?.Current.Label}");
         Assert.True(relay.GetStatistics("nope") is null, "statistics of unknown key");

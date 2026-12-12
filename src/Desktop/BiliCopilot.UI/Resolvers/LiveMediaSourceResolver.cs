@@ -36,6 +36,8 @@ internal sealed partial class LiveMediaSourceResolver(
     internal const int DefaultQuality = 400;
 
     private readonly LiveRecoverySequencer _recovery = new();
+    private MediaSnapshot _snapshot;
+    private int? _selectedQuality;
     private LivePlayerView? _view;
     private LiveMediaInformation? _livePlaybackInfo;
     private IReadOnlyList<LivePlaybackCandidate> _candidates = [];
