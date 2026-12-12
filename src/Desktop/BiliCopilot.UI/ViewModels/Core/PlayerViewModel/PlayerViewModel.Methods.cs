@@ -1415,7 +1415,7 @@ public sealed partial class PlayerViewModel
             {
                 var video = (VideoConnectorViewModel)Connector;
                 DanmakuSend.ResetData(video._view.Information.Identifier.Id, video._part.Identifier.Id);
-                video.InitializeDownloader(IsVideoPreview ? null : sources);
+                video.InitializeDownloader(IsVideoPreview ? null : sources, IsVideoPreview ? null : resolver.PlaybackInfo);
             }
             else
             {
@@ -1423,7 +1423,7 @@ public sealed partial class PlayerViewModel
                 var aid = pgc._episode.GetExtensionIfNotNull<long>(EpisodeExtensionDataId.Aid).ToString();
                 var cid = pgc._episode.GetExtensionIfNotNull<long>(EpisodeExtensionDataId.Cid).ToString();
                 DanmakuSend.ResetData(aid, cid);
-                pgc.InitializeDownloader(sources ?? []);
+                pgc.InitializeDownloader(sources ?? [], resolver.PlaybackInfo);
             }
         }
         catch (Exception ex)

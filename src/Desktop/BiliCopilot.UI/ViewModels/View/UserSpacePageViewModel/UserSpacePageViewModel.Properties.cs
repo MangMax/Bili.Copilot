@@ -217,7 +217,7 @@ public sealed partial class UserSpacePageViewModel
     public partial bool IsSearchEmpty { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AvatarUri))]
+    [NotifyPropertyChangedFor(nameof(IsAvatarVip))]
     public partial UserCard Card { get; set; }
 
     /// <summary>
@@ -228,7 +228,23 @@ public sealed partial class UserSpacePageViewModel
     /// 与卡片共用同一份 CDN 地址与磁盘缓存，既能让页头立即显示、避免闪变，
     /// 也能让串联动画的目标保持稳定。卡片数据仍提供其余资料字段.
     /// </remarks>
-    public Uri? AvatarUri => _profile?.Avatar?.Uri ?? Card?.Profile?.User.Avatar?.Uri;
+    [ObservableProperty]
+    public partial Uri? AvatarUri { get; private set; }
+
+    partial void OnCardChanged(UserCard value)
+    {
+        // WinRT 会将同值 URI 重新封送成新对象，重复赋值会令图片控件清空并重载。
+        // 只有导航未带图且卡片属于当前用户时，才需要用卡片补图。
+        if (_profile?.Avatar?.Uri is null)
+        {
+            var user = value?.Profile?.User;
+            AvatarUri = user?.Id == _profile?.Id ? user?.Avatar?.Uri : null;
+        }
+    }
+
+    private bool? _originVip;
+
+    public bool IsAvatarVip => Card?.Profile?.IsVip ?? _originVip ?? false;
 
     [ObservableProperty]
     public partial bool IsUserInformationLoading { get; set; }

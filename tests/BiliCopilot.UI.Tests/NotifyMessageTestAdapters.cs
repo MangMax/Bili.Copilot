@@ -16,6 +16,8 @@ namespace Humanizer
     // Command-only headless tests also compile without that optional dependency.
     public static class NotifyMessageTimeAdapter
     {
+        public static string Humanize(this DateTimeOffset value) => "relative time";
+
         public static string Humanize<T>(this T? value, DateTimeOffset? dateToCompare, System.Globalization.CultureInfo culture)
             where T : struct => "relative time";
     }

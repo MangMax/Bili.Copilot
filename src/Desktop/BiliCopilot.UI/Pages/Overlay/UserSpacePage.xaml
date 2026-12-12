@@ -85,7 +85,10 @@
         <Canvas IsHitTestVisible="False">
             <Grid x:Name="Backdrop" Height="600">
                 <Grid x:Name="BackdropImage">
-                    <controls:RecommendationCoverImage Source="{x:Bind ViewModel.Card.Banner.SourceUri, Mode=OneWay, FallbackValue={x:Null}}" />
+                    <controls:RecommendationCoverImage
+                        x:Name="BannerCover"
+                        ImageOpened="OnBannerOpened"
+                        Source="{x:Bind ViewModel.Card.Banner.SourceUri, Mode=OneWay, FallbackValue={x:Null}}" />
                     <Border Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" Opacity="0.18" />
                 </Grid>
                 <Border x:Name="BackdropFade">
@@ -112,7 +115,7 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <moment:UserSpacePageHeader Margin="-20,0" />
+                    <moment:UserSpacePageHeader x:Name="SpaceHeader" Canvas.ZIndex="1" Margin="-20,0" />
 
                     <Grid
                         x:Name="SectionHost"
@@ -594,6 +597,7 @@
         <moment:UserSpaceVideoSearchSection x:Name="SearchSection" Visibility="{x:Bind ViewModel.IsSearchMode, Mode=OneWay}" />
         <comment:CommentOverlayPanel
             x:Name="CommentPanel"
+            x:DeferLoadStrategy="Lazy"
             IsPanelOpened="{x:Bind ViewModel.IsCommentsOpened, Mode=TwoWay}"
             ViewModel="{x:Bind ViewModel.CommentModule, Mode=OneWay}" />
     </Grid>

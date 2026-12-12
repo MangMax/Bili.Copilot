@@ -1,5 +1,6 @@
 // Copyright (c) Bili Copilot. All rights reserved.
 
+using BiliCopilot.UI.Accounts;
 using BiliCopilot.UI.Icons;
 using BiliCopilot.UI.Controls;
 using BiliCopilot.UI.Controls.Moment;
@@ -42,7 +43,7 @@ public sealed partial class UserSpacePage : UserSpacePageBase, IParameterPage, I
     public ObservableCollection<object> DisplayVideos { get; } = new();
     private int _skeletonFillRounds;
     private int _avatarStartAttempts;
-    private bool _avatarStartInProgress;
+    private TaskCompletionSource? _firstFrame;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="UserSpacePage"/> class.
@@ -50,14 +51,40 @@ public sealed partial class UserSpacePage : UserSpacePageBase, IParameterPage, I
     public UserSpacePage()
     {
         InitializeComponent();
+        BannerCover.RegisterPropertyChangedCallback(RecommendationCoverImage.SourceProperty, OnBannerSourceChanged);
+        HideBanner();
+        RegisterPropertyChangedCallback(VisibilityProperty, OnVisibilityChanged);
         Loaded += OnSpaceLoaded;
         Unloaded += OnSpaceUnloaded;
     }
 
+    private void OnVisibilityChanged(DependencyObject sender, DependencyProperty property)
+    {
+        if (IsLoaded && Visibility == Visibility.Visible)
+        {
+            _ = ViewModel.ResumeAsync(_loadGeneration);
+        }
+    }
+
+    private bool _spaceEventsAttached;
+
     private void OnSpaceLoaded(object sender, RoutedEventArgs e)
     {
+        // 同步挂回时新的 Loaded 可能先于旧的 Unloaded，避免重复订阅。
+        if (_spaceEventsAttached)
+        {
+            return;
+        }
+
+        _spaceEventsAttached = true;
+        if (Visibility == Visibility.Visible)
+        {
+            _ = ViewModel.ResumeAsync(_loadGeneration);
+        }
+
         UpdateBackdropColor();
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        EnsureCommentPanel();
         SubmissionNav.SelectionChanged += OnSubmissionSelectionChanged;
         SubmissionNavOverlayView.SelectionChanged += OnSubmissionSelectionChanged;
         MomentFilterNav.SelectionChanged += OnMomentFilterSelectionChanged;
@@ -70,23 +97,53 @@ public sealed partial class UserSpacePage : UserSpacePageBase, IParameterPage, I
 
     private void OnSpaceUnloaded(object sender, RoutedEventArgs e)
     {
+        if (IsLoaded)
+        {
+            return;
+        }
+
+        _spaceEventsAttached = false;
+        HideBanner();
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         SubmissionNav.SelectionChanged -= OnSubmissionSelectionChanged;
         SubmissionNavOverlayView.SelectionChanged -= OnSubmissionSelectionChanged;
         MomentFilterNav.SelectionChanged -= OnMomentFilterSelectionChanged;
         MomentFilterNavOverlay.SelectionChanged -= OnMomentFilterSelectionChanged;
-        AttachMomentSection();
+        if (_momentSection is not null)
+        {
+            _momentSection.ListUpdated -= OnMomentSectionListUpdated;
+            _momentSection = null;
+        }
+
         ViewModel.VideoFeed.Items.CollectionChanged -= OnVideoFeedChanged;
         LayoutUpdated -= OnSpaceLayoutUpdated;
-        CancelAvatarTransition();
+        CancelPendingAvatarTransition();
+        StopPlayingAvatar();
         DisconnectHeader();
-        _activeScroll = null;
+        DisconnectScroll();
         ConnectBackdrop();
+    }
+
+    private void EnsureCommentPanel()
+    {
+        if (!ViewModel.IsCommentsOpened || CommentPanel is not null)
+        {
+            return;
+        }
+
+        // 首次展开时沿用页面所属的账号，关闭时保留面板及其绑定和动画。
+        _ = AccountSession.Find(this) is { } session
+            ? session.Create(() => FindName(nameof(CommentPanel)))
+            : FindName(nameof(CommentPanel));
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(UserSpacePageViewModel.SelectedSection) or nameof(UserSpacePageViewModel.IsSearchMode))
+        if (e.PropertyName is nameof(UserSpacePageViewModel.IsCommentsOpened))
+        {
+            EnsureCommentPanel();
+        }
+        else if (e.PropertyName is nameof(UserSpacePageViewModel.SelectedSection) or nameof(UserSpacePageViewModel.IsSearchMode))
         {
             QueueScrollHostUpdate();
         }
@@ -350,8 +407,7 @@ public sealed partial class UserSpacePage : UserSpacePageBase, IParameterPage, I
 
     private void OnSpaceLayoutUpdated(object? sender, object e)
     {
-        var root = ViewModel.IsSearchMode ? (DependencyObject)SearchSection : this;
-        var host = FindChild<IncrementVerticalScrollControl>(root);
+        var host = ViewModel.IsSearchMode ? FindChild<IncrementVerticalScrollControl>(SearchSection) : SpaceScroll;
         var scroll = host is null ? null : FindChild<ScrollView>(host);
         if (scroll is null)
         {
@@ -364,24 +420,14 @@ public sealed partial class UserSpacePage : UserSpacePageBase, IParameterPage, I
             return;
         }
 
-        if (_activeScroll is not null)
-        {
-            _activeScroll.SizeChanged -= OnSpaceScrollSizeChanged;
-            _activeScroll.ViewChanged -= OnSpaceScrollViewChanged;
-        }
-
-        if (_activeScrollHost is not null)
-        {
-            _activeScrollHost.BudgetChanged -= OnScrollHostBudgetChanged;
-        }
-
+        DisconnectScroll();
         DisconnectHeader();
         _activeScroll = scroll;
         _activeScroll.SizeChanged += OnSpaceScrollSizeChanged;
         _activeScroll.ViewChanged += OnSpaceScrollViewChanged;
         _activeScrollHost = host;
         host.BudgetChanged += OnScrollHostBudgetChanged;
-        _activeHeader = FindChild<UserSpacePageHeader>(scroll);
+        _activeHeader = host == SpaceScroll ? SpaceHeader : null;
         if (_activeHeader is not null)
         {
             _activeHeader.SizeChanged += OnHeaderSizeChanged;
@@ -393,6 +439,22 @@ public sealed partial class UserSpacePage : UserSpacePageBase, IParameterPage, I
         SyncVideoDisplay();
     }
 
+    private void DisconnectScroll()
+    {
+        if (_activeScroll is not null)
+        {
+            _activeScroll.SizeChanged -= OnSpaceScrollSizeChanged;
+            _activeScroll.ViewChanged -= OnSpaceScrollViewChanged;
+            _activeScroll = null;
+        }
+
+        if (_activeScrollHost is not null)
+        {
+            _activeScrollHost.BudgetChanged -= OnScrollHostBudgetChanged;
+            _activeScrollHost = null;
+        }
+    }
+
     private void DisconnectHeader()
     {
         if (_activeHeader is not null)
@@ -402,7 +464,7 @@ public sealed partial class UserSpacePage : UserSpacePageBase, IParameterPage, I
         }
     }
 
-    private void CancelAvatarTransition()
+    private void CancelPendingAvatarTransition()
     {
         StopAvatarTransition();
         if (_navigationProfile is { } profile
@@ -473,6 +535,40 @@ public sealed partial class UserSpacePage : UserSpacePageBase, IParameterPage, I
 
     private void OnPageThemeChanged(FrameworkElement sender, object args) => UpdateBackdropColor();
 
+    private bool _bannerVisible;
+
+    private void OnBannerSourceChanged(DependencyObject sender, DependencyProperty property) => HideBanner();
+
+    private void HideBanner()
+    {
+        // 加载或失败时只露出页面底色，换人时同时中断上一张图的淡入。
+        var visual = ElementCompositionPreview.GetElementVisual(BannerCover);
+        _bannerVisible = false;
+        visual.StopAnimation(nameof(visual.Opacity));
+        visual.Opacity = 0f;
+    }
+
+    private void OnBannerOpened(object? sender, EventArgs args)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(BannerCover);
+        if (_bannerVisible)
+        {
+            // 同一图源因尺寸变化重新解码时保持可见。
+            return;
+        }
+
+        _bannerVisible = true;
+        visual.Opacity = 1f;
+        if (_uiSettings.AnimationsEnabled)
+        {
+            using var fade = visual.Compositor.CreateScalarKeyFrameAnimation();
+            fade.InsertKeyFrame(0f, 0f);
+            fade.InsertKeyFrame(1f, 1f);
+            fade.Duration = TimeSpan.FromMilliseconds(220);
+            visual.StartAnimation(nameof(visual.Opacity), fade);
+        }
+    }
+
     private void UpdateBackdropColor()
     {
         // 透明端保留底色的 RGB，避免 Transparent 的白色分量产生灰雾。
@@ -507,15 +603,20 @@ public sealed partial class UserSpacePage : UserSpacePageBase, IParameterPage, I
         if (parameter is UserProfile profile)
         {
             // 复用页面时停在上一目标的滚动位置会让新目标从中段开始，先回到顶部。
-            _activeScrollHost?.ResetScrollPosition();
+            _activeScroll?.ScrollTo(0, 0, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled));
 
             // 叠层按类型缓存页面，同一页面会再次收到新的用户参数。
-            ViewModel.InitializeCommand.Execute(profile);
+            StopPlayingAvatar();
+            ReleaseFirstFrame();
+            var (image, vip) = UserSpaceNavigation.GetOrigin(profile);
+            if (image is not null && profile.Avatar?.Uri is { } uri)
+            {
+                SpaceHeader.AvatarImage.PrimeAvatar(uri, image);
+            }
 
-            // 记录本次页面发起的加载代次，卸载时只取消这一代，不影响新页面。
+            _ = ViewModel.InitializeForNavigationAsync(profile, vip, WaitForFirstFrameAsync);
             _loadGeneration = ViewModel.CurrentLoadGeneration;
             AttachMomentSection();
-            ViewModel.InitializeUserInformationCommand.Execute(default);
 
             // 叠层页会按类型缓存，复用页面不会再触发 Loaded；每次收到参数都重新等待布局。
             BeginAvatarTransition(profile);
@@ -526,11 +627,40 @@ public sealed partial class UserSpacePage : UserSpacePageBase, IParameterPage, I
         }
     }
 
+    private Task WaitForFirstFrameAsync()
+    {
+        var frame = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _firstFrame = frame;
+        CompositionTarget.Rendering += OnFirstFrame;
+        return frame.Task;
+    }
+
+    private void OnFirstFrame(object? sender, object args)
+    {
+        ReleaseFirstFrame();
+        var generation = _loadGeneration;
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            if (generation == ViewModel.CurrentLoadGeneration && Visibility == Visibility.Visible)
+            {
+                ViewModel.InitializeUserInformationCommand.Execute(default);
+            }
+        });
+    }
+
+    private void ReleaseFirstFrame()
+    {
+        CompositionTarget.Rendering -= OnFirstFrame;
+        _firstFrame?.TrySetResult();
+        _firstFrame = null;
+    }
+
+    private void StopPlayingAvatar() => SpaceHeader.ResetAvatarDetails();
+
     private void BeginAvatarTransition(UserProfile profile)
     {
         _navigationProfile = profile;
         LayoutUpdated -= OnAvatarLayoutUpdated;
-        _avatarStartInProgress = false;
 
         if (profile.Avatar?.Uri is not { } avatar)
         {
@@ -545,13 +675,6 @@ public sealed partial class UserSpacePage : UserSpacePageBase, IParameterPage, I
             return;
         }
 
-        // 页头头像按自己的尺寸重新解码，慢网络下会空一段时间；
-        // 先把源头像已经解码好的位图顶上，串联落地时不会是空位.
-        if ((_activeHeader ?? FindChild<UserSpacePageHeader>(this)) is { } header)
-        {
-            AvatarConnectedAnimation.TryPrime(header.AvatarElement);
-        }
-
         // 新页面和复用页面都要等自身可见、页头完成布局后再启动，
         // 而不是依赖只触发一次的 Loaded。
         _avatarStartAttempts = 0;
@@ -560,15 +683,10 @@ public sealed partial class UserSpacePage : UserSpacePageBase, IParameterPage, I
 
     private void OnAvatarLayoutUpdated(object? sender, object e)
     {
-        if (_avatarStartInProgress)
-        {
-            return;
-        }
-
         if (++_avatarStartAttempts > MaxAvatarStartAttempts)
         {
             // 页面始终没有完成布局：释放本页尚未启动的请求。
-            CancelAvatarTransition();
+            CancelPendingAvatarTransition();
             return;
         }
 
@@ -602,43 +720,38 @@ public sealed partial class UserSpacePage : UserSpacePageBase, IParameterPage, I
             return;
         }
 
-        var header = _activeHeader ?? FindChild<UserSpacePageHeader>(this);
-        if (header is null || header.AvatarElement.ActualWidth <= 0)
+        if (SpaceHeader.AvatarElement.ActualWidth <= 0)
         {
             return;
         }
 
-        _avatarStartInProgress = true;
-        LayoutUpdated -= OnAvatarLayoutUpdated;
-        StartAvatarTransition(header, profile.Id, avatar);
-    }
-
-    private void StartAvatarTransition(UserSpacePageHeader header, string userId, Uri avatar)
-    {
-        try
+        StopAvatarTransition();
+        if (AvatarConnectedAnimation.TakeOrigin(SpaceHeader.AvatarElement, profile.Id, avatar) is (var origin, var badgeWidth))
         {
-            AvatarConnectedAnimation.TryStart(header.AvatarElement, userId, avatar);
-        }
-        finally
-        {
-            _avatarStartInProgress = false;
+            // 非动画回顶也可能在下一次合成才生效。布局变换仍含旧偏移时，按回顶后的页头位置起飞。
+            origin.Y -= _activeScroll?.VerticalOffset ?? 0;
+            SpaceHeader.StartAvatarTransition(origin, badgeWidth);
         }
     }
 
     private void StopAvatarTransition()
-    {
-        LayoutUpdated -= OnAvatarLayoutUpdated;
-        _avatarStartInProgress = false;
-    }
+        => LayoutUpdated -= OnAvatarLayoutUpdated;
 
     public void CancelLoading()
         => CancelPageLoad();
 
     protected override void OnPageUnloaded()
-        => CancelPageLoad();
+    {
+        if (!IsLoaded)
+        {
+            CancelPageLoad();
+        }
+    }
 
     private void CancelPageLoad()
     {
+        // 返回或被覆盖时页面仍在淡出，让已启动的头像动画自然结束。复用和卸载时再复位。
+        CancelPendingAvatarTransition();
         // 只有真正取消了本页记录的那一代，才把记录刷新为新的当前代次：
         // 返回页面后再次切走/关闭仍能取消新发起的加载，而旧页面的过期记录
         // 不会误伤之后发起的新加载。
@@ -646,6 +759,8 @@ public sealed partial class UserSpacePage : UserSpacePageBase, IParameterPage, I
         {
             _loadGeneration = ViewModel.CurrentLoadGeneration;
         }
+
+        ReleaseFirstFrame();
     }
 }
 

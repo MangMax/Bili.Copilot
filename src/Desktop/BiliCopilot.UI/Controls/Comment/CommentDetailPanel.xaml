@@ -19,17 +19,48 @@
             <RowDefinition />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <controls:IncrementVerticalScrollControl x:Name="View" LoadMoreCommand="{x:Bind ViewModel.LoadItemsCommand, Mode=OneWay}">
+        <controls:IncrementVerticalScrollControl x:Name="View" LoadMoreCommand="{x:Bind ViewModel.AutoLoadCommand, Mode=OneWay}">
             <controls:IncrementVerticalScrollControl.Element>
-                <StackPanel Margin="0,0,0,12" Spacing="12">
-                    <local:CommentItemControl IsMoreEnabled="False" ViewModel="{x:Bind ViewModel.Data, Mode=OneWay}" />
-                    <repeater:AppRepeater ItemsSource="{x:Bind ViewModel.Comments, Mode=OneWay}">
-                        <repeater:AppRepeater.ItemTemplate>
-                            <DataTemplate x:DataType="items:CommentItemViewModel">
-                                <local:CommentItemControl Margin="0,2" ViewModel="{x:Bind}" />
-                            </DataTemplate>
-                        </repeater:AppRepeater.ItemTemplate>
-                    </repeater:AppRepeater>
+                <StackPanel
+                    Margin="0,0,0,12"
+                    Padding="12,12,12,8"
+                    VerticalAlignment="Top"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    CornerRadius="{StaticResource ControlCornerRadius}">
+                    <local:CommentItemControl IsReplyEnabled="False" ViewModel="{x:Bind ViewModel.Data, Mode=OneWay}" />
+                    <StackPanel
+                        Margin="6,8,0,0"
+                        Padding="7,0,0,0"
+                        BorderBrush="{ThemeResource ControlStrongStrokeColorDisabledBrush}"
+                        BorderThickness="1,0,0,0">
+                        <repeater:AppRepeater RepeaterTabFocusNavigation="Local" ItemsSource="{x:Bind ViewModel.Comments, Mode=OneWay}">
+                            <repeater:AppRepeater.ItemTemplate>
+                                <DataTemplate x:DataType="items:CommentItemViewModel">
+                                    <Grid Margin="0,4,0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border
+                                            Width="9"
+                                            Height="13"
+                                            Margin="{x:Bind local:CommentDetailPanel.GetConnectorMargin(IsIndirectReply), Mode=OneWay}"
+                                            VerticalAlignment="Top"
+                                            BorderBrush="{ThemeResource ControlStrongStrokeColorDefaultBrush}"
+                                            BorderThickness="1,0,0,1"
+                                            CornerRadius="0,0,0,4"
+                                            Visibility="{x:Bind local:CommentDetailPanel.GetConnectorVisibility(IsBranchRoot), Mode=OneWay}" />
+                                        <local:CommentItemControl Grid.Column="1" AvatarSize="24" ViewModel="{x:Bind}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </repeater:AppRepeater.ItemTemplate>
+                        </repeater:AppRepeater>
+                        <TextBlock Margin="0,6,0,10" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Text="{ext:Locale Name=RequestReplyFailed}" Visibility="{x:Bind ViewModel.LoadFailed, Mode=OneWay}" />
+                        <HyperlinkButton
+                            Command="{x:Bind ViewModel.LoadItemsCommand, Mode=OneWay}"
+                            Content="{x:Bind local:CommentThreadControl.GetLoadLabel(ViewModel.LoadFailed), Mode=OneWay}"
+                            Visibility="{x:Bind ViewModel.CanLoadMore, Mode=OneWay}" />
+                    </StackPanel>
                 </StackPanel>
             </controls:IncrementVerticalScrollControl.Element>
         </controls:IncrementVerticalScrollControl>
@@ -38,7 +69,7 @@
             Emoji="&#x1FAE2;"
             Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}">
             <base:EmptyHolder.ActionElement>
-                <HyperlinkButton Command="{x:Bind ViewModel.RefreshCommand, Mode=OneWay}" Content="{ext:Locale Name=Refresh}" />
+                <HyperlinkButton Command="{x:Bind ViewModel.ReloadCommand, Mode=OneWay}" Content="{ext:Locale Name=Refresh}" />
             </base:EmptyHolder.ActionElement>
         </base:EmptyHolder>
         <components:LoadingWidget
@@ -50,6 +81,7 @@
             Grid.Row="1"
             Margin="16,0"
             IsEnabled="{x:Bind ViewModel.IsReplying, Mode=OneWay, Converter={StaticResource ObjectToBoolReverseConverter}}"
+            Text="{x:Bind ViewModel.Draft.Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue={x:Null}}"
             ReplyTip="{x:Bind ViewModel.ReplyTarget, Mode=OneWay}"
             ResetSelectedCommand="{x:Bind ViewModel.ResetReplyTargetCommand, Mode=OneWay}"
             SendCommand="{x:Bind ViewModel.SendReplyCommand, Mode=OneWay}" />

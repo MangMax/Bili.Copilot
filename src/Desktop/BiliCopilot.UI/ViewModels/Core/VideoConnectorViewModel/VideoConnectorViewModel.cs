@@ -47,23 +47,33 @@ public sealed partial class VideoConnectorViewModel : ViewModelBase, IPlayerConn
         return new PlaylistInitializedEventArgs(prev != null, next != null, prevName, nextName);
     }
 
-    public void InitializeDownloader(List<PlayerFormatInformation>? formats)
+    public void InitializeDownloader(List<PlayerFormatInformation>? formats, DashMediaInformation? playbackInfo = null)
     {
         Downloader.Clear();
         Downloader.VideoId = _view.Information.Identifier.Id;
         Downloader.PartId = _part.Identifier.Id;
-        var season = _view.Seasons?.FirstOrDefault(item => item.Videos.Any(video => video.Identifier.Id == Downloader.VideoId));
+        var season = DownloadCollection.Find(_view.Seasons, Downloader.VideoId);
+        Downloader.Collection = season;
         Downloader.DownloadGroupKey = season is null ? null : $"ugc:{season.Id}";
 
         Downloader.InitializeMetas(
             GetWebLink(),
-            season?.Title ?? _view.Information.Identifier.Title,
+            season?.Title ?? PreferSnapshotTitle(),
             _view.Information.Identifier.Cover?.Uri,
             _view.Information.Publisher.User.Name,
             formats?.AsReadOnly() ?? Array.AsReadOnly(Array.Empty<PlayerFormatInformation>()),
             _view.Parts?.Count > 1 ? _view.Parts.AsReadOnly() : default,
-            _view.Parts.IndexOf(_part) + 1);
+            _view.Parts.IndexOf(_part) + 1,
+            playbackInfo);
     }
+
+    /// <summary>
+    /// 单集标题优先用信息流里用户看到的标题：合集内单集的接口标题常是「正片」这类占位名.
+    /// </summary>
+    private string PreferSnapshotTitle()
+        => _snapshot.Video?.Identifier.Title is { Length: > 0 } snapshotTitle
+            ? snapshotTitle
+            : _view.Information.Identifier.Title;
 
     public MediaSnapshot? GetAdjacentMedia(int direction)
     {

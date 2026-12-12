@@ -61,7 +61,7 @@
                     </MenuFlyoutItem>
                     <MenuFlyoutSeparator />
                     <MenuFlyoutItem
-                        Command="{x:Bind ViewModel.ShowOwnUserSpaceCommand}"
+                        Click="OnOwnSpaceClick"
                         KeyboardAcceleratorTextOverride="{x:Bind ViewModel.MomentCount, Mode=OneWay, Converter={StaticResource CountConverter}}"
                         Text="{ext:Locale Name=MyDynamic}">
                         <MenuFlyoutItem.Icon>
@@ -85,7 +85,7 @@
                         </MenuFlyoutItem.Icon>
                     </MenuFlyoutItem>
                     <MenuFlyoutSeparator />
-                    <MenuFlyoutItem Command="{x:Bind ViewModel.ShowOwnUserSpaceCommand}" Text="{ext:Locale Name=Personal}">
+                    <MenuFlyoutItem Click="OnOwnSpaceClick" Text="{ext:Locale Name=Personal}">
                         <MenuFlyoutItem.Icon>
                             <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconPerson}" />
                         </MenuFlyoutItem.Icon>

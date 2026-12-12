@@ -15,6 +15,14 @@ public sealed partial class ArticleReaderToolBar : ArticleReaderPageControlBase
     /// </summary>
     public ArticleReaderToolBar() => InitializeComponent();
 
+    private void OnAvatarClick(object sender, RoutedEventArgs args)
+    {
+        if (ViewModel?.Content?.Author?.Profile is { } author)
+        {
+            UserSpaceNavigation.Open(Avatar, author.User, ViewModel.ShowUserSpaceCommand, AvatarGroup, author.IsVip);
+        }
+    }
+
     private static bool IsKnown(bool? state) => state.HasValue;
 
     private static string GetLikeHelp(bool? state)

@@ -119,6 +119,8 @@ internal static class GlobalDependencies
         builder.Services.AddSingleton<IAuthenticationService, AccountAuthenticationService>();
         builder.Services.AddSingleton(_ => new BBDownT.DownloadEngine(
             Path.Combine(Microsoft.Windows.Storage.ApplicationData.GetDefault().LocalFolder.Path, "Downloads")));
+        BBDownT.DownloadEngine.MaxConcurrentDownloads = Math.Clamp(
+            (int)SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.MaxConcurrentDownloads, 2d), 1, 4);
 
         builder.AddWinUIQRCodeResolver(static _ => Task.CompletedTask)
             .AddBiliClient()

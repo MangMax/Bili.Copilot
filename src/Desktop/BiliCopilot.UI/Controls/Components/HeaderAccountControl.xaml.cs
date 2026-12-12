@@ -19,6 +19,15 @@ public sealed partial class HeaderAccountControl : HeaderAccountControlBase
 {
     private TextBlock? _accountSwitchCount;
 
+    private void OnOwnSpaceClick(object sender, RoutedEventArgs args)
+    {
+        if (ViewModel?.MyProfile is { } profile)
+        {
+            // 菜单关闭时弹出层不再可用，只传递当前账户的身份，保留正常页面过渡。
+            UserSpaceNavigation.Open(null, profile.User, ViewModel.ShowOwnUserSpaceCommand, isVip: profile.IsVip);
+        }
+    }
+
     /// <summary>
     /// Initializes a new instance of the <see cref="HeaderAccountControl"/> class.
     /// </summary>

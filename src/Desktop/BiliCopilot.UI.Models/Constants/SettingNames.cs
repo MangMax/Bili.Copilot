@@ -77,6 +77,7 @@ public enum SettingNames
     IsGalleryWindowMaximized,
     DownloadWithDanmaku,
     DownloadFolder,
+    MaxConcurrentDownloads,
     UseExternalBBDown,
     OnlyCopyCommandWhenDownload,
     WithoutCredentialWhenGenDownloadCommand,
@@ -230,4 +231,5 @@ public enum SettingNames
     /// 自适应清晰度的设备解码能力记忆（#264，编码×软硬解键控的像素速率上限，7 天过期）.
     /// </summary>
     AdaptiveDeviceCapMemory,
+    DownloadNamingProfile,
 }

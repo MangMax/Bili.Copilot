@@ -136,6 +136,7 @@ public sealed partial class SettingsPageViewModel
     public partial bool DownloadWithDanmaku { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DownloadNamingDescription))]
     public partial bool UseExternalBBDown { get; set; }
 
     [ObservableProperty]
@@ -146,6 +147,9 @@ public sealed partial class SettingsPageViewModel
 
     [ObservableProperty]
     public partial bool FilterAISubtitle { get; set; }
+
+    [ObservableProperty]
+    public partial double MaxConcurrentDownloads { get; set; }
 
     [ObservableProperty]
     public partial bool IsAIStreamingResponse { get; set; }

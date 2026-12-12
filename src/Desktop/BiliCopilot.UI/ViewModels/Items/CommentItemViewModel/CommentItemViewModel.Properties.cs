@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using Richasy.BiliKernel.Bili.Comment;
 using Richasy.BiliKernel.Models.Appearance;
+using Richasy.BiliKernel.Models.User;
 
 namespace BiliCopilot.UI.ViewModels.Items;
 
@@ -25,7 +26,22 @@ public sealed partial class CommentItemViewModel
     /// <summary>
     /// 子评论条数.
     /// </summary>
-    public int ChildCount { get; init; }
+    [ObservableProperty]
+    public partial int ChildCount { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsUploader { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasNestedReplies { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsBranchRoot { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsIndirectReply { get; set; }
+
+    public System.Windows.Input.ICommand? OpenBranchCommand { get; init; }
 
     /// <summary>
     /// 发布的相对时间.
@@ -66,4 +82,31 @@ public sealed partial class CommentItemViewModel
     /// 内容.
     /// </summary>
     public EmoteText Content { get; init; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ReplyBody))]
+    public partial ReplyReference? ReplyPrefix { get; set; }
+
+    public EmoteText ReplyBody
+    {
+        get
+        {
+            if (ReplyPrefix is null)
+            {
+                return Content;
+            }
+
+            var body = Content.Text[ReplyPrefix.Text.Length..];
+            return new EmoteText(body, Content.Emotes, Content.Pictures)
+            {
+                Links = Content.Links?.Where(link => !link.IsFirstOccurrenceOnly || link.Text.Length == 0
+                    || !(link.Kind == TextLinkKind.Mention && link.Text == "@" + ReplyPrefix.User.Name)).ToArray(),
+            };
+        }
+    }
+}
+
+public sealed record ReplyReference(string Text, UserProfile User)
+{
+    public string Label => Text[..^1];
 }

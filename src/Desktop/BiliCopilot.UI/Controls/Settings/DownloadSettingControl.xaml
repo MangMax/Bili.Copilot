@@ -8,6 +8,7 @@
     xmlns:ext="using:BiliCopilot.UI.Extensions"
     xmlns:local="using:BiliCopilot.UI.Controls.Settings"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:view="using:BiliCopilot.UI.ViewModels.View"
     mc:Ignorable="d">
 
     <base:SettingsExpander Description="{ext:Locale Name=DownloadSettingDescription}" Header="{ext:Locale Name=DownloadSetting}">
@@ -32,8 +33,37 @@
                     </Button>
                 </StackPanel>
             </base:SettingsCard>
+            <base:SettingsCard Header="{ext:Locale Name=DownloadNaming}">
+                <base:SettingsCard.Description>
+                    <TextBlock Text="{x:Bind ViewModel.DownloadNamingDescription, Mode=OneWay}" TextWrapping="Wrap" />
+                </base:SettingsCard.Description>
+                <ComboBox
+                    MinWidth="144"
+                    AutomationProperties.AutomationId="DownloadNamingProfile"
+                    AutomationProperties.Name="{ext:Locale Name=DownloadNaming}"
+                    IsEnabled="{x:Bind ViewModel.UseExternalBBDown, Mode=OneWay, Converter={StaticResource ObjectToBoolReverseConverter}}"
+                    ItemsSource="{x:Bind ViewModel.DownloadNamingOptions, Mode=OneWay}"
+                    SelectedItem="{x:Bind ViewModel.SelectedDownloadNaming, Mode=TwoWay}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="view:DownloadNamingOption">
+                            <TextBlock Text="{x:Bind Label, Mode=OneTime}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </base:SettingsCard>
             <base:SettingsCard Header="{ext:Locale Name=DownloadWithDanmaku}">
                 <ToggleSwitch IsOn="{x:Bind ViewModel.DownloadWithDanmaku, Mode=TwoWay}" />
+            </base:SettingsCard>
+            <base:SettingsCard Description="{ext:Locale Name=MaxConcurrentDownloadsDescription}" Header="{ext:Locale Name=MaxConcurrentDownloads}">
+                <NumberBox
+                    MinWidth="120"
+                    AutomationProperties.AutomationId="MaxConcurrentDownloads"
+                    AutomationProperties.Name="{ext:Locale Name=MaxConcurrentDownloads}"
+                    Maximum="4"
+                    Minimum="1"
+                    SmallChange="1"
+                    SpinButtonPlacementMode="Compact"
+                    Value="{x:Bind ViewModel.MaxConcurrentDownloads, Mode=TwoWay}" />
             </base:SettingsCard>
             <base:SettingsCard Header="{ext:Locale Name=SkipAISubtitle}">
                 <ToggleSwitch IsOn="{x:Bind ViewModel.FilterAISubtitle, Mode=TwoWay}" />

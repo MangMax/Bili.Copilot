@@ -19,7 +19,7 @@ namespace BiliCopilot.UI.Resolvers;
 internal abstract class DashMediaSourceResolver(BiliMediaType mediaType) : MediaSourceResolverBase, IAdaptiveQualityResolver
 {
     protected MediaSnapshot Snapshot { get; private set; }
-    protected DashMediaInformation? PlaybackInfo { get; private set; }
+    internal DashMediaInformation? PlaybackInfo { get; private set; }
     protected int SourceGeneration { get; private set; }
     protected abstract IBiliCookiesResolver CookiesResolver { get; }
     protected abstract ILogger Logger { get; }

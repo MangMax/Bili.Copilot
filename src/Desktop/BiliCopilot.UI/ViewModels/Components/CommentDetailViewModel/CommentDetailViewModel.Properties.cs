@@ -17,15 +17,33 @@ public sealed partial class CommentDetailViewModel
     private readonly ILogger<CommentDetailViewModel> _logger;
     private readonly Action<CommentDetailViewModel> _showMoreAction;
 
-    private bool _preventLoadMore;
-    private long _offset;
+    private readonly Action<CommentItemViewModel> _replyInline;
+    private readonly Dictionary<string, CommentItemViewModel> _rows = [];
+    private CommentThread _thread;
+    private string? _branchId;
+    private long _upMid;
     private CommentItemViewModel? _replyItem;
+
+    public ObservableCollection<CommentItemViewModel> InlineReplies { get; } = new();
+
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanLoadMore { get; set; } = true;
+
+    public ObservableCollection<CommentItemViewModel> UnresolvedBranches { get; } = new();
+
+    [ObservableProperty]
+    public partial bool LoadFailed { get; set; }
 
     [ObservableProperty]
     public partial bool IsEmpty { get; set; }
 
     [ObservableProperty]
     public partial bool IsLoading { get; set; }
+
+    public CommentDraft Draft { get; } = new();
 
     [ObservableProperty]
     public partial string ReplyTarget { get; set; }

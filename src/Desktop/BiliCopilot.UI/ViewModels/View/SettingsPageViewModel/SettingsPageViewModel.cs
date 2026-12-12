@@ -118,6 +118,7 @@ public sealed partial class SettingsPageViewModel : AISettingsViewModelBase
         OnlyCopyCommandWhenDownload = SettingsToolkit.ReadLocalSetting(SettingNames.OnlyCopyCommandWhenDownload, false);
         WithoutCredentialWhenGenDownloadCommand = SettingsToolkit.ReadLocalSetting(SettingNames.WithoutCredentialWhenGenDownloadCommand, false);
         FilterAISubtitle = SettingsToolkit.ReadLocalSetting(SettingNames.FilterAISubtitle, true);
+        MaxConcurrentDownloads = SettingsToolkit.ReadLocalSetting(SettingNames.MaxConcurrentDownloads, 2d);
         IsAIStreamingResponse = SettingsToolkit.ReadLocalSetting(SettingNames.IsAIStreamingResponse, true);
         if (string.IsNullOrEmpty(DefaultDownloadPath))
         {
@@ -543,6 +544,13 @@ public sealed partial class SettingsPageViewModel : AISettingsViewModelBase
 
     partial void OnFilterAISubtitleChanged(bool value)
         => SettingsToolkit.WriteLocalSetting(SettingNames.FilterAISubtitle, value);
+
+    partial void OnMaxConcurrentDownloadsChanged(double value)
+    {
+        value = Math.Clamp(value, 1, 4);
+        SettingsToolkit.WriteLocalSetting(SettingNames.MaxConcurrentDownloads, value);
+        BBDownT.DownloadEngine.MaxConcurrentDownloads = (int)value;
+    }
 
     partial void OnPlayNextWithoutTipChanged(bool value)
         => SettingsToolkit.WriteLocalSetting(SettingNames.PlayNextWithoutTip, value);

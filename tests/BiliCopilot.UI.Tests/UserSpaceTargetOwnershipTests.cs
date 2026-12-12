@@ -4,7 +4,9 @@ using BiliCopilot.UI.Models.Constants;
 using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Components;
 using BiliCopilot.UI.ViewModels.Core;
+using BiliCopilot.UI.ViewModels.Items;
 using BiliCopilot.UI.ViewModels.View;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Richasy.BiliKernel.Bili.Moment;
 using Richasy.BiliKernel.Bili.Search;
@@ -43,6 +45,209 @@ public sealed class UserSpaceTargetOwnershipTests : IDisposable
     {
         NavigationTestServices.Settings.Value = null;
         NavigationTestServices.Current.Value = null;
+    }
+
+    [Fact]
+    public async Task NavigationDisplaysKnownVipBeforeFirstFrameAndSkipsSupersededLoads()
+    {
+        var moments = new MomentService();
+        var relationships = new RelationshipService();
+        var harness = Create(moments, relationships, new UserService(), new SearchService());
+        var page = harness.Page;
+        var frame = new TaskCompletionSource();
+        var first = page.InitializeForNavigationAsync(User("A"), true, () => frame.Task);
+        Assert.True(page.IsAvatarVip);
+        Assert.Equal(User("A").Avatar!.Uri, page.AvatarUri);
+        Assert.Empty(moments.Requests);
+        Assert.Empty(relationships.Requests);
+
+        page.InitializeCommand.Execute(User("B"));
+        Assert.False(page.IsAvatarVip);
+        frame.SetResult();
+        await first;
+        Assert.Equal("B", Assert.Single(moments.Requests).UserId);
+        Assert.Single(relationships.Requests);
+        await DrainAsync(harness, moments, relationships);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(null, true)]
+    [InlineData(false, false)]
+    public async Task CardResolvesVipAndNextNavigationClearsIt(bool? hint, bool confirmed)
+    {
+        var users = new UserService();
+        var moments = new MomentService();
+        var relationships = new RelationshipService();
+        var harness = Create(moments, relationships, users, new SearchService());
+        var page = harness.Page;
+        var load = page.InitializeForNavigationAsync(User("A"), hint);
+        var card = page.InitializeUserInformationCommand.ExecuteAsync(null);
+        Assert.Equal(hint == true, page.IsAvatarVip);
+        users.Complete(Assert.Single(users.Requests),
+            new UserCard(new UserDetailProfile(User("A"), null, null, confirmed), new UserCommunityInformation("A")));
+        await card;
+        Assert.Equal(confirmed, page.IsAvatarVip);
+        await DrainAsync(harness, moments, relationships);
+        await load;
+        page.InitializeCommand.Execute(User("B"));
+        Assert.False(page.IsAvatarVip);
+        await DrainAsync(harness, moments, relationships);
+    }
+
+    [Theory]
+    [InlineData("B")]
+    [InlineData(null)]
+    public async Task MissingOrMismatchedProfileKeepsPreviewAndAllowsRetry(string? responseId)
+    {
+        var users = new UserService();
+        var moments = new MomentService();
+        var relationships = new RelationshipService();
+        var harness = Create(moments, relationships, users, new SearchService());
+        var page = harness.Page;
+        var load = page.InitializeForNavigationAsync(User("A"), false);
+        var card = page.InitializeUserInformationCommand.ExecuteAsync(null);
+        var profile = responseId is null ? null : new UserDetailProfile(User(responseId), null, null, true);
+        users.Complete(Assert.Single(users.Requests), new UserCard(profile, new UserCommunityInformation("A")));
+        await card;
+        await DrainAsync(harness, moments, relationships);
+        await load;
+        Assert.False(page.IsAvatarVip);
+        Assert.Null(page.Card);
+        Assert.True(page.HasUserInformationError);
+        Assert.Equal(User("A").Avatar!.Uri, page.AvatarUri);
+
+        var retry = page.InitializeUserInformationCommand.ExecuteAsync(null);
+        var valid = new UserCard(new UserDetailProfile(new UserProfile("A"), null, null, true), new UserCommunityInformation("A"));
+        users.Complete(users.Requests[1], valid);
+        await retry;
+        Assert.Same(valid, page.Card);
+        Assert.True(page.IsAvatarVip);
+        Assert.False(page.HasUserInformationError);
+        Assert.Equal(User("A").Avatar!.Uri, page.AvatarUri);
+    }
+
+    [Fact]
+    public async Task CardFailurePreservesKnownVip()
+    {
+        var users = new UserService();
+        var moments = new MomentService();
+        var relationships = new RelationshipService();
+        var harness = Create(moments, relationships, users, new SearchService());
+        var page = harness.Page;
+        var load = page.InitializeForNavigationAsync(User("A"), true);
+        var card = page.InitializeUserInformationCommand.ExecuteAsync(null);
+        Assert.Single(users.Requests).Completion.SetException(new InvalidOperationException());
+        await card;
+        Assert.True(page.HasUserInformationError);
+        Assert.True(page.IsAvatarVip);
+        await DrainAsync(harness, moments, relationships);
+        await load;
+    }
+
+    [Fact]
+    public async Task ReturnBeforeFirstFrameResumesOnlyOnceAndKeepsTheSelectedUser()
+    {
+        var users = new UserService();
+        var moments = new MomentService();
+        var relationships = new RelationshipService();
+        var harness = Create(moments, relationships, users, new SearchService());
+        var page = harness.Page;
+        var frame = new TaskCompletionSource();
+        var stale = page.InitializeForNavigationAsync(User("A"), true, () => frame.Task);
+        var previous = page.CurrentLoadGeneration;
+        Assert.True(page.CancelLoad(previous));
+        await page.ResumeAsync(previous);
+        Assert.Empty(users.Requests);
+
+        var resume = page.ResumeAsync(page.CurrentLoadGeneration);
+        await page.ResumeAsync(page.CurrentLoadGeneration);
+        frame.SetResult();
+        await stale;
+        Assert.True(page.IsAvatarVip);
+        Assert.Equal("A", Assert.Single(moments.Requests).UserId);
+        Assert.Single(relationships.Requests);
+        users.Complete(Assert.Single(users.Requests), Card("A"));
+        await page.InitializeUserInformationCommand.ExecutionTask!;
+        await DrainAsync(harness, moments, relationships);
+        await resume;
+        Assert.True(page.CancelLoad(page.CurrentLoadGeneration));
+        await page.ResumeAsync(page.CurrentLoadGeneration);
+        Assert.Single(users.Requests);
+        Assert.Single(moments.Requests);
+        Assert.Single(relationships.Requests);
+    }
+
+    [Fact]
+    public async Task CancelledCardCannotReplaceResumedCardOrClearItsLoadingState()
+    {
+        var users = new UserService();
+        var moments = new MomentService();
+        var relationships = new RelationshipService();
+        var harness = Create(moments, relationships, users, new SearchService());
+        var page = harness.Page;
+        page.InitializeCommand.Execute(User("A"));
+        await DrainAsync(harness, moments, relationships);
+        var oldCard = page.InitializeUserInformationCommand.ExecuteAsync(null);
+        Assert.True(page.IsUserInformationLoading);
+        Assert.True(page.CancelLoad(page.CurrentLoadGeneration));
+        Assert.False(page.IsUserInformationLoading);
+        await page.ResumeAsync(page.CurrentLoadGeneration);
+        Assert.Equal(2, users.Requests.Count);
+        users.Complete(users.Requests[0], Card("A"));
+        await oldCard;
+        Assert.Null(page.Card);
+        Assert.True(page.IsUserInformationLoading);
+        var fresh = new UserCard(new UserDetailProfile(User("A"), null, null, true), new UserCommunityInformation("A"));
+        users.Complete(users.Requests[1], fresh);
+        await page.InitializeUserInformationCommand.ExecutionTask!;
+        Assert.Same(fresh, page.Card);
+        Assert.True(page.IsAvatarVip);
+        Assert.False(page.IsUserInformationLoading);
+    }
+
+    [Theory]
+    [InlineData(UserSpaceTabKind.Articles)]
+    [InlineData(UserSpaceTabKind.Audio)]
+    [InlineData(UserSpaceTabKind.Collections)]
+    public async Task ResumeRestartsOnlyTheInterruptedSubmissionOnce(UserSpaceTabKind kind)
+    {
+        var users = new UserService { HoldSubmissions = true };
+        var moments = new MomentService();
+        var relationships = new RelationshipService();
+        var harness = Create(moments, relationships, users, new SearchService());
+        var page = harness.Page;
+        page.InitializeCommand.Execute(User("A"));
+        await DrainAsync(harness, moments, relationships);
+        page.SelectTabCommand.Execute(page.Tabs.Single(t => t.Kind == UserSpaceTabKind.Submission));
+        var tab = page.SubmissionTabs.Single(t => t.Kind == kind);
+        page.SelectSubmissionTabCommand.Execute(tab);
+        Task ActiveLoad() => kind switch
+        {
+            UserSpaceTabKind.Articles => page.ArticleFeed.LoadItemsCommand.ExecutionTask!,
+            UserSpaceTabKind.Audio => page.AudioFeed.LoadItemsCommand.ExecutionTask!,
+            _ => page.CollectionFeed.LoadItemsCommand.ExecutionTask!,
+        };
+
+        var stale = ActiveLoad();
+        var previous = page.CurrentLoadGeneration;
+        Assert.True(page.CancelLoad(previous));
+        await page.ResumeAsync(previous);
+        Assert.Single(users.Submissions);
+        await page.ResumeAsync(page.CurrentLoadGeneration);
+        await page.ResumeAsync(page.CurrentLoadGeneration);
+        Assert.Same(tab, page.SelectedSubmissionTab);
+        Assert.Equal(new[] { kind, kind }, users.Submissions.Select(r => r.Kind));
+        users.Submissions[0].Gate.SetResult();
+        await stale;
+        Assert.False(ActiveLoad().IsCompleted);
+        users.Submissions[1].Gate.SetResult();
+        await ActiveLoad();
+        users.Complete(Assert.Single(users.Requests), Card("A"));
+        await page.InitializeUserInformationCommand.ExecutionTask!;
+        Assert.True(page.CancelLoad(page.CurrentLoadGeneration));
+        await page.ResumeAsync(page.CurrentLoadGeneration);
+        Assert.Equal(2, users.Submissions.Count);
     }
 
     [Fact]
@@ -397,16 +602,40 @@ public sealed class UserSpaceTargetOwnershipTests : IDisposable
         Assert.Equal(a.Avatar!.Uri, page.AvatarUri);
         await DrainAsync(harness, moments, relationships);
 
+        var changes = new List<Uri?>();
+        page.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(page.AvatarUri))
+            {
+                changes.Add(page.AvatarUri);
+            }
+        };
+
         // 用户卡片可能使用不同尺寸的头像地址；卡片返回后页头必须保持导航参数的头像。
         page.Card = new UserCard(
             new UserDetailProfile(new UserProfile("A", "User A", new BiliImage(new Uri("https://example.invalid/card.png")))),
             new UserCommunityInformation("A"));
         Assert.Equal(a.Avatar.Uri, page.AvatarUri);
 
+        Assert.Empty(changes);
+
         // 复用页面切换到新目标时，页头立即改为新目标的头像。
         var b = User("B");
         page.InitializeCommand.Execute(b);
         Assert.Equal(b.Avatar!.Uri, page.AvatarUri);
+        Assert.Equal(b.Avatar.Uri, Assert.Single(changes));
+        await DrainAsync(harness, moments, relationships);
+
+        // 相同地址用新的 URI 实例回填也不能再次触发 x:Bind。
+        page.Card = Card("B");
+        Assert.Single(changes);
+
+        page.InitializeCommand.Execute(new UserProfile("C"));
+        Assert.Null(page.AvatarUri);
+        Assert.Null(changes[1]);
+        page.Card = Card("C");
+        Assert.Equal(User("C").Avatar!.Uri, page.AvatarUri);
+        Assert.Equal(3, changes.Count);
         await DrainAsync(harness, moments, relationships);
     }
 
@@ -658,12 +887,87 @@ public sealed class UserSpaceTargetOwnershipTests : IDisposable
         Assert.False(page.IsSearchMode);
     }
 
+    [Fact]
+    public async Task MomentCommentsReopenWithoutReloadingAndRespectNavigation()
+    {
+        var services = NavigationTestServices.Current.Value!;
+        services[typeof(ILogger<CommentDetailViewModel>)] = NullLogger<CommentDetailViewModel>.Instance;
+        services[typeof(ILogger<CommentItemViewModel>)] = NullLogger<CommentItemViewModel>.Instance;
+        var comments = new CommentTestService
+        {
+            Root = new("1", new EmoteText("text", null), "0", false, new UserDetailProfile(User("9")), DateTimeOffset.UnixEpoch, new("1", 0, 0, false)),
+        };
+        var moments = new MomentService();
+        var relationships = new RelationshipService();
+        var harness = Create(moments, relationships, new UserService(), new SearchService(), false, comments);
+        var page = harness.Page;
+        var main = page.CommentModule;
+
+        async Task<MomentItemViewModel[]> NavigateAsync(UserProfile user)
+        {
+            page.InitializeCommand.Execute(user);
+            moments.Complete(moments.Requests.Last(),
+            [
+                new("a", user, replyType: CommentTargetType.Video, replyId: "42"),
+                new("b", user, replyType: CommentTargetType.Article, replyId: "42"),
+                new("c", user, replyType: CommentTargetType.Article, replyId: "43"),
+                new("d", user, replyId: "43"),
+                new("e", user, replyType: CommentTargetType.Video, replyId: " "),
+                new("f", user, replyType: CommentTargetType.None, replyId: "44"),
+                new("g", user, replyType: CommentTargetType.Video),
+            ], string.Empty, false);
+            await harness.Comprehensive.InitializeCommand.ExecutionTask!;
+            await DrainAsync(harness, moments, relationships);
+            return harness.Comprehensive.Items.ToArray();
+        }
+
+        var cards = await NavigateAsync(User("A"));
+        cards[0].ShowComment();
+        Assert.True(page.IsCommentsOpened);
+        Assert.Equal(("42", CommentTargetType.Video), Assert.Single(comments.Requests));
+        var loaded = Assert.IsType<CommentDetailViewModel>(main.TopItem);
+        main.Draft.Text = "draft";
+        cards[0].ShowComment();
+        Assert.True(page.IsCommentsOpened);
+        page.IsCommentsOpened = false; // CommentOverlayPanel 的双向绑定写回关闭状态。
+        cards[0].ShowComment();
+        Assert.True(page.IsCommentsOpened);
+        Assert.Same(loaded, main.TopItem);
+        Assert.Equal("draft", main.Draft.Text);
+        Assert.Single(comments.Requests);
+
+        cards[1].ShowComment();
+        Assert.Equal(("42", CommentTargetType.Article), comments.Requests.Last());
+        Assert.Empty(main.Draft.Text);
+        cards[2].ShowComment();
+        Assert.Equal(("43", CommentTargetType.Article), comments.Requests.Last());
+        page.IsCommentsOpened = false;
+        main.Draft.Text = "keep";
+        foreach (var invalid in cards.Skip(3))
+        {
+            invalid.ShowComment();
+            Assert.False(page.IsCommentsOpened);
+        }
+
+        Assert.Equal("keep", main.Draft.Text);
+        Assert.Equal(3, comments.Requests.Count);
+        var next = await NavigateAsync(User("B"));
+        cards[0].ShowComment();
+        Assert.False(page.IsCommentsOpened);
+        next[2].ShowComment();
+        Assert.True(page.IsCommentsOpened);
+        Assert.Empty(main.Draft.Text);
+        Assert.Equal(4, comments.Requests.Count);
+        Assert.Equal(("43", CommentTargetType.Article), comments.Requests.Last());
+    }
+
     private static Harness Create(
         IMomentDiscoveryService moments,
         IRelationshipService relationships,
         IUserService users,
         ISearchService search,
-        bool videoSelected = true)
+        bool videoSelected = true,
+        CommentTestService? comments = null)
     {
         NavigationTestServices.Settings.Value![SettingNames.LastUserSpaceSectionIsVideo] = videoSelected;
 
@@ -672,7 +976,7 @@ public sealed class UserSpaceTargetOwnershipTests : IDisposable
         var section = new UserMomentDetailViewModel(moments, NullLogger<UserMomentDetailViewModel>.Instance);
         section.SetIsVideo(videoSelected);
         var page = new UserSpacePageViewModel(
-            new CommentMainViewModel(),
+            new CommentMainViewModel(comments ?? new(), NullLogger<CommentMainViewModel>.Instance),
             relationships,
             users,
             search,
@@ -844,6 +1148,28 @@ public sealed class UserSpaceTargetOwnershipTests : IDisposable
     {
         public List<CardRequest> Requests { get; } = new();
 
+        public bool HoldSubmissions { get; init; }
+
+        public List<(UserSpaceTabKind Kind, TaskCompletionSource Gate)> Submissions { get; } = [];
+
+        private Task<T> SubmissionAsync<T>(UserSpaceTabKind kind, T result)
+        {
+            if (!HoldSubmissions)
+            {
+                return Task.FromResult(result);
+            }
+
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Submissions.Add((kind, gate));
+            return CompleteAsync();
+
+            async Task<T> CompleteAsync()
+            {
+                await gate.Task;
+                return result;
+            }
+        }
+
         public void Complete(CardRequest request, UserCard card)
             => request.Completion.TrySetResult(card);
 
@@ -864,13 +1190,13 @@ public sealed class UserSpaceTargetOwnershipTests : IDisposable
             => Task.FromResult(((IReadOnlyList<VideoInformation>)[], 0));
 
         public Task<IReadOnlyList<ArticleInformation>> GetUserArticlesAsync(string userId, int pageNumber = 0, CancellationToken cancellationToken = default)
-            => Task.FromResult<IReadOnlyList<ArticleInformation>>([]);
+            => SubmissionAsync<IReadOnlyList<ArticleInformation>>(UserSpaceTabKind.Articles, []);
 
         public Task<(IReadOnlyList<AudioInformation> Audios, int TotalCount)> GetUserAudiosAsync(string userId, int pageNumber = 0, CancellationToken cancellationToken = default)
-            => Task.FromResult(((IReadOnlyList<AudioInformation>)[], 0));
+            => SubmissionAsync(UserSpaceTabKind.Audio, ((IReadOnlyList<AudioInformation>)[], 0));
 
         public Task<(IReadOnlyList<UserCollectionInfo> Collections, int TotalCount)> GetUserCollectionInfosAsync(string userId, int pageNumber = 0, CancellationToken cancellationToken = default)
-            => Task.FromResult(((IReadOnlyList<UserCollectionInfo>)[], 0));
+            => SubmissionAsync(UserSpaceTabKind.Collections, ((IReadOnlyList<UserCollectionInfo>)[], 0));
 
         public Task<(IReadOnlyList<VideoInformation> Videos, int TotalCount)> GetCollectionVideosAsync(string userId, string collectionId, bool isSeason, int pageNumber = 0, CancellationToken cancellationToken = default)
             => Task.FromResult(((IReadOnlyList<VideoInformation>)[], 0));

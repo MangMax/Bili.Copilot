@@ -119,7 +119,7 @@ namespace BiliCopilot.UI.Toolkits
         public static string GetLocalizedString(StringNames name) => name.ToString();
     }
 }
-namespace BiliCopilot.UI.Models.Constants { public enum StringNames { LiveRoomCutOffTitle, LiveRoomNotStartedTitle, SearchVerificationRequired, SearchFailed, Recommend, Hot, Rank, WholePartitions, RefreshingRecommendVideos, UserSpace, ViewHistory, PopularSlim, DynamicFeed, Video, Live, Anime, Cinema, Article, Message, Download, Settings, RecommendLive, RecommendLivePartition, LikeMessageMultipleDescription, LikeMessageSingleDescription, RecommendArticle, HotArticle, Comprehensive, User, Followed, Unfollowed, FailedToFollowUser, FailedToUnfollowUser, FailedToGetUserInformation, FailedToGetUserRelation, FailedToSearchUserVideos, UserSpaceHome, UserSpaceSubmission, SpecialColumn, RecentVideos, RecentDynamics, Audio, UgcSeason, Total } }
+namespace BiliCopilot.UI.Models.Constants { public enum StringNames { DownloadNamingStandard, DownloadNamingCreator, DownloadNamingMediaLibrary, DownloadNamingLegacy, DownloadNamingStandardExample, DownloadNamingCreatorExample, DownloadNamingMediaLibraryExample, DownloadNamingLegacyExample, DownloadNamingExternal, DownloadNamingScope, LiveRoomCutOffTitle, LiveRoomNotStartedTitle, SearchVerificationRequired, SearchFailed, Recommend, Hot, Rank, WholePartitions, RefreshingRecommendVideos, UserSpace, ViewHistory, PopularSlim, DynamicFeed, Video, Live, Anime, Cinema, Article, Message, Download, Settings, RecommendLive, RecommendLivePartition, LikeMessageMultipleDescription, LikeMessageSingleDescription, RecommendArticle, HotArticle, Comprehensive, User, Followed, Unfollowed, FailedToFollowUser, FailedToUnfollowUser, FailedToGetUserInformation, FailedToGetUserRelation, FailedToSearchUserVideos, UserSpaceHome, UserSpaceSubmission, SpecialColumn, RecentVideos, RecentDynamics, Audio, UgcSeason, Total, Comments } }
 namespace BiliCopilot.UI.ViewModels.Items
 {
     public interface IPopularSectionItemViewModel { }
@@ -182,6 +182,7 @@ namespace BiliCopilot.UI.ViewModels.Core
                 return Task.CompletedTask;
             });
 
+        public List<PlayerViewModel> Players { get; } = new();
         public List<BiliCopilot.UI.Forms.MainWindow> Windows { get; } = new();
         public RelayCommand<MediaSnapshot> OpenPlayerCommand { get; } = new(_ => { });
         public List<(string Message, Richasy.WinUIKernel.Share.Base.InfoType Type)> Tips { get; } = new();

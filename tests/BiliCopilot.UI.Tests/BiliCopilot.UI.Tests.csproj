@@ -27,8 +27,14 @@
     <Compile Include="../../src/Desktop/BiliCopilot.UI/Resolvers/MediaSourceResolverBase.cs" Link="Routing/MediaSourceResolverBase.cs" />
     <Compile Include="../../src/Desktop/BiliCopilot.UI/Resolvers/DashMediaSourceResolver.cs" Link="Routing/DashMediaSourceResolver.cs" />
     <Compile Include="../../src/Desktop/BiliCopilot.UI/Resolvers/QualitySelectionAdapter.cs" Link="Routing/QualitySelectionAdapter.cs" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/ViewModels/Core/DownloadViewModel/DownloadNamingSettings.cs" Link="Download/DownloadNamingSettings.cs" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/ViewModels/View/SettingsPageViewModel/SettingsPageViewModel.DownloadNaming.cs" Link="Download/SettingsPageViewModel.DownloadNaming.cs" />
     <Compile Include="../../src/Desktop/BiliCopilot.UI/ViewModels/View/SettingsPageViewModel/SettingsPageViewModel.PlaybackRouting.cs" Link="Routing/SettingsPageViewModel.PlaybackRouting.cs" />
     <Using Include="Xunit" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/ViewModels/Components/CommentDetailViewModel/*.cs" Link="Comments/%(Filename)%(Extension)" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/ViewModels/Components/CommentMainViewModel/*.cs" Link="Comments/%(Filename)%(Extension)" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/ViewModels/Items/CommentItemViewModel/*.cs" Link="Comments/%(Filename)%(Extension)" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/ViewModels/Items/IPlayerSectionDetailViewModel.cs" Link="Comments/IPlayerSectionDetailViewModel.cs" />
     <Compile Include="../../src/Desktop/BiliCopilot.UI/ViewModels/Core/PlayerViewModel/PlayerViewModel.LiveRoomStatus.cs" Link="Playback/PlayerViewModel.LiveRoomStatus.cs" />
     <Compile Include="../../src/Desktop/BiliCopilot.UI/ViewModels/Core/PlayerViewModel/PlayerViewModel.PlaybackRouting.cs" Link="Playback/PlayerViewModel.PlaybackRouting.cs" />
     <Compile Include="../../src/Desktop/BiliCopilot.UI/PlaybackRouting/*.cs" Link="PlaybackRouting/%(Filename)%(Extension)" />

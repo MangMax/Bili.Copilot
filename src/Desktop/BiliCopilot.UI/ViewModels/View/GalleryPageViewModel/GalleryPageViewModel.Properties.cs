@@ -20,5 +20,7 @@ public sealed partial class GalleryPageViewModel
     public partial bool IsMenuHide { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ImageUri), nameof(CanUseImage))]
+    [NotifyCanExecuteChangedFor(nameof(CopyImageCommand), nameof(SaveImageCommand))]
     public partial BiliImage SelectedImage { get; set; }
 }

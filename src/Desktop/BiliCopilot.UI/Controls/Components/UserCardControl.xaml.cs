@@ -102,7 +102,7 @@ public sealed partial class UserCardControl : UserCardControlBase
             return;
         }
 
-        UserSpaceNavigation.Open(AvatarCover, ViewModel.UserSpaceProfile, ViewModel.ShowUserSpaceCommand);
+        UserSpaceNavigation.Open(AvatarCover, ViewModel.UserSpaceProfile, ViewModel.ShowUserSpaceCommand, AvatarGroup, ViewModel.Data.Profile.IsVip);
     }
 
     private bool IsFollowButtonClick(object? source)

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <local:DownloadButtonBase
     x:Class="BiliCopilot.UI.Controls.Player.DownloadButton"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -22,6 +22,9 @@
         </Grid.RowDefinitions>
         <DropDownButton
             x:Name="Btn"
+            AutomationProperties.AutomationId="DownloadVideo"
+            AutomationProperties.Name="{ext:Locale Name=DownloadVideo}"
+            AutomationProperties.HelpText="{ext:Locale Name=DownloadVideoTip}"
             HorizontalAlignment="Stretch"
             Click="OnBtnClick"
             Style="{StaticResource AccentDropDownButtonStyle}">
@@ -38,36 +41,40 @@
                 Style="{StaticResource CaptionTextBlockStyle}"
                 Text="{x:Bind ViewModel.CurrentDownload.Status, Mode=OneWay, FallbackValue=''}"
                 TextWrapping="Wrap" />
-            <TextBlock
-                Style="{StaticResource CaptionTextBlockStyle}"
-                Text="{x:Bind ViewModel.CurrentDownload.ProgressText, Mode=OneWay, FallbackValue=''}"
-                Visibility="{x:Bind ViewModel.CurrentDownload.IsRunning, Mode=OneWay, FallbackValue=Collapsed}" />
             <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
-                Text="{x:Bind ViewModel.CurrentDownload.TransferText, Mode=OneWay, FallbackValue=''}" TextWrapping="Wrap"
+                Text="{x:Bind ViewModel.CurrentDownload.CompactTransferText, Mode=OneWay, FallbackValue=''}" TextWrapping="Wrap"
                 Visibility="{x:Bind ViewModel.CurrentDownload.HasTransfer, Mode=OneWay, FallbackValue=Collapsed}" />
             <ProgressBar
                 AutomationProperties.Name="{ext:Locale Name=DownloadFileProgress}"
-                IsIndeterminate="{x:Bind ViewModel.CurrentDownload.IsPreparing, Mode=OneWay, FallbackValue=False}"
+                IsIndeterminate="{x:Bind ViewModel.CurrentDownload.IsBarIndeterminate, Mode=OneWay, FallbackValue=False}"
                 Value="{x:Bind ViewModel.CurrentDownload.Progress, Mode=OneWay, FallbackValue=0}"
-                Visibility="{x:Bind ViewModel.CurrentDownload.IsRunning, Mode=OneWay, FallbackValue=Collapsed}" />
-            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
-                <Button AutomationProperties.AutomationId="PauseCurrentDownload" Command="{x:Bind ViewModel.CurrentDownload.PauseCommand, Mode=OneWay, FallbackValue={x:Null}}" Content="{ext:Locale Name=Pause}" Visibility="{x:Bind ViewModel.CurrentDownload.IsRunning, Mode=OneWay, FallbackValue=Collapsed}" />
-                <Button AutomationProperties.AutomationId="ResumeCurrentDownload" Command="{x:Bind ViewModel.CurrentDownload.RunCommand, Mode=OneWay, FallbackValue={x:Null}}" Content="{ext:Locale Name=DownloadContinue}" Visibility="{x:Bind ViewModel.CurrentDownload.IsPaused, Mode=OneWay, FallbackValue=Collapsed}" />
-                <Button AutomationProperties.AutomationId="RetryCurrentDownload" Command="{x:Bind ViewModel.CurrentDownload.RunCommand, Mode=OneWay, FallbackValue={x:Null}}" Content="{ext:Locale Name=RetryDownload}" Visibility="{x:Bind ViewModel.CurrentDownload.CanRetry, Mode=OneWay, FallbackValue=Collapsed}" />
-                <Button AutomationProperties.AutomationId="CancelCurrentDownload" Command="{x:Bind ViewModel.CurrentDownload.CancelCommand, Mode=OneWay, FallbackValue={x:Null}}" Content="{ext:Locale Name=Cancel}" Visibility="{x:Bind ViewModel.CurrentDownload.CanCancel, Mode=OneWay, FallbackValue=Collapsed}" />
+                Visibility="{x:Bind ViewModel.CurrentDownload.ShowsProgress, Mode=OneWay, FallbackValue=Collapsed}" />
+            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="4">
+                <Button AutomationProperties.AutomationId="PauseCurrentDownload" Width="32" Height="32" Padding="0" Style="{StaticResource SubtleButtonStyle}"
+                    Command="{x:Bind ViewModel.CurrentDownload.PauseCommand, Mode=OneWay, FallbackValue={x:Null}}"
+                    AutomationProperties.Name="{ext:Locale Name=Pause}" ToolTipService.ToolTip="{ext:Locale Name=Pause}"
+                    Visibility="{x:Bind ViewModel.CurrentDownload.IsRunning, Mode=OneWay, FallbackValue=Collapsed}">
+                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Glyph="{StaticResource IconPause}" />
+                </Button>
+                <Button AutomationProperties.AutomationId="ResumeCurrentDownload" Width="32" Height="32" Padding="0" Style="{StaticResource SubtleButtonStyle}"
+                    Command="{x:Bind ViewModel.CurrentDownload.RunCommand, Mode=OneWay, FallbackValue={x:Null}}"
+                    AutomationProperties.Name="{ext:Locale Name=DownloadContinue}" ToolTipService.ToolTip="{ext:Locale Name=DownloadContinue}"
+                    Visibility="{x:Bind ViewModel.CurrentDownload.IsPaused, Mode=OneWay, FallbackValue=Collapsed}">
+                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Glyph="{StaticResource IconPlay}" />
+                </Button>
+                <Button AutomationProperties.AutomationId="RetryCurrentDownload" Width="32" Height="32" Padding="0" Style="{StaticResource SubtleButtonStyle}"
+                    Command="{x:Bind ViewModel.CurrentDownload.RunCommand, Mode=OneWay, FallbackValue={x:Null}}"
+                    AutomationProperties.Name="{ext:Locale Name=RetryDownload}" ToolTipService.ToolTip="{ext:Locale Name=RetryDownload}"
+                    Visibility="{x:Bind ViewModel.CurrentDownload.CanRetry, Mode=OneWay, FallbackValue=Collapsed}">
+                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Glyph="{StaticResource IconArrowSync}" />
+                </Button>
+                <Button AutomationProperties.AutomationId="CancelCurrentDownload" Width="32" Height="32" Padding="0" Style="{StaticResource SubtleButtonStyle}"
+                    Command="{x:Bind ViewModel.CurrentDownload.CancelCommand, Mode=OneWay, FallbackValue={x:Null}}"
+                    AutomationProperties.Name="{ext:Locale Name=Cancel}" ToolTipService.ToolTip="{ext:Locale Name=Cancel}"
+                    Visibility="{x:Bind ViewModel.CurrentDownload.CanCancel, Mode=OneWay, FallbackValue=Collapsed}">
+                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="{StaticResource IconDismiss}" />
+                </Button>
             </StackPanel>
         </StackPanel>
-        <TeachingTip
-            x:Name="SelectionTip"
-            IsLightDismissEnabled="True"
-            PreferredPlacement="Top"
-            Subtitle="{ext:Locale Name=DownloadSelectPartTip}"
-            Target="{x:Bind Btn, Mode=OneTime}">
-            <AutoSuggestBox
-                x:Name="SelectionBox"
-                Margin="0,8,0,0"
-                HorizontalAlignment="Stretch"
-                QuerySubmitted="OnSelectionSubmitted" />
-        </TeachingTip>
     </Grid>
 </local:DownloadButtonBase>

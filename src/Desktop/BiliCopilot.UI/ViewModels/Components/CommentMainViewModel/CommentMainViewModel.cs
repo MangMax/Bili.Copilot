@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Richasy.BiliKernel.Bili.Comment;
 using Richasy.BiliKernel.Models;
+using Richasy.BiliKernel.Models.Comment;
 using Richasy.WinUIKernel.Share.ViewModels;
 
 namespace BiliCopilot.UI.ViewModels.Components;
@@ -32,8 +33,8 @@ public sealed partial class CommentMainViewModel : ViewModelBase, IPlayerSection
     /// </summary>
     public void Initialize(string sourceId, CommentTargetType targetType, CommentSortType sortType)
     {
-        _sourceVersion++;
         Clear();
+        Draft.Text = string.Empty;
         Id = sourceId;
         _targetType = targetType;
         SortType = sortType;
@@ -83,16 +84,16 @@ public sealed partial class CommentMainViewModel : ViewModelBase, IPlayerSection
             }
 
             _preventLoadMore = view.IsEnd;
-            if (view.TopComment is not null)
+            if (view.TopComment is not null && TopItem?.Data.Data.Id != view.TopComment.Id)
             {
-                TopItem = new CommentDetailViewModel(new CommentItemViewModel(view.TopComment, _service, SetReplyTarget), ShowMore, _service);
+                TopItem = CreateThread(view.TopComment);
             }
 
             foreach (var item in view.Comments)
             {
-                if (!Comments.Any(p => p.Data.Data.Equals(item)))
+                if (TopItem?.Data.Data.Id != item.Id && !Comments.Any(p => p.Data.Data.Equals(item)))
                 {
-                    Comments.Add(new CommentDetailViewModel(new CommentItemViewModel(item, _service, SetReplyTarget), ShowMore, _service));
+                    Comments.Add(CreateThread(item));
                 }
             }
 
@@ -131,25 +132,45 @@ public sealed partial class CommentMainViewModel : ViewModelBase, IPlayerSection
 
     [RelayCommand]
     private void BackToMain()
-        => SelectedItem = default;
+    {
+        SelectedItem?.LeaveDetail();
+        SelectedItem = default;
+    }
 
     [RelayCommand]
     private async Task SendReplyAsync(string content)
     {
-        if (IsReplying || string.IsNullOrEmpty(content))
+        if (IsReplying || string.IsNullOrWhiteSpace(content))
         {
             return;
         }
 
+        var revision = Draft.Revision;
         IsReplying = true;
         content = content.Trim();
-        var replyCommentId = _replyItem is null ? "0" : _replyItem.Data.Id;
+        var thread = _replyThread;
+        var target = _replyItem;
+        var version = _sourceVersion;
         try
         {
-            await _service.SendTextCommentAsync(content, Id, _targetType, "0", replyCommentId);
-            if (SortType == CommentSortType.Time)
+            await _service.SendTextCommentAsync(content, Id, _targetType, thread?.Data.Data.Id ?? "0", target?.Data.Id ?? "0");
+            if (version == _sourceVersion && Draft.Confirm(revision))
             {
-                await Task.Delay(500);
+                ResetReplyTarget();
+            }
+
+            await Task.Delay(500);
+            if (version != _sourceVersion)
+            {
+                return;
+            }
+
+            if (thread is not null)
+            {
+                await thread.ReloadAsync();
+            }
+            else if (SortType == CommentSortType.Time && _replyItem is null)
+            {
                 await RefreshAsync();
             }
         }
@@ -166,14 +187,41 @@ public sealed partial class CommentMainViewModel : ViewModelBase, IPlayerSection
     [RelayCommand]
     private void ResetReplyTarget()
     {
+        Draft.TargetChanged();
+        _replyThread = null;
         _replyItem = null;
         ReplyTarget = default;
     }
 
-    private void SetReplyTarget(CommentItemViewModel item)
+    private CommentDetailViewModel CreateThread(CommentInformation root)
     {
-        _replyItem = item;
-        ReplyTarget = item?.Data.User.User.Name;
+        CommentDetailViewModel? thread = null;
+        void Reply(CommentItemViewModel item)
+        {
+            Draft.TargetChanged();
+            _replyThread = thread;
+            _replyItem = item;
+            ReplyTarget = item.UserName;
+        }
+
+        thread = new CommentDetailViewModel(new CommentItemViewModel(root, _service, Reply), ShowMore, _service, Reply);
+        thread.RowsUpdated += () =>
+        {
+            if (_replyThread == thread && _replyItem is not null && _replyItem != thread.Data)
+            {
+                if (thread.GetRow(_replyItem.Data.Id) is { } updated)
+                {
+                    _replyItem = updated;
+                    ReplyTarget = updated.UserName;
+                }
+                else
+                {
+                    ResetReplyTarget();
+                }
+            }
+        };
+
+        return thread;
     }
 
     private void ShowMore(CommentDetailViewModel vm)
@@ -181,6 +229,7 @@ public sealed partial class CommentMainViewModel : ViewModelBase, IPlayerSection
 
     private void Clear()
     {
+        _sourceVersion++;
         TopItem?.ClearCommand.Execute(default);
         if (Comments is not null)
         {

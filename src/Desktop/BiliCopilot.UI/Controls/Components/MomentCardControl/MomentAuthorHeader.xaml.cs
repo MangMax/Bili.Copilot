@@ -45,7 +45,8 @@ public sealed partial class MomentAuthorHeader : MomentCardPresenter
         }
 
         // 头像与作者名共用同一条动画路径；38px 头像由串联动画自行缩放。
-        UserSpaceNavigation.Open(AvatarCover, ViewModel.UserSpaceProfile, ViewModel.ShowUserSpaceCommand);
+        UserSpaceNavigation.Open(AvatarCover, ViewModel.UserSpaceProfile, ViewModel.ShowUserSpaceCommand,
+            ViewModel.IsAuthorVip ? AvatarGroup : null, ViewModel.AuthorVip);
     }
 
     private void OnMoreClick(object sender, RoutedEventArgs args)

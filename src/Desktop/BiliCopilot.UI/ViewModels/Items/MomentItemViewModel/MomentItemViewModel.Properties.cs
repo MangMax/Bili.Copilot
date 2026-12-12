@@ -140,6 +140,12 @@ public sealed partial class MomentItemViewModel
     /// </summary>
     public UserProfile? UserSpaceProfile => Data.User;
 
+    /// <summary>番剧头像导航到季度详情，不使用用户徽标.</summary>
+    public bool? AuthorVip => IsPgc ? null : Data.IsAuthorVip;
+
+    /// <summary>是否显示发布者的大会员徽标.</summary>
+    public bool IsAuthorVip => AuthorVip == true;
+
     /// <summary>Pure-video cards expose their dynamic text without changing the grid height.</summary>
     public bool HasDescriptionPreview => Style == MomentCardStyle.Video && !string.IsNullOrWhiteSpace(Description?.Text);
 

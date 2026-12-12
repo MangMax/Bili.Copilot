@@ -18,6 +18,19 @@ public class AvatarTransitionPolicyTests
     private static readonly Uri OtherAvatar = new("https://i0.hdslb.com/bfs/face/other.jpg@104w_104h_1c.webp");
     private static readonly DateTimeOffset PreparedAt = new(2026, 11, 13, 12, 0, 0, TimeSpan.Zero);
 
+    [Fact]
+    public void SharesXamlRoot_RequiresTheSameNonNullRootEvenWhenValuesMatch()
+    {
+        var main = new Version(1, 0);
+        var player = new Version(1, 0);
+
+        Assert.True(AvatarTransitionPolicy.SharesXamlRoot(main, main));
+        Assert.False(AvatarTransitionPolicy.SharesXamlRoot(player, main));
+        Assert.False(AvatarTransitionPolicy.SharesXamlRoot(null, main));
+        Assert.False(AvatarTransitionPolicy.SharesXamlRoot(main, null));
+        Assert.False(AvatarTransitionPolicy.SharesXamlRoot(null, null));
+    }
+
     [Theory]
     [InlineData(true, true, true, true, true)]
     [InlineData(false, true, true, true, false)]

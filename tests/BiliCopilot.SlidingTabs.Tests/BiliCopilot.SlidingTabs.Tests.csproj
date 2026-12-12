@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="../../src/Desktop/BiliCopilot.UI/Controls/Components/CenteredHeaderPanel.cs" Link="CenteredHeaderPanel.cs" />
     <Compile Include="../../src/Desktop/BiliCopilot.UI/Controls/Components/SlidingTabBar.xaml.cs" Link="SlidingTabBar.cs" />
     <Compile Include="../../src/Desktop/BiliCopilot.UI/Toolkits/Pure/PageTransitionPolicy.cs" Link="PageTransitionPolicy.cs" />
     <Compile Include="../../src/Desktop/BiliCopilot.UI/Controls/Player/VideoPlayerSideHeader.xaml.cs" Link="VideoPlayerSideHeader.cs" />

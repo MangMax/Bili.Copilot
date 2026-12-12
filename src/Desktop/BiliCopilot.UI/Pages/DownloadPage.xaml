@@ -13,11 +13,39 @@
     xmlns:vm="using:BiliCopilot.UI.ViewModels.Core">
 
     <Page.Resources>
+        <Style x:Key="DownloadFailureStyle" TargetType="TextBox">
+            <Setter Property="IsReadOnly" Value="True" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="MaxHeight" Value="100" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Background" Value="{ThemeResource SystemFillColorCriticalBackgroundBrush}" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        </Style>
+        <DataTemplate x:Key="SubtitlePreviewEntryTemplate" x:DataType="local:SubtitlePreviewEntry">
+            <Grid ColumnSpacing="12" Margin="0,3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="76" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <TextBlock
+                    VerticalAlignment="Top"
+                    FontFamily="Cascadia Mono, Consolas"
+                    FontSize="12"
+                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                    Text="{x:Bind TimeLabel, Mode=OneTime}" />
+                <TextBlock
+                    Grid.Column="1"
+                    FontSize="13"
+                    IsTextSelectionEnabled="True"
+                    Text="{x:Bind Text, Mode=OneTime}"
+                    TextWrapping="Wrap" />
+            </Grid>
+        </DataTemplate>
         <ItemsPanelTemplate x:Key="DownloadFileGridPanel">
             <toolkit:WrapPanel HorizontalSpacing="16" VerticalSpacing="16" />
         </ItemsPanelTemplate>
         <ItemsPanelTemplate x:Key="DownloadFileStackPanel">
-            <StackPanel Spacing="8" />
+            <StackPanel Spacing="4" />
         </ItemsPanelTemplate>
         <DataTemplate x:Key="DownloadFileCardTemplate" x:DataType="local:DownloadFileRow">
             <base:CardControl
@@ -64,14 +92,14 @@
                 Style="{StaticResource OfflineFeedVideoCardStyle}"
                 CardTitle="{x:Bind Title, Mode=OneTime}"
                 CardAuthor="{x:Bind Name, Mode=OneTime}"
-                ShowAuthor="True"
+                ShowAuthor="False"
                 CardClick="OnOpenDownloadFile"
                 Tag="{x:Bind}">
                 <components:OfflineVideoCardControl.Artwork>
                     <components:DownloadCardArtwork
                         Cover="{x:Bind Cover, Mode=OneTime}"
                         IsMissing="{x:Bind IsMissing, Mode=OneTime}"
-                        TypeLabels="{x:Bind VideoTypeLabels, Mode=OneTime}"
+                        ContentLabel="{x:Bind PartLabel, Mode=OneTime}"
                         QualityLabel="{x:Bind QualityLabel, Mode=OneTime}" />
                 </components:OfflineVideoCardControl.Artwork>
                 <components:OfflineVideoCardControl.CardMenu>
@@ -83,46 +111,431 @@
         </DataTemplate>
         <DataTemplate x:Key="DownloadAudioRowTemplate" x:DataType="local:DownloadFileRow">
             <StackPanel Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="{StaticResource ControlCornerRadius}">
-                <base:SettingsCard Background="Transparent" BorderThickness="0" Header="{x:Bind Title, Mode=OneTime}" Description="{x:Bind Name, Mode=OneTime}">
+                <base:SettingsCard Background="Transparent" BorderThickness="0" Header="{x:Bind Title, Mode=OneTime}" Description="{x:Bind Label, Mode=OneTime}" ToolTipService.ToolTip="{x:Bind Name, Mode=OneTime}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button AutomationProperties.AutomationId="PreviewDownloadAudio" Style="{StaticResource SubtleButtonStyle}" Click="OnOpenDownloadFile" Tag="{x:Bind}"
+                            IsEnabled="{x:Bind CanPreview, Mode=OneTime}"
                             AutomationProperties.Name="{x:Bind AudioAction, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind AudioAction, Mode=OneWay}">
                             <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="16" Glyph="{x:Bind AudioGlyph, Mode=OneWay}" />
                         </Button>
                         <Button AutomationProperties.AutomationId="DeleteDownloadAudio" Style="{StaticResource SubtleButtonStyle}" Click="OnDeleteDownloadFile" Tag="{x:Bind}"
-                            IsEnabled="{x:Bind CanDelete, Mode=OneWay}" AutomationProperties.Name="{ext:Locale Name=Delete}" ToolTipService.ToolTip="{ext:Locale Name=Delete}">
+                            IsEnabled="{x:Bind CanDelete, Mode=OneWay}" AutomationProperties.Name="{x:Bind DeleteAction, Mode=OneTime}" ToolTipService.ToolTip="{x:Bind DeleteAction, Mode=OneTime}">
                             <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="16" Glyph="{StaticResource IconDelete}" />
                         </Button>
                     </StackPanel>
                 </base:SettingsCard>
-                <ProgressBar Margin="16,0,16,12" Maximum="100" Value="{x:Bind AudioProgress, Mode=OneWay}"
-                    Visibility="{x:Bind ShowAudioProgress, Mode=OneWay}" AutomationProperties.Name="{ext:Locale Name=DownloadPreviewAudio}" />
+                <Grid Margin="16,0,16,12" ColumnSpacing="8" Visibility="{x:Bind ShowAudioProgress, Mode=OneWay}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind AudioPositionText, Mode=OneWay}" />
+                    <Slider Grid.Column="1" VerticalAlignment="Center" Minimum="0" Maximum="100" StepFrequency="0.5"
+                        Value="{x:Bind AudioProgress, Mode=OneWay}" ValueChanged="OnAudioSliderValueChanged" Tag="{x:Bind}"
+                        AutomationProperties.AutomationId="DownloadAudioProgress" AutomationProperties.Name="{x:Bind ProgressName, Mode=OneTime}" />
+                    <TextBlock Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind AudioDurationText, Mode=OneWay}" />
+                </Grid>
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="DownloadFileRowTemplate" x:DataType="local:DownloadFileRow">
-            <base:SettingsCard Header="{x:Bind Name, Mode=OneTime}" Description="{x:Bind Label, Mode=OneTime}">
+            <base:SettingsCard Header="{x:Bind Name, Mode=OneTime}" Description="{x:Bind Label, Mode=OneTime}" ToolTipService.ToolTip="{x:Bind Name, Mode=OneTime}">
+                <base:SettingsCard.HeaderIcon>
+                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{x:Bind KindGlyph, Mode=OneTime}" />
+                </base:SettingsCard.HeaderIcon>
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button AutomationProperties.AutomationId="OpenDownloadFile" Click="OnOpenDownloadFile" Tag="{x:Bind}" Content="{x:Bind OpenLabel, Mode=OneTime}" />
-                    <Button AutomationProperties.AutomationId="DeleteDownloadAsset" Click="OnDeleteDownloadFile" Tag="{x:Bind}" Content="{ext:Locale Name=Delete}" />
+                    <Button AutomationProperties.AutomationId="OpenDownloadFile" Style="{StaticResource SubtleButtonStyle}" Click="OnOpenDownloadFile" Tag="{x:Bind}"
+                        AutomationProperties.Name="{x:Bind OpenLabel, Mode=OneTime}" ToolTipService.ToolTip="{x:Bind OpenLabel, Mode=OneTime}">
+                        <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="16" Glyph="{x:Bind OpenGlyph, Mode=OneTime}" />
+                    </Button>
+                    <Button AutomationProperties.AutomationId="DeleteDownloadAsset" Style="{StaticResource SubtleButtonStyle}" Click="OnDeleteDownloadFile" Tag="{x:Bind}"
+                        AutomationProperties.Name="{ext:Locale Name=Delete}" ToolTipService.ToolTip="{ext:Locale Name=Delete}">
+                        <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="16" Glyph="{StaticResource IconDelete}" />
+                    </Button>
                 </StackPanel>
             </base:SettingsCard>
         </DataTemplate>
+        <DataTemplate x:Key="CompletedTaskCardTemplate" x:DataType="vm:DownloadTaskViewModel">
+            <components:OfflineVideoCardControl
+                Style="{StaticResource OfflineFeedVideoCardStyle}"
+                CardTitle="{x:Bind Title, Mode=OneWay}"
+                CardAuthor="{x:Bind CardSecondaryText, Mode=OneWay}"
+                CardClick="OnDownloadCardClick"
+                Tag="{x:Bind}"
+                ShowMore="{x:Bind CanRemove, Mode=OneWay}"
+                ShowMetadata="{x:Bind CanRemove, Mode=OneWay}">
+                <components:OfflineVideoCardControl.Artwork>
+                    <Grid>
+                        <components:DownloadCardArtwork
+                            Cover="{x:Bind VideoCover, Mode=OneWay}"
+                            ContentLabel="{x:Bind ContentLabel, Mode=OneWay}"
+                            IsMissing="{x:Bind IsLocalFileMissing, Mode=OneWay}"
+                            QualityLabel="{x:Bind DisplayQuality, Mode=OneWay}"
+                            TypeLabels="{x:Bind TypeLabels, Mode=OneWay}" />
+                        <CheckBox AutomationProperties.AutomationId="SelectDownloadCard"
+                            MinWidth="0"
+                            Margin="8"
+                            Padding="4"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Top"
+                            AutomationProperties.Name="{x:Bind Title, Mode=OneTime}"
+                            IsChecked="{x:Bind IsSelected, Mode=TwoWay}"
+                            Visibility="{x:Bind IsSelectionVisible, Mode=OneWay}">
+                            <CheckBox.Resources>
+                                <StaticResource x:Key="CheckBoxCheckBackgroundFillUnchecked" ResourceKey="ControlOnImageFillColorDefaultBrush" />
+                                <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundUnchecked" Color="Transparent" />
+                                <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundUncheckedPointerOver" Color="Transparent" />
+                                <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundUncheckedPressed" Color="Transparent" />
+                                <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundUncheckedDisabled" Color="Transparent" />
+                            </CheckBox.Resources>
+                        </CheckBox>
+                    </Grid>
+                </components:OfflineVideoCardControl.Artwork>
+                <components:OfflineVideoCardControl.CardMenu>
+                    <MenuFlyout>
+                        <MenuFlyoutItem AutomationProperties.AutomationId="ManageDownload"
+                            Click="OnManageDownload"
+                            Tag="{x:Bind}"
+                            Text="{ext:Locale Name=DownloadManageFiles}"
+                            Visibility="{x:Bind IsComplete, Mode=OneWay}">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Glyph="{StaticResource IconCollections}" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem AutomationProperties.AutomationId="PlayDownloadOnline"
+                            Command="{x:Bind PlayOnlineCommand}"
+                            Text="{ext:Locale Name=DownloadPlayOnline}"
+                            Visibility="{x:Bind HasVideoMenuActions, Mode=OneWay}" >
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Glyph="{StaticResource IconPlayCircle}" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                        <MenuFlyoutItem AutomationProperties.AutomationId="RefreshDownloadDanmaku"
+                            Command="{x:Bind FetchDanmakuCommand}"
+                            Text="{x:Bind DanmakuAction, Mode=OneWay}"
+                            Visibility="{x:Bind HasVideoMenuActions, Mode=OneWay}" >
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Glyph="{StaticResource IconDanmaku}" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                        <MenuFlyoutItem AutomationProperties.AutomationId="OpenDownloadFolder"
+                            Command="{x:Bind OpenFolderCommand}"
+                            Text="{ext:Locale Name=DownloadTaskOpenFolder}"
+                            Visibility="{x:Bind IsComplete, Mode=OneWay}" >
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Glyph="{StaticResource IconFolderOpen}" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                        <MenuFlyoutItem AutomationProperties.AutomationId="RemoveDownloadRecord" Command="{x:Bind RemoveCommand}" Text="{ext:Locale Name=DownloadTaskRemove}" >
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Glyph="{StaticResource IconDelete}" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                        <MenuFlyoutItem AutomationProperties.AutomationId="DeleteDownloadFiles" Click="OnDeleteCardDownloadFiles" Tag="{x:Bind}" Text="{ext:Locale Name=DownloadDeleteFiles}" Visibility="{x:Bind IsComplete, Mode=OneWay}" >
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Glyph="{StaticResource IconDeleteLines}" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                    </MenuFlyout>
+                </components:OfflineVideoCardControl.CardMenu>
+                <components:OfflineVideoCardControl.Footer>
+                    <StackPanel Spacing="8">
+                        <Grid
+                            ColumnSpacing="8"
+                            Visibility="{x:Bind IsRunning, Mode=OneWay}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="{x:Bind Status, Mode=OneWay}"
+                                TextTrimming="CharacterEllipsis"
+                                ToolTipService.ToolTip="{x:Bind Status, Mode=OneWay}" />
+                            <TextBlock
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Grid.Column="1"
+                                Text="{x:Bind ProgressText, Mode=OneWay}"
+                                Visibility="{x:Bind ShowsBigPercent, Mode=OneWay}" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="{x:Bind CompactTransferText, Mode=OneWay}" TextWrapping="Wrap"
+                            Visibility="{x:Bind HasTransfer, Mode=OneWay}" />
+                        <ProgressBar
+                            AutomationProperties.Name="{x:Bind ProgressLabel, Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind ProgressLabel, Mode=OneWay}"
+                            IsIndeterminate="{x:Bind IsBarIndeterminate, Mode=OneWay}"
+                            Value="{x:Bind Progress, Mode=OneWay}"
+                            Visibility="{x:Bind IsRunning, Mode=OneWay}" />
+                        <ProgressBar
+                            AutomationProperties.Name="{ext:Locale Name=DownloadDanmakuProgress}"
+                            IsIndeterminate="{x:Bind IsDanmakuProgressIndeterminate, Mode=OneWay}"
+                            Value="{x:Bind DanmakuProgress, Mode=OneWay}"
+                            Visibility="{x:Bind IsUpdatingDanmaku, Mode=OneWay}" />
+                        <StackPanel Margin="0,8,0,0" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8"
+                            Visibility="{x:Bind IsComplete, Mode=OneWay, Converter={StaticResource BoolToVisibilityReverseConverter}}">
+                            <Button AutomationProperties.AutomationId="PauseDownload" Command="{x:Bind PauseCommand}" Content="{ext:Locale Name=Pause}" Visibility="{x:Bind IsRunning, Mode=OneWay}" />
+                            <Button AutomationProperties.AutomationId="ContinueDownload" Command="{x:Bind RunCommand}" Content="{ext:Locale Name=DownloadContinue}" Visibility="{x:Bind IsPaused, Mode=OneWay}" />
+                            <Button AutomationProperties.AutomationId="CancelDownload" Command="{x:Bind CancelCommand}" Content="{ext:Locale Name=Cancel}" Visibility="{x:Bind CanCancel, Mode=OneWay}" />
+                            <Button AutomationProperties.AutomationId="RetryDownload" Command="{x:Bind RunCommand}" Content="{ext:Locale Name=RetryDownload}" Visibility="{x:Bind CanRetry, Mode=OneWay}"
+                                AutomationProperties.HelpText="{ext:Locale Name=DownloadRetryHelp}" ToolTipService.ToolTip="{ext:Locale Name=DownloadRetryHelp}" />
+                        </StackPanel>
+                    </StackPanel>
+                </components:OfflineVideoCardControl.Footer>
+            </components:OfflineVideoCardControl>
+        </DataTemplate>
+        <DataTemplate x:Key="ActiveTaskRowTemplate" x:DataType="vm:DownloadTaskViewModel">
+            <base:CardControl Margin="0,0,0,2" Padding="14,10" Click="OnDownloadCardClick" Tag="{x:Bind}">
+                <Grid ColumnSpacing="12" SizeChanged="OnTaskRowSizeChanged">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <CheckBox
+                        AutomationProperties.AutomationId="SelectDownloadRow"
+                        MinWidth="0"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="{x:Bind Title, Mode=OneTime}"
+                        IsChecked="{x:Bind IsSelected, Mode=TwoWay}"
+                        Visibility="{x:Bind IsSelectionVisible, Mode=OneWay}" />
+                    <Border x:Name="TaskCover" Grid.Column="1" Width="112" Height="63" VerticalAlignment="Center" CornerRadius="{StaticResource CardCoverRadius}">
+                        <Grid>
+                            <components:CardMediaFrame Cover="{x:Bind VideoCover, Mode=OneWay}">
+                                <components:CardMediaFrame.Placeholder>
+                                    <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="{StaticResource CardCoverRadius}" />
+                                </components:CardMediaFrame.Placeholder>
+                            </components:CardMediaFrame>
+                            <Grid IsHitTestVisible="False" Visibility="{x:Bind IsPaused, Mode=OneWay}">
+                                <Border Background="#99000000" CornerRadius="{StaticResource CardCoverRadius}" />
+                                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="18" Foreground="White" Glyph="{StaticResource IconPause}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Grid>
+                        </Grid>
+                    </Border>
+                    <Grid x:Name="TaskDetails" Grid.Column="2" VerticalAlignment="Center" RowSpacing="4">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                TextWrapping="NoWrap"
+                                Text="{x:Bind Title, Mode=OneWay}"
+                                TextTrimming="CharacterEllipsis"
+                                ToolTipService.ToolTip="{x:Bind Title, Mode=OneWay}" />
+                            <TextBlock
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                Text="{x:Bind ProgressText, Mode=OneWay}"
+                                TextWrapping="NoWrap"
+                                Visibility="{x:Bind ShowsBigPercent, Mode=OneWay}" />
+                            <TextBlock
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                Text="{x:Bind PartSummaryText, Mode=OneWay}"
+                                TextWrapping="NoWrap"
+                                Visibility="{x:Bind HasPartSummary, Mode=OneWay}" />
+                        </Grid>
+                        <Grid Grid.Row="1" ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border
+                                Padding="6,1"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                                CornerRadius="{ThemeResource ControlCornerRadius}">
+                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind DetailLabel, Mode=OneTime}" />
+                            </Border>
+                            <FontIcon Grid.Column="1"
+                                FontFamily="{StaticResource BiliIconsFontFamily}"
+                                FontSize="12"
+                                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                Glyph="{StaticResource IconAlertOn}"
+                                VerticalAlignment="Center"
+                                Visibility="{x:Bind HasFailed, Mode=OneWay}" />
+                            <TextBlock Grid.Column="2" VerticalAlignment="Center"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                TextWrapping="NoWrap"
+                                Text="{x:Bind Status, Mode=OneWay}"
+                                TextTrimming="CharacterEllipsis"
+                                ToolTipService.ToolTip="{x:Bind Status, Mode=OneWay}" />
+                            <TextBlock Grid.Column="3" VerticalAlignment="Center"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="{x:Bind BatchPercentText, Mode=OneWay}"
+                                Visibility="{x:Bind HasPartSummary, Mode=OneWay}" />
+                        </Grid>
+                        <Grid Grid.Row="2" ColumnSpacing="8" Visibility="{x:Bind HasTransfer, Mode=OneWay}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                Style="{StaticResource BodyLargeTextBlockStyle}"
+                                FontWeight="SemiBold"
+                                TextWrapping="NoWrap"
+                                Text="{x:Bind SpeedText, Mode=OneWay}" />
+                            <toolkit:WrapPanel Grid.Column="1" VerticalAlignment="Center" HorizontalSpacing="8">
+                                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Text="{x:Bind TransferText, Mode=OneWay}" />
+                                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Text="{x:Bind RemainingText, Mode=OneWay}" TextWrapping="NoWrap" />
+                            </toolkit:WrapPanel>
+                        </Grid>
+                        <TextBox
+                            Grid.Row="2"
+                            Style="{StaticResource DownloadFailureStyle}"
+                            AutomationProperties.AutomationId="DownloadFailureReason"
+                            AutomationProperties.Name="{ext:Locale Name=DownloadFailureReason}"
+                            Text="{x:Bind local:DownloadPage.SafeReason(FailureDetail), Mode=OneWay}"
+                            Visibility="{x:Bind HasFailureDetail, Mode=OneWay}" />
+                        <ProgressBar
+                            Grid.Row="3"
+                            Margin="0,2,0,0"
+                            AutomationProperties.Name="{x:Bind ProgressLabel, Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind ProgressLabel, Mode=OneWay}"
+                            IsIndeterminate="{x:Bind IsBarIndeterminate, Mode=OneWay}"
+                            Opacity="{x:Bind ProgressOpacity, Mode=OneWay}"
+                            Value="{x:Bind Progress, Mode=OneWay}"
+                            Visibility="{x:Bind ShowsProgress, Mode=OneWay}" />
+                    </Grid>
+                    <StackPanel x:Name="TaskActions" Grid.Column="3" VerticalAlignment="Center" Orientation="Horizontal" Spacing="4">
+                        <Button
+                            AutomationProperties.AutomationId="PauseDownload"
+                            Width="32"
+                            Height="32"
+                            Padding="0"
+                            AutomationProperties.Name="{ext:Locale Name=Pause}"
+                            Command="{x:Bind PauseCommand}"
+                            Style="{StaticResource SubtleButtonStyle}"
+                            ToolTipService.ToolTip="{ext:Locale Name=Pause}"
+                            Visibility="{x:Bind IsRunning, Mode=OneWay}">
+                            <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Glyph="{StaticResource IconPause}" />
+                        </Button>
+                        <Button
+                            AutomationProperties.AutomationId="ContinueDownload"
+                            Width="32"
+                            Height="32"
+                            Padding="0"
+                            AutomationProperties.Name="{ext:Locale Name=DownloadContinue}"
+                            Command="{x:Bind RunCommand}"
+                            Style="{StaticResource SubtleButtonStyle}"
+                            ToolTipService.ToolTip="{ext:Locale Name=DownloadContinue}"
+                            Visibility="{x:Bind IsPaused, Mode=OneWay}">
+                            <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Glyph="{StaticResource IconPlay}" />
+                        </Button>
+                        <Button
+                            AutomationProperties.AutomationId="RetryDownload"
+                            Width="32"
+                            Height="32"
+                            Padding="0"
+                            AutomationProperties.Name="{ext:Locale Name=RetryDownload}"
+                            Command="{x:Bind RunCommand}"
+                            Style="{StaticResource SubtleButtonStyle}"
+                            AutomationProperties.HelpText="{ext:Locale Name=DownloadRetryHelp}"
+                            ToolTipService.ToolTip="{ext:Locale Name=DownloadRetryHelp}"
+                            Visibility="{x:Bind CanRetry, Mode=OneWay}">
+                            <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Glyph="{StaticResource IconArrowSync}" />
+                        </Button>
+                        <Button
+                            AutomationProperties.AutomationId="CancelDownload"
+                            Width="32"
+                            Height="32"
+                            Padding="0"
+                            AutomationProperties.Name="{ext:Locale Name=Cancel}"
+                            Command="{x:Bind CancelCommand}"
+                            Style="{StaticResource SubtleButtonStyle}"
+                            ToolTipService.ToolTip="{ext:Locale Name=Cancel}"
+                            Visibility="{x:Bind CanCancel, Mode=OneWay}">
+                            <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="{StaticResource IconDismiss}" />
+                        </Button>
+                        <Button
+                            AutomationProperties.AutomationId="DownloadRowMore"
+                            Width="32"
+                            Height="32"
+                            Padding="0"
+                            AutomationProperties.Name="{ext:Locale Name=MoreOptions}"
+                            Style="{StaticResource SubtleButtonStyle}"
+                            ToolTipService.ToolTip="{ext:Locale Name=MoreOptions}">
+                            <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="{StaticResource IconMoreVertical}" />
+                            <Button.Flyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem
+                                        AutomationProperties.AutomationId="PlayDownloadOnline"
+                                        Command="{x:Bind PlayOnlineCommand}"
+                                        Text="{ext:Locale Name=DownloadPlayOnline}"
+                                        Visibility="{x:Bind HasVideoMenuActions, Mode=OneWay}">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Glyph="{StaticResource IconPlayCircle}" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem
+                                        AutomationProperties.AutomationId="RefreshDownloadDanmaku"
+                                        Command="{x:Bind FetchDanmakuCommand}"
+                                        Text="{x:Bind DanmakuAction, Mode=OneWay}"
+                                        Visibility="{x:Bind HasVideoMenuActions, Mode=OneWay}">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Glyph="{StaticResource IconDanmaku}" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem
+                                        AutomationProperties.AutomationId="OpenDownloadFolder"
+                                        Command="{x:Bind OpenFolderCommand}"
+                                        Text="{ext:Locale Name=DownloadTaskOpenFolder}"
+                                        Visibility="{x:Bind IsComplete, Mode=OneWay}">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Glyph="{StaticResource IconFolderOpen}" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem
+                                        AutomationProperties.AutomationId="RemoveDownloadRecord"
+                                        Command="{x:Bind RemoveCommand}"
+                                        Text="{ext:Locale Name=DownloadTaskRemove}">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Glyph="{StaticResource IconDelete}" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </base:CardControl>
+        </DataTemplate>
+        <local:DownloadTaskTemplateSelector x:Key="TaskTemplateSelector"
+            ActiveTemplate="{StaticResource ActiveTaskRowTemplate}"
+            CompletedTemplate="{StaticResource CompletedTaskCardTemplate}" />
     </Page.Resources>
 
     <Grid>
         <Grid x:Name="DownloadList">
             <Grid.RowDefinitions>
-                <RowDefinition Height="56" />
+                <RowDefinition Height="Auto" MinHeight="56" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition />
             </Grid.RowDefinitions>
 
-            <Grid Padding="16,0" ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <components:CenteredHeaderPanel Margin="16,0">
                 <TextBlock
                     VerticalAlignment="Center"
                     Style="{StaticResource BodyStrongTextBlockStyle}"
@@ -133,15 +546,25 @@
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     AutomationProperties.AutomationId="DownloadSectionTabs" />
-                <StackPanel Grid.Column="2" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8"
+                <toolkit:WrapPanel Grid.Column="2" VerticalAlignment="Center" HorizontalSpacing="8" VerticalSpacing="8"
                     Visibility="{x:Bind ViewModel.IsSelecting, Mode=OneWay, Converter={StaticResource BoolToVisibilityReverseConverter}}">
+                    <Button AutomationProperties.AutomationId="PauseAllDownloads"
+                        Command="{x:Bind ViewModel.PauseAllCommand}"
+                        Content="{ext:Locale Name=DownloadPauseAll}"
+                        IsEnabled="{x:Bind ViewModel.HasActiveDownloads, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.ShowCompleted, Mode=OneWay, Converter={StaticResource BoolToVisibilityReverseConverter}}" />
+                    <Button AutomationProperties.AutomationId="ResumeAllDownloads"
+                        Command="{x:Bind ViewModel.ResumeAllCommand}"
+                        Content="{ext:Locale Name=DownloadResumeAll}"
+                        IsEnabled="{x:Bind ViewModel.HasResumableTasks, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.ShowCompleted, Mode=OneWay, Converter={StaticResource BoolToVisibilityReverseConverter}}" />
                     <Button AutomationProperties.AutomationId="CleanMissingDownloads"
                         Command="{x:Bind ViewModel.CleanMissingFilesCommand}"
                         Content="{ext:Locale Name=DownloadCleanMissing}"
-                        Visibility="{x:Bind ViewModel.ShowCompleted, Mode=OneWay}" />
-                    <Button AutomationProperties.AutomationId="EnterDownloadBatchMode" Command="{x:Bind ViewModel.ToggleSelectionCommand}" Content="{ext:Locale Name=DownloadBatchManage}" />
-                </StackPanel>
-                <StackPanel Grid.Column="2" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8" Visibility="{x:Bind ViewModel.IsSelecting, Mode=OneWay}">
+                        Visibility="{x:Bind ViewModel.ShowCleanMissing, Mode=OneWay}" />
+                    <Button AutomationProperties.AutomationId="EnterDownloadBatchMode" Command="{x:Bind ViewModel.ToggleSelectionCommand}" Content="{ext:Locale Name=DownloadBatchManage}" IsEnabled="{x:Bind ViewModel.CanEnterBatch, Mode=OneWay}" />
+                </toolkit:WrapPanel>
+                <toolkit:WrapPanel Grid.Column="2" VerticalAlignment="Center" HorizontalSpacing="8" VerticalSpacing="8" Visibility="{x:Bind ViewModel.IsSelecting, Mode=OneWay}">
                     <Button AutomationProperties.AutomationId="SelectAllDownloads" Command="{x:Bind ViewModel.SelectAllCommand}" Content="{ext:Locale Name=SelectAll}" />
                     <Button AutomationProperties.AutomationId="RefreshSelectedDownloadDanmaku"
                         Command="{x:Bind ViewModel.RefreshSelectedDanmakuCommand}"
@@ -150,8 +573,8 @@
                     <Button AutomationProperties.AutomationId="RemoveSelectedDownloads" Command="{x:Bind ViewModel.RemoveSelectedCommand}" Content="{ext:Locale Name=DownloadBatchRemove}" />
                     <Button AutomationProperties.AutomationId="DeleteSelectedDownloads" Click="OnDeleteSelectedDownloadFiles" Content="{ext:Locale Name=DownloadDeleteFiles}" Visibility="{x:Bind ViewModel.ShowCompleted, Mode=OneWay}" />
                     <Button AutomationProperties.AutomationId="ExitDownloadBatchMode" Command="{x:Bind ViewModel.ToggleSelectionCommand}" Content="{ext:Locale Name=Cancel}" />
-                </StackPanel>
-            </Grid>
+                </toolkit:WrapPanel>
+            </components:CenteredHeaderPanel>
 
             <Border
                 Grid.Row="1"
@@ -166,124 +589,39 @@
                 controls:PageTransition.AnimateOnShow="True"
                 controls:PageTransition.Kind="Tab"
                 Style="{StaticResource PageScrollViewStyle}">
-                <ItemsRepeater Margin="0,16" ItemsSource="{x:Bind ViewModel.VisibleTasks, Mode=OneWay}">
-                    <ItemsRepeater.Layout>
-                        <moment:MomentStaggeredLayout MinItemWidth="232" ColumnSpacing="20" RowSpacing="20" />
-                    </ItemsRepeater.Layout>
-                    <ItemsRepeater.ItemTemplate>
-                        <DataTemplate x:DataType="vm:DownloadTaskViewModel">
-                            <components:OfflineVideoCardControl
-                                Style="{StaticResource OfflineFeedVideoCardStyle}"
-                                CardTitle="{x:Bind Title, Mode=OneWay}"
-                                CardAuthor="{x:Bind CardSecondaryText, Mode=OneWay}"
-                                CardClick="OnDownloadCardClick"
-                                Tag="{x:Bind}"
-                                ShowMore="{x:Bind CanRemove, Mode=OneWay}"
-                                ShowMetadata="{x:Bind CanRemove, Mode=OneWay}">
-                                <components:OfflineVideoCardControl.Artwork>
-                                    <Grid>
-                                        <components:DownloadCardArtwork
-                                            Cover="{x:Bind VideoCover, Mode=OneWay}"
-                                            ContentLabel="{x:Bind ContentLabel, Mode=OneWay}"
-                                            IsMissing="{x:Bind IsLocalFileMissing, Mode=OneWay}"
-                                            QualityLabel="{x:Bind DisplayQuality, Mode=OneWay}"
-                                            TypeLabels="{x:Bind TypeLabels, Mode=OneWay}" />
-                                        <CheckBox AutomationProperties.AutomationId="SelectDownloadCard"
-                                            MinWidth="0"
-                                            Margin="8"
-                                            Padding="4"
-                                            HorizontalAlignment="Left"
-                                            VerticalAlignment="Top"
-                                            AutomationProperties.Name="{x:Bind Title, Mode=OneTime}"
-                                            IsChecked="{x:Bind IsSelected, Mode=TwoWay}"
-                                            Visibility="{x:Bind IsSelectionVisible, Mode=OneWay}">
-                                            <CheckBox.Resources>
-                                                <StaticResource x:Key="CheckBoxCheckBackgroundFillUnchecked" ResourceKey="ControlOnImageFillColorDefaultBrush" />
-                                                <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundUnchecked" Color="Transparent" />
-                                                <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundUncheckedPointerOver" Color="Transparent" />
-                                                <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundUncheckedPressed" Color="Transparent" />
-                                                <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundUncheckedDisabled" Color="Transparent" />
-                                            </CheckBox.Resources>
-                                        </CheckBox>
-                                    </Grid>
-                                </components:OfflineVideoCardControl.Artwork>
-                                <components:OfflineVideoCardControl.CardMenu>
-                                    <MenuFlyout>
-                                        <MenuFlyoutItem AutomationProperties.AutomationId="ManageDownload"
-                                            Click="OnManageDownload"
-                                            Tag="{x:Bind}"
-                                            Text="{ext:Locale Name=DownloadManageFiles}"
-                                            Visibility="{x:Bind IsComplete, Mode=OneWay}" />
-                                        <MenuFlyoutItem AutomationProperties.AutomationId="PlayDownloadOnline"
-                                            Command="{x:Bind PlayOnlineCommand}"
-                                            Text="{ext:Locale Name=DownloadPlayOnline}"
-                                            Visibility="{x:Bind HasVideoMenuActions, Mode=OneWay}" />
-                                        <MenuFlyoutItem AutomationProperties.AutomationId="RefreshDownloadDanmaku"
-                                            Command="{x:Bind FetchDanmakuCommand}"
-                                            Text="{x:Bind DanmakuAction, Mode=OneWay}"
-                                            Visibility="{x:Bind HasVideoMenuActions, Mode=OneWay}" />
-                                        <MenuFlyoutItem AutomationProperties.AutomationId="OpenDownloadFolder"
-                                            Command="{x:Bind OpenFolderCommand}"
-                                            Text="{ext:Locale Name=DownloadTaskOpenFolder}"
-                                            Visibility="{x:Bind IsComplete, Mode=OneWay}" />
-                                        <MenuFlyoutItem AutomationProperties.AutomationId="RemoveDownloadRecord" Command="{x:Bind RemoveCommand}" Text="{ext:Locale Name=DownloadTaskRemove}" />
-                                        <MenuFlyoutItem AutomationProperties.AutomationId="DeleteDownloadFiles" Click="OnDeleteCardDownloadFiles" Tag="{x:Bind}" Text="{ext:Locale Name=DownloadDeleteFiles}" Visibility="{x:Bind IsComplete, Mode=OneWay}" />
-                                    </MenuFlyout>
-                                </components:OfflineVideoCardControl.CardMenu>
-                                <components:OfflineVideoCardControl.Footer>
-                                    <StackPanel Spacing="8">
-                                        <Grid
-                                            ColumnSpacing="8"
-                                            Visibility="{x:Bind IsRunning, Mode=OneWay}">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock
-                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                Style="{StaticResource CaptionTextBlockStyle}"
-                                                Text="{x:Bind Status, Mode=OneWay}"
-                                                TextTrimming="CharacterEllipsis"
-                                                ToolTipService.ToolTip="{x:Bind Status, Mode=OneWay}" />
-                                            <TextBlock
-                                                Style="{StaticResource CaptionTextBlockStyle}"
-                                                Grid.Column="1"
-                                                Text="{x:Bind ProgressText, Mode=OneWay}"
-                                                Visibility="{x:Bind IsRunning, Mode=OneWay}" />
-                                        </Grid>
-                                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
-                                            Text="{x:Bind TransferText, Mode=OneWay}" TextWrapping="Wrap"
-                                            Visibility="{x:Bind HasTransfer, Mode=OneWay}" />
-                                        <ProgressBar
-                                            AutomationProperties.Name="{ext:Locale Name=DownloadFileProgress}"
-                                            IsIndeterminate="{x:Bind IsPreparing, Mode=OneWay}"
-                                            Value="{x:Bind Progress, Mode=OneWay}"
-                                            Visibility="{x:Bind IsRunning, Mode=OneWay}" />
-                                        <ProgressBar
-                                            AutomationProperties.Name="{ext:Locale Name=DownloadDanmakuProgress}"
-                                            IsIndeterminate="{x:Bind IsDanmakuProgressIndeterminate, Mode=OneWay}"
-                                            Value="{x:Bind DanmakuProgress, Mode=OneWay}"
-                                            Visibility="{x:Bind IsUpdatingDanmaku, Mode=OneWay}" />
-                                        <StackPanel Margin="0,8,0,0" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8"
-                                            Visibility="{x:Bind IsComplete, Mode=OneWay, Converter={StaticResource BoolToVisibilityReverseConverter}}">
-                                            <Button AutomationProperties.AutomationId="PauseDownload" Command="{x:Bind PauseCommand}" Content="{ext:Locale Name=Pause}" Visibility="{x:Bind IsRunning, Mode=OneWay}" />
-                                            <Button AutomationProperties.AutomationId="ContinueDownload" Command="{x:Bind RunCommand}" Content="{ext:Locale Name=DownloadContinue}" Visibility="{x:Bind IsPaused, Mode=OneWay}" />
-                                            <Button AutomationProperties.AutomationId="CancelDownload" Command="{x:Bind CancelCommand}" Content="{ext:Locale Name=Cancel}" Visibility="{x:Bind CanCancel, Mode=OneWay}" />
-                                            <Button AutomationProperties.AutomationId="RetryDownload" Command="{x:Bind RunCommand}" Content="{ext:Locale Name=RetryDownload}" Visibility="{x:Bind CanRetry, Mode=OneWay}" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </components:OfflineVideoCardControl.Footer>
-                            </components:OfflineVideoCardControl>
-                        </DataTemplate>
-                    </ItemsRepeater.ItemTemplate>
+                <ItemsRepeater x:Name="TaskRepeater" Margin="0,16" ItemsSource="{x:Bind ViewModel.VisibleTasks, Mode=OneWay}" ItemTemplate="{StaticResource TaskTemplateSelector}">
                 </ItemsRepeater>
             </ScrollView>
 
-            <base:EmptyHolder
+            <StackPanel
                 Grid.Row="2"
-                Description="{x:Bind ViewModel.EmptyDescription, Mode=OneWay}"
-                Emoji="&#x1F4E5;"
-                Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}">
+                <Border
+                    Width="88"
+                    Height="88"
+                    Margin="0,0,0,20"
+                    Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                    CornerRadius="44">
+                    <FontIcon
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        FontFamily="{StaticResource BiliIconsFontFamily}"
+                        FontSize="34"
+                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                        Glyph="{x:Bind ViewModel.EmptyGlyph, Mode=OneWay}" />
+                </Border>
+                <TextBlock
+                    MaxWidth="280"
+                    HorizontalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    LineHeight="20"
+                    Style="{StaticResource BodyTextBlockStyle}"
+                    Text="{x:Bind ViewModel.EmptyDescription, Mode=OneWay}"
+                    TextAlignment="Center"
+                    TextWrapping="Wrap" />
+            </StackPanel>
         </Grid>
         <Grid x:Name="DownloadProgressDetails" Visibility="Collapsed">
             <Grid.RowDefinitions>
@@ -303,38 +641,38 @@
                     <ItemsControl x:Name="ProgressParts" ItemsPanel="{StaticResource DownloadFileStackPanel}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:DownloadPartRow">
-                                <base:CardControl Padding="12">
-                                    <StackPanel Spacing="6">
-                                        <Grid ColumnSpacing="8">
+                                <base:CardControl Padding="12,4" MinHeight="76" VerticalContentAlignment="Center">
+                                    <StackPanel Spacing="4">
+                                        <Grid MinHeight="32" ColumnSpacing="12">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition />
                                                 <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="68" />
                                             </Grid.ColumnDefinitions>
-                                            <Grid HorizontalAlignment="Left" ColumnSpacing="8">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock VerticalAlignment="Center" Text="{x:Bind Title, Mode=OneTime}"
-                                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Title, Mode=OneTime}" />
-                                                <Grid Grid.Column="1" VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind Status, Mode=OneWay}">
-                                                    <Border Background="{ThemeResource ControlFillColorSecondaryBrush}" CornerRadius="{ThemeResource ControlCornerRadius}" />
-                                                    <Grid Visibility="{x:Bind IsActive, Mode=OneWay}">
-                                                        <Border Background="{ThemeResource AccentFillColorDefaultBrush}" Opacity="0.18"
-                                                            CornerRadius="{ThemeResource ControlCornerRadius}" />
-                                                        <Border BorderBrush="{ThemeResource SystemFillColorAttentionBrush}" BorderThickness="1"
-                                                            CornerRadius="{ThemeResource ControlCornerRadius}" />
-                                                    </Grid>
-                                                    <Border Background="{ThemeResource SystemFillColorSuccessBackgroundBrush}" BorderBrush="{ThemeResource SystemFillColorSuccessBrush}"
-                                                        BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Visibility="{x:Bind IsSuccessful, Mode=OneWay}" />
-                                                    <Border Background="{ThemeResource SystemFillColorCautionBackgroundBrush}" BorderBrush="{ThemeResource SystemFillColorCautionBrush}"
-                                                        BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Visibility="{x:Bind IsInterrupted, Mode=OneWay}" />
-                                                    <Border Background="{ThemeResource SystemFillColorCriticalBackgroundBrush}" BorderBrush="{ThemeResource SystemFillColorCriticalBrush}"
-                                                        BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Visibility="{x:Bind IsFailed, Mode=OneWay}" />
-                                                    <TextBlock Margin="6,2" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind StatusLabel, Mode=OneWay}" />
-                                                </Grid>
+                                            <TextBlock VerticalAlignment="Center" Text="{x:Bind Title, Mode=OneTime}"
+                                                TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Title, Mode=OneTime}" />
+                                            <TextBlock Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind CompletedInfo, Mode=OneWay}"
+                                                Visibility="{x:Bind IsSuccessful, Mode=OneWay}" />
+                                            <Grid Grid.Column="2" VerticalAlignment="Center">
+                                                <Border Background="{ThemeResource ControlFillColorSecondaryBrush}" CornerRadius="{ThemeResource ControlCornerRadius}" />
+                                                <Border Background="{ThemeResource AccentFillColorDefaultBrush}" Opacity="0.22"
+                                                    CornerRadius="{ThemeResource ControlCornerRadius}" Visibility="{x:Bind IsActive, Mode=OneWay}" />
+                                                <Border Background="{ThemeResource SystemFillColorSuccessBackgroundBrush}"
+                                                    CornerRadius="{ThemeResource ControlCornerRadius}" Visibility="{x:Bind IsSuccessful, Mode=OneWay}" />
+                                                <Border Background="{ThemeResource SystemFillColorCautionBackgroundBrush}"
+                                                    CornerRadius="{ThemeResource ControlCornerRadius}" Visibility="{x:Bind IsInterrupted, Mode=OneWay}" />
+                                                <Border Background="{ThemeResource SystemFillColorCriticalBackgroundBrush}"
+                                                    CornerRadius="{ThemeResource ControlCornerRadius}" Visibility="{x:Bind IsFailed, Mode=OneWay}" />
+                                                <TextBlock Margin="8,4" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind StatusLabel, Mode=OneWay}" />
                                             </Grid>
-                                            <StackPanel Grid.Column="1" VerticalAlignment="Top" Orientation="Horizontal" Spacing="4">
+                                            <StackPanel Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal" Spacing="4">
+                                                <Button AutomationProperties.AutomationId="PlayLocalDownloadPart" Style="{StaticResource SubtleButtonStyle}" Width="32" Height="32" Padding="0"
+                                                    Command="{x:Bind PlayLocalCommand}" Visibility="{x:Bind CanPlayLocal, Mode=OneWay}"
+                                                    AutomationProperties.Name="{ext:Locale Name=DownloadPlayLocal}" ToolTipService.ToolTip="{ext:Locale Name=DownloadPlayLocal}">
+                                                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="16" Glyph="{StaticResource IconPlay}" />
+                                                </Button>
                                                 <Button AutomationProperties.AutomationId="PauseDownloadPart" Style="{StaticResource SubtleButtonStyle}" Width="32" Height="32" Padding="0"
                                                     Command="{x:Bind PauseCommand}" Visibility="{x:Bind CanPause, Mode=OneWay}"
                                                     AutomationProperties.Name="{ext:Locale Name=Pause}" ToolTipService.ToolTip="{ext:Locale Name=Pause}">
@@ -347,24 +685,43 @@
                                                 </Button>
                                                 <Button AutomationProperties.AutomationId="CancelDownloadPart" Style="{StaticResource SubtleButtonStyle}" Width="32" Height="32" Padding="0"
                                                     Command="{x:Bind CancelCommand}" Visibility="{x:Bind CanCancel, Mode=OneWay}"
-                                                    AutomationProperties.Name="{ext:Locale Name=Cancel}" ToolTipService.ToolTip="{ext:Locale Name=Cancel}">
+                                                    AutomationProperties.Name="{ext:Locale Name=DownloadCancelPart}" ToolTipService.ToolTip="{ext:Locale Name=DownloadCancelPart}">
                                                     <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="16" Glyph="{StaticResource IconDismiss}" />
                                                 </Button>
                                                 <Button AutomationProperties.AutomationId="RetryDownloadPart" Style="{StaticResource SubtleButtonStyle}" Width="32" Height="32" Padding="0"
                                                     Command="{x:Bind RetryCommand}" Visibility="{x:Bind CanRetry, Mode=OneWay}"
-                                                    AutomationProperties.Name="{ext:Locale Name=RetryDownload}" ToolTipService.ToolTip="{ext:Locale Name=RetryDownload}">
-                                                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="16" Glyph="{StaticResource IconArrowSync}" />
+                                                    AutomationProperties.Name="{ext:Locale Name=RetryDownload}" AutomationProperties.HelpText="{ext:Locale Name=DownloadPartRetryHelp}"
+                                                    ToolTipService.ToolTip="{ext:Locale Name=DownloadPartRetryHelp}">
+                                                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Glyph="{StaticResource IconArrowSync}" />
                                                 </Button>
                                                 <Button AutomationProperties.AutomationId="RemoveDownloadPart" Style="{StaticResource SubtleButtonStyle}" Width="32" Height="32" Padding="0"
-                                                    Command="{x:Bind RemoveCommand}" Visibility="{x:Bind CanRetry, Mode=OneWay}"
-                                                    AutomationProperties.Name="{ext:Locale Name=DownloadTaskRemove}" ToolTipService.ToolTip="{ext:Locale Name=DownloadTaskRemove}">
+                                                    Command="{x:Bind RemoveCommand}" Visibility="{x:Bind CanRemovePart, Mode=OneWay}"
+                                                    AutomationProperties.Name="{ext:Locale Name=DownloadRemovePart}" ToolTipService.ToolTip="{ext:Locale Name=DownloadRemovePart}">
                                                     <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="16" Glyph="{StaticResource IconDelete}" />
                                                 </Button>
                                             </StackPanel>
                                         </Grid>
-                                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind TransferText, Mode=OneWay}"
-                                            TextWrapping="Wrap" Visibility="{x:Bind HasTransfer, Mode=OneWay}" />
-                                        <ProgressBar AutomationProperties.Name="{x:Bind Title, Mode=OneTime}" IsIndeterminate="{x:Bind IsIndeterminate, Mode=OneWay}" Value="{x:Bind Progress, Mode=OneWay}" />
+                                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            Text="{x:Bind PlaybackIssue, Mode=OneWay}"
+                                            Visibility="{x:Bind HasPlaybackIssue, Mode=OneWay}" />
+                                        <TextBox Style="{StaticResource DownloadFailureStyle}"
+                                            AutomationProperties.AutomationId="DownloadPartFailureReason"
+                                            AutomationProperties.Name="{ext:Locale Name=DownloadFailureReason}"
+                                            Text="{x:Bind local:DownloadPage.SafeReason(ErrorDetail), Mode=OneWay}"
+                                            Visibility="{x:Bind HasError, Mode=OneWay}" />
+                                        <Grid ColumnSpacing="8" Visibility="{x:Bind HasTransfer, Mode=OneWay}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                Text="{x:Bind SpeedText, Mode=OneWay}" />
+                                            <TextBlock Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind TransferText, Mode=OneWay}"
+                                                TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind TransferText, Mode=OneWay}" />
+                                        </Grid>
+                                        <ProgressBar AutomationProperties.Name="{x:Bind Title, Mode=OneTime}" IsIndeterminate="{x:Bind IsIndeterminate, Mode=OneWay}" Value="{x:Bind Progress, Mode=OneWay}" Visibility="{x:Bind ShowsProgress, Mode=OneWay}" />
                                     </StackPanel>
                                 </base:CardControl>
                             </DataTemplate>
@@ -396,7 +753,7 @@
                             <components:OfflineVideoCardControl
                                 Style="{StaticResource OfflineFeedVideoCardStyle}"
                                 CardTitle="{x:Bind Episode.Title, Mode=OneWay}"
-                                CardAuthor="{x:Bind Episode.FileName, Mode=OneWay}"
+                                CardAuthor="{x:Bind Episode.MetadataText, Mode=OneWay}"
                                 CardClick="OnEpisodeCardClick"
                                 Tag="{x:Bind}"
                                 ShowAuthor="True">
@@ -486,14 +843,27 @@
                     </ItemsView.Layout>
                     <ItemsView.ItemTemplate>
                         <DataTemplate x:DataType="local:DownloadFileCategory">
-                            <ItemContainer Height="44" Margin="8,0" AutomationProperties.Name="{x:Bind Title, Mode=OneTime}" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" Style="{StaticResource AppItemContainerStyle}">
-                                <Grid Padding="12,0" ColumnSpacing="12">
+                            <ItemContainer MinHeight="44" Margin="8,0" AutomationProperties.Name="{x:Bind Title, Mode=OneTime}" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" Style="{StaticResource AppItemContainerStyle}">
+                                <Grid Padding="12,0" ColumnSpacing="8">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="16" VerticalAlignment="Center" Glyph="{x:Bind Glyph, Mode=OneTime}" />
-                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{x:Bind Title, Mode=OneTime}" />
+                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{x:Bind Title, Mode=OneTime}" />
+                                    <Border
+                                        Grid.Column="2"
+                                        MinWidth="22"
+                                        MinHeight="22"
+                                        Padding="6,2"
+                                        VerticalAlignment="Center"
+                                        HorizontalAlignment="Right"
+                                        Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                                        CornerRadius="{ThemeResource ControlCornerRadius}"
+                                        Visibility="{x:Bind HasCount, Mode=OneWay}">
+                                        <TextBlock VerticalAlignment="Center" HorizontalTextAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind CountLabel, Mode=OneWay}" />
+                                    </Border>
                                 </Grid>
                             </ItemContainer>
                         </DataTemplate>
@@ -519,7 +889,31 @@
                                     <ProgressRing x:Name="DetailsProgress" Width="20" Height="20" IsActive="False" />
                                 </StackPanel>
                                 <ContentPresenter x:Name="DetailsFilesHost" HorizontalContentAlignment="Stretch" />
-                                <TextBlock x:Name="DetailsEmpty" Style="{StaticResource CaptionTextBlockStyle}" Text="{ext:Locale Name=NoFiles}" />
+                                <StackPanel x:Name="DetailsEmpty" Margin="0,32,0,16" HorizontalAlignment="Center" Spacing="12" Visibility="Collapsed">
+                                    <Border
+                                        Width="72"
+                                        Height="72"
+                                        HorizontalAlignment="Center"
+                                        Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                                        CornerRadius="36">
+                                        <FontIcon
+                                            x:Name="DetailsEmptyIcon"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            FontFamily="{StaticResource BiliIconsFontFamily}"
+                                            FontSize="26"
+                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                    </Border>
+                                    <TextBlock HorizontalAlignment="Center" Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{ext:Locale Name=DownloadCategoryEmpty}" />
+                                    <TextBlock
+                                        x:Name="DetailsEmptyHint"
+                                        MaxWidth="320"
+                                        HorizontalAlignment="Center"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                        TextAlignment="Center"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
                             </StackPanel>
                         </Grid>
                     </StackPanel>

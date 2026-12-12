@@ -72,30 +72,34 @@ public sealed partial class GalleryPageViewModel : ViewModelBase
         ChangeImage(Images.ElementAt(index));
     }
 
-    [RelayCommand]
+    public Uri? ImageUri => CommentPictureMedia.BitmapUri(SelectedImage?.SourceUri);
+
+    public bool CanUseImage => ImageUri is not null;
+
+    [RelayCommand(CanExecute = nameof(CanUseImage))]
     private void CopyImage()
     {
-        if (SelectedImage is null)
+        if (ImageUri is not { } uri)
         {
             return;
         }
 
         var dp = new DataPackage();
-        dp.SetWebLink(SelectedImage.SourceUri);
-        dp.SetBitmap(RandomAccessStreamReference.CreateFromUri(SelectedImage.SourceUri));
+        dp.SetWebLink(uri);
+        dp.SetBitmap(RandomAccessStreamReference.CreateFromUri(uri));
         Clipboard.SetContent(dp);
         this.Get<AppViewModel>().ShowTipCommand.Execute((ResourceToolkit.GetLocalizedString(Models.Constants.StringNames.Copied), InfoType.Success));
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanUseImage))]
     private async Task SaveImageAsync()
     {
-        if (SelectedImage is null)
+        if (ImageUri is not { } uri)
         {
             return;
         }
 
-        var fileName = Path.GetFileName(SelectedImage.SourceUri.ToString());
+        var fileName = Path.GetFileName(uri.AbsolutePath);
         var extension = Path.GetExtension(fileName);
 
         // 新选择器在构造时就绑定窗口标识，不再需要 InitializeWithWindow 把 UWP 选择器挂到 HWND 上.
@@ -120,7 +124,7 @@ public sealed partial class GalleryPageViewModel : ViewModelBase
         // 新接口只给路径，没有 StorageFile；用异步 FileStream 维持原有的非阻塞写入.
         using var stream = new FileStream(result.Path, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true);
         using var client = new HttpClient();
-        using var response = await client.GetAsync(SelectedImage.SourceUri);
+        using var response = await client.GetAsync(uri);
         await response.Content.CopyToAsync(stream);
         this.Get<AppViewModel>().ShowTipCommand.Execute((ResourceToolkit.GetLocalizedString(StringNames.Saved), InfoType.Success));
     }
@@ -128,18 +132,18 @@ public sealed partial class GalleryPageViewModel : ViewModelBase
     [RelayCommand]
     private async Task SetWallPaperOrLockScreenAsync(bool isWallPaper)
     {
-        if (SelectedImage is null)
+        if (ImageUri is not { } uri)
         {
             return;
         }
 
         var profileSettings = UserProfilePersonalizationSettings.Current;
-        var fileName = Path.GetFileName(SelectedImage.SourceUri.ToString());
+        var fileName = Path.GetFileName(uri.AbsolutePath);
         var folder = await Microsoft.Windows.Storage.ApplicationData.GetDefault().LocalFolder.CreateFolderAsync("TempImages", CreationCollisionOption.OpenIfExists);
         var file = await folder.CreateFileAsync(fileName, CreationCollisionOption.ReplaceExisting);
         using var stream = await file.OpenStreamForWriteAsync();
         using var client = new HttpClient();
-        using var response = await client.GetAsync(SelectedImage.SourceUri);
+        using var response = await client.GetAsync(uri);
         await response.Content.CopyToAsync(stream);
         var result = isWallPaper
             ? await profileSettings.TrySetWallpaperImageAsync(file)
