@@ -16,8 +16,7 @@ x:Bind 与布局陷阱、MVVM 旧写法、互操作问题。本文件记录它�
   例外是 CS9264 的"不升级为错误"，理由见下面「CS9264」一节。
 - 分析器只在 UI 工程引用，`BiliCopilot.UI.Models` 等工程不加载它；不新增任何 `NoWarn`
   抑制（`MVVMTK0046` 除外，见口径）、不写 `#pragma warning disable`、不降级任何规则；
-  已无必要的抑制该删就删（#179 删掉了两处 `NU1507`：根 `nuget.config` 的
-  `packageSourceMapping` 已覆盖全部 6 个包源，干净重建不再出现该告警）。
+  根 `nuget.config` 只使用 nuget.org，无需抑制 `NU1507`。若新增包源，应配置包源映射。
 
 ## 跑一次带 SARIF 的构建
 
