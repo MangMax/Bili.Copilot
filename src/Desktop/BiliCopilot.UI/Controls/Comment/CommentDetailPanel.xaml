@@ -57,6 +57,7 @@
                         </repeater:AppRepeater>
                         <TextBlock Margin="0,6,0,10" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Text="{ext:Locale Name=RequestReplyFailed}" Visibility="{x:Bind ViewModel.LoadFailed, Mode=OneWay}" />
                         <HyperlinkButton
+                            AutomationProperties.AutomationId="LoadCommentDetailReplies"
                             Command="{x:Bind ViewModel.LoadItemsCommand, Mode=OneWay}"
                             Content="{x:Bind local:CommentThreadControl.GetLoadLabel(ViewModel.LoadFailed), Mode=OneWay}"
                             Visibility="{x:Bind ViewModel.CanLoadMore, Mode=OneWay}" />
@@ -69,7 +70,10 @@
             Emoji="&#x1FAE2;"
             Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}">
             <base:EmptyHolder.ActionElement>
-                <HyperlinkButton Command="{x:Bind ViewModel.ReloadCommand, Mode=OneWay}" Content="{ext:Locale Name=Refresh}" />
+                <HyperlinkButton
+                    AutomationProperties.AutomationId="RefreshCommentDetail"
+                    Command="{x:Bind ViewModel.ReloadCommand, Mode=OneWay}"
+                    Content="{ext:Locale Name=Refresh}" />
             </base:EmptyHolder.ActionElement>
         </base:EmptyHolder>
         <components:LoadingWidget

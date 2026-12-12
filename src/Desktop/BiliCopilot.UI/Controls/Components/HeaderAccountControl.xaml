@@ -85,7 +85,7 @@
                         </MenuFlyoutItem.Icon>
                     </MenuFlyoutItem>
                     <MenuFlyoutSeparator />
-                    <MenuFlyoutItem Click="OnOwnSpaceClick" Text="{ext:Locale Name=Personal}">
+                    <MenuFlyoutItem AutomationProperties.AutomationId="AccountOpenOwnSpace" Click="OnOwnSpaceClick" Text="{ext:Locale Name=Personal}">
                         <MenuFlyoutItem.Icon>
                             <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconPerson}" />
                         </MenuFlyoutItem.Icon>

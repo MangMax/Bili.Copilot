@@ -29,6 +29,7 @@
             <local:CommentItemControl.ThreadAction>
                 <HyperlinkButton
                     x:Name="ToggleRepliesButton"
+                    AutomationProperties.AutomationId="ToggleRepliesButton"
                     AutomationProperties.Name="{x:Bind ViewModel.Data.ChildCount, Converter={StaticResource ChildCommentTextConverter}, FallbackValue={x:Null}, Mode=OneWay}"
                     Command="{x:Bind ViewModel.ToggleRepliesCommand, Mode=OneWay}"
                     Style="{StaticResource ThreadLinkStyle}"
@@ -62,6 +63,7 @@
                             <local:CommentItemControl.ThreadAction>
                                 <HyperlinkButton
                                     x:Name="OpenBranchButton"
+                                    AutomationProperties.AutomationId="OpenBranchButton"
                                     AutomationProperties.Name="{ext:Locale Name=ViewNestedReplies}"
                                     Click="OnBranchClick"
                                     Command="{x:Bind OpenBranchCommand}"
@@ -82,6 +84,7 @@
                     <DataTemplate x:DataType="items:CommentItemViewModel">
                         <HyperlinkButton
                             x:Name="UnresolvedBranchButton"
+                            AutomationProperties.AutomationId="UnresolvedBranchButton"
                             AutomationProperties.Name="{ext:Locale Name=ViewNestedReplies}"
                             AutomationProperties.HelpText="{x:Bind UserName, Mode=OneWay}"
                             Click="OnBranchClick"

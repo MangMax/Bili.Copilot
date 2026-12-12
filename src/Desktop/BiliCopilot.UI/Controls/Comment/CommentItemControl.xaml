@@ -19,6 +19,7 @@
         <Button
             x:Name="UserButton"
             VerticalAlignment="Top"
+            AutomationProperties.AutomationId="UserButton"
             AutomationProperties.Name="{x:Bind ViewModel.UserName, Mode=OneWay}"
             Click="OnAvatarClick"
             Style="{StaticResource AvatarButtonStyle}">
@@ -118,6 +119,7 @@
                     Padding="0"
                     HorizontalAlignment="Left"
                     HorizontalContentAlignment="Stretch"
+                    AutomationProperties.AutomationId="ReplyPrefixBlock"
                     AutomationProperties.Name="{x:Bind ViewModel.ReplyPrefix.Label, Mode=OneWay, FallbackValue={x:Null}}"
                     Command="{x:Bind ViewModel.ShowReplyUserSpaceCommand, Mode=OneWay}"
                     ToolTipService.ToolTip="{x:Bind ViewModel.ReplyPrefix.Label, Mode=OneWay, FallbackValue={x:Null}}">
