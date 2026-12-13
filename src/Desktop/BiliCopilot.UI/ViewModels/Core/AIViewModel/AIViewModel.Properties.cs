@@ -1,14 +1,15 @@
 ﻿// Copyright (c) Bili Copilot. All rights reserved.
 
 using BiliCopilot.UI.AI.Conversation;
+using BiliCopilot.UI.AI.Models;
 using BiliCopilot.UI.Services.AI;
+using BiliCopilot.UI.Models.Constants;
+using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Items;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
-using Microsoft.UI.Dispatching;
 using Richasy.BiliKernel.Models.Article;
 using Richasy.BiliKernel.Models.Media;
-using Richasy.WinUIKernel.AI.ViewModels;
 
 namespace BiliCopilot.UI.ViewModels.Core;
 
@@ -18,10 +19,13 @@ namespace BiliCopilot.UI.ViewModels.Core;
 public sealed partial class AIViewModel
 {
     private readonly ILogger<AIViewModel> _logger;
-    private readonly DispatcherQueue _dispatcherQueue;
     private readonly AIConversationOrchestrator _orchestrator;
     private readonly IAIPromptTemplateProvider _promptTemplates;
-    private readonly AIChatSelectionAccessor _selectionAccessor;
+    private readonly VideoTaskService _tasks;
+    private VideoTaskRoute? _route;
+    private AIConversationRequest? _pendingRequest;
+    private AIQuickItemViewModel? _pendingPrompt;
+    private int _requestVersion;
 
     private VideoPlayerView? _videoView;
     private VideoPart? _videoPart;
@@ -32,28 +36,40 @@ public sealed partial class AIViewModel
     private AIConversationErrorKind _notifiedErrorKind;
 
     [ObservableProperty]
-    public partial List<ChatServiceItemViewModel> Services { get; set; }
+    public partial string ModelIdLabel { get; set; } = ResourceToolkit.GetLocalizedString(StringNames.ModelSwitch);
 
     [ObservableProperty]
-    public partial List<ChatModelItemViewModel> Models { get; set; }
+    public partial string EffortLabel { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial List<AIQuickItemViewModel> QuickItems { get; set; }
+    public partial string ModelLabel { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial List<AIQuickItemViewModel> MorePrompts { get; set; }
+    public partial string ModelEndpoint { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial ChatServiceItemViewModel SelectedService { get; set; }
+    public partial string ModelNotice { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial ChatModelItemViewModel SelectedModel { get; set; }
+    public partial List<AIQuickItemViewModel> QuickItems { get; set; } = [];
 
     [ObservableProperty]
-    public partial bool IsNoService { get; set; }
+    public partial List<AIQuickItemViewModel> MorePrompts { get; set; } = [];
 
     [ObservableProperty]
-    public partial bool IsNoModel { get; set; }
+    public partial string QuestionDraft { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool IsReviewing { get; set; }
+
+    [ObservableProperty]
+    public partial string ReviewText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string ReviewScope { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool HasModel { get; set; }
 
     [ObservableProperty]
     public partial bool IsQuickItemsVisible { get; set; }
@@ -62,19 +78,19 @@ public sealed partial class AIViewModel
     public partial bool IsGenerating { get; set; }
 
     [ObservableProperty]
-    public partial string RequestText { get; set; }
+    public partial string RequestText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string TempResult { get; set; }
+    public partial string TempResult { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string FinalResult { get; set; }
+    public partial string FinalResult { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string ErrorMessage { get; set; }
+    public partial string ErrorMessage { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string ProgressTip { get; set; }
+    public partial string ProgressTip { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial string? SourceTitle { get; set; }

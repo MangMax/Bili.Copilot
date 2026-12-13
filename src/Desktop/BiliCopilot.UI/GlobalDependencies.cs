@@ -1,9 +1,11 @@
 // Copyright (c) Bili Copilot. All rights reserved.
 
+using BiliCopilot.AI;
 using BiliCopilot.UI.Accounts;
 using BiliCopilot.UI.AI.Chat;
 using BiliCopilot.UI.AI.Conversation;
 using BiliCopilot.UI.AI.Context;
+using BiliCopilot.UI.AI.Models;
 using BiliCopilot.UI.Extensions;
 using BiliCopilot.UI.Logging;
 using BiliCopilot.UI.Resolvers;
@@ -18,15 +20,12 @@ using BiliCopilot.UI.ViewModels.View;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
-using Richasy.AgentKernel;
-using Richasy.AgentKernel.Chat;
 using Richasy.BiliKernel;
 using Richasy.BiliKernel.Authorizers.TV;
 using Richasy.BiliKernel.Bili.Authorization;
 using Richasy.BiliKernel.Bili.Comment;
 using Richasy.BiliKernel.Bili.Media;
 using Richasy.BiliKernel.Bili.User;
-using Richasy.WinUIKernel.AI;
 using Richasy.WinUIKernel.Share;
 using Richasy.WinUIKernel.Share.Toolkits;
 using Richasy.WinUIKernel.Share.ViewModels;
@@ -54,7 +53,6 @@ internal static class GlobalDependencies
             .AddSerilog()
             .AddDispatcherQueue()
             .AddShareToolkits()
-            .AddConfigManager()
             .AddXamlRootProvider()
 
             .AddSponsorBlockService()
@@ -62,34 +60,9 @@ internal static class GlobalDependencies
             .AddSingleton<AppViewModel>()
             .AddSingleton<SettingsPageViewModel>()
             .AddSingleton<DownloadPageViewModel>()
-
-            .AddOpenAIChatService()
-            .AddAzureOpenAIChatService()
-            .AddAzureAIChatService()
-            .AddXAIChatService()
-            .AddZhiPuChatService()
-            .AddLingYiChatService()
-            .AddAnthropicChatService()
-            .AddMoonshotChatService()
-            .AddGeminiChatService()
-            .AddDeepSeekChatService()
-            .AddQwenChatService()
-            .AddErnieChatService()
-            .AddHunyuanChatService()
-            .AddSparkChatService()
-            .AddDoubaoChatService()
-            .AddSiliconFlowChatService()
-            .AddOpenRouterChatService()
-            .AddTogetherAIChatService()
-            .AddGroqChatService()
-            .AddOllamaChatService()
-            .AddMistralChatService()
-            .AddPerplexityChatService()
-
             .Build();
 
         Kernel.InitializeShareKernel(Kernel.Get<ILogger<App>>());
-        Kernel.InitializeAIKernel();
     }
 
     internal static AccountSessionManager Accounts { get; } = new();
@@ -105,7 +78,6 @@ internal static class GlobalDependencies
         Share<IFileToolkit>(builder);
         Share<IResourceToolkit>(builder);
         Share<IFontToolkit>(builder);
-        Share<IChatConfigManager>(builder);
         Share<IXamlRootProvider>(builder);
         Share<AppViewModel>(builder);
         Share<AppUpdateViewModel>(builder);
@@ -247,22 +219,32 @@ internal static class GlobalDependencies
         return builder;
     }
 
-    public static IKernelBuilder AddConfigManager(this IKernelBuilder builder)
-    {
-        builder.Services
-            .AddSingleton<IChatConfigManager, ChatConfigManager>();
-        return builder;
-    }
-
     public static IKernelBuilder AddAIConversation(this IKernelBuilder builder)
     {
-        builder.Services.AddSingleton<AIChatSelectionAccessor>();
-        builder.Services.AddSingleton<IAIChatConfigSnapshotReader>(sp => new ChatConfigSnapshotReader(
-            sp.GetRequiredService<IChatConfigManager>(),
-            () => sp.GetRequiredService<AIChatSelectionAccessor>().Current
-                ?? throw new InvalidOperationException("尚未选择 AI 服务或模型")));
-        builder.Services.AddSingleton<IAIChatModelClient>(
-            _ => new AgentKernelChatModelClient(name => Kernel.GetRequiredService<IChatService>(name)));
+        static HttpMessageHandler CreateModelHandler() => new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            AutomaticDecompression = System.Net.DecompressionMethods.All,
+            ConnectTimeout = TimeSpan.FromSeconds(12),
+        };
+
+        builder.Services.AddKeyedSingleton<HttpClient>(typeof(ModelCatalogClient), (_, _) => new HttpClient(CreateModelHandler())
+        {
+            MaxResponseContentBufferSize = 24 * 1024 * 1024,
+            Timeout = TimeSpan.FromSeconds(35),
+        });
+        builder.Services.AddSingleton(sp => new ModelWorkspace(
+            new AccountModelStore(sp.GetRequiredService<AccountCredentials>().GetToken()?.UserId ?? 0),
+            new ModelCatalogClient(sp.GetRequiredKeyedService<HttpClient>(typeof(ModelCatalogClient)))));
+        builder.Services.AddSingleton(new VideoTaskAgent(CreateModelHandler));
+        builder.Services.AddTransient(sp => new VideoTaskService(
+            sp.GetRequiredService<ModelWorkspace>(),
+            new BiliKernelSubtitleSource(sp.GetRequiredService<ISubtitleService>()),
+            sp.GetRequiredService<VideoTaskAgent>()));
+        builder.Services.AddSingleton(sp => new WorkspaceChatClient(
+            sp.GetRequiredService<ModelWorkspace>(), sp.GetRequiredService<VideoTaskAgent>(),
+            () => SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.IsAIStreamingResponse, true)));
         builder.Services.AddSingleton<IAIConversationScheduler>(
             sp => new DispatcherQueueConversationScheduler(sp.GetRequiredService<DispatcherQueue>()));
         builder.Services.AddSingleton<IAIPromptTemplateProvider>(
@@ -271,8 +253,8 @@ internal static class GlobalDependencies
             new BiliKernelSubtitleSource(sp.GetRequiredService<ISubtitleService>()),
             new BiliKernelCommentSource(sp.GetRequiredService<ICommentService>())));
         builder.Services.AddTransient<AIChatRequestRunner>(sp => new AIChatRequestRunner(
-            sp.GetRequiredService<IAIChatConfigSnapshotReader>(),
-            sp.GetRequiredService<IAIChatModelClient>()));
+            sp.GetRequiredService<WorkspaceChatClient>(),
+            sp.GetRequiredService<WorkspaceChatClient>()));
         builder.Services.AddTransient<AIConversationOrchestrator>(sp => new AIConversationOrchestrator(
             sp.GetRequiredService<AIContextCollector>(),
             sp.GetRequiredService<AIChatRequestRunner>(),

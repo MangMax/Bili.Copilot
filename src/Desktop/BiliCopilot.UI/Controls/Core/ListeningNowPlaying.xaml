@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<local:PlayerControlBase
+    x:Class="BiliCopilot.UI.Controls.Core.ListeningNowPlaying"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:BiliCopilot.UI.Controls"
+    xmlns:ext="using:BiliCopilot.UI.Extensions"
+    xmlns:local="using:BiliCopilot.UI.Controls.Core"
+    SizeChanged="OnSurfaceSizeChanged">
+    <UserControl.Resources>
+        <Style x:Key="TransportButton" TargetType="Button" BasedOn="{StaticResource SubtleButtonStyle}">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="20" />
+        </Style>
+    </UserControl.Resources>
+    <Grid MaxWidth="1200" VerticalAlignment="Center">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid x:Name="SeekRow" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind local:ListeningNowPlaying.FormatTime(Timeline.Value), Mode=OneWay}" />
+            <Slider
+                x:Name="Timeline"
+                Grid.Column="1"
+                AutomationProperties.AutomationId="ListeningTimeline"
+                AutomationProperties.Name="{ext:Locale Name=ListeningProgress}"
+                IsEnabled="{x:Bind ViewModel.Player.IsPlaybackInitialized, Mode=OneWay, FallbackValue=False}"
+                IsThumbToolTipEnabled="False"
+                Maximum="{x:Bind ViewModel.Player.Duration, Mode=OneWay, FallbackValue=0}"
+                StepFrequency="1"
+                Value="{x:Bind PreviewPosition(ViewModel.Player.Position), Mode=OneWay, FallbackValue=0}" />
+            <TextBlock Grid.Column="2" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind local:ListeningNowPlaying.FormatDuration(ViewModel.Player.Duration, ViewModel.ListeningPartDuration), Mode=OneWay}" />
+        </Grid>
+        <StackPanel x:Name="Transport" Grid.Row="1" HorizontalAlignment="Center" Orientation="Horizontal" Spacing="10">
+            <Button x:Name="Previous" AutomationProperties.AutomationId="ListeningPreviousButton"
+                    AutomationProperties.Name="{ext:Locale Name=ListeningPrevious}" ToolTipService.ToolTip="{x:Bind ViewModel.PrevButtonToolTip, Mode=OneWay}"
+                    Style="{StaticResource TransportButton}" IsEnabled="{x:Bind ViewModel.IsPrevButtonEnabled, Mode=OneWay}"
+                    Command="{x:Bind ViewModel.PlayPreviousCommand, Mode=OneWay}">
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="18" Glyph="{StaticResource IconPreviousFilled}" />
+            </Button>
+            <Button x:Name="Backward" AutomationProperties.AutomationId="ListeningSeekBack" AutomationProperties.Name="{x:Bind ViewModel.BackwardTip, Mode=OneWay}"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.BackwardTip, Mode=OneWay}" Style="{StaticResource TransportButton}"
+                    IsEnabled="{x:Bind ViewModel.Player.IsPlaybackInitialized, Mode=OneWay, FallbackValue=False}" Command="{x:Bind ViewModel.SkipBackwardCommand, Mode=OneWay}">
+                <TextBlock x:Name="BackwardLabel" FontWeight="SemiBold" FontSize="14" />
+            </Button>
+            <Button x:Name="PlayPause" Style="{StaticResource SubtleButtonStyle}" AutomationProperties.AutomationId="ListeningPlayPauseButton"
+                    AutomationProperties.Name="{x:Bind local:ListeningNowPlaying.PlayLabel(ViewModel.Player.IsPlaying), Mode=OneWay}"
+                    ToolTipService.ToolTip="{x:Bind local:ListeningNowPlaying.PlayLabel(ViewModel.Player.IsPlaying), Mode=OneWay}"
+                    IsEnabled="{x:Bind ViewModel.Player.IsPlaybackInitialized, Mode=OneWay, FallbackValue=False}"
+                    Command="{x:Bind ViewModel.PlayPauseCommand, Mode=OneWay}"
+                    Width="56" Height="56" Padding="0" CornerRadius="32" BorderThickness="0"
+                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                <Grid IsHitTestVisible="False">
+                    <FontIcon x:Name="PlayMark" FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="20" Glyph="{StaticResource IconPlayFilled}"
+                              Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                              Visibility="{x:Bind ViewModel.Player.IsPlaying, Mode=OneWay, FallbackValue=Visible, Converter={StaticResource BoolToVisibilityReverseConverter}}" />
+                    <FontIcon x:Name="PauseMark" FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="20" Glyph="{StaticResource IconPause}"
+                              Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                              Visibility="{x:Bind ViewModel.Player.IsPlaying, Mode=OneWay, FallbackValue=Collapsed, Converter={StaticResource BoolToVisibilityConverter}}" />
+                </Grid>
+            </Button>
+            <Button x:Name="Forward" AutomationProperties.AutomationId="ListeningSeekForward" AutomationProperties.Name="{x:Bind ViewModel.ForwardTip, Mode=OneWay}"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.ForwardTip, Mode=OneWay}" Style="{StaticResource TransportButton}"
+                    IsEnabled="{x:Bind ViewModel.Player.IsPlaybackInitialized, Mode=OneWay, FallbackValue=False}" Command="{x:Bind ViewModel.SkipForwardCommand, Mode=OneWay}">
+                <TextBlock x:Name="ForwardLabel" FontWeight="SemiBold" FontSize="14" />
+            </Button>
+            <Button x:Name="Next" AutomationProperties.AutomationId="ListeningNextButton"
+                    AutomationProperties.Name="{ext:Locale Name=ListeningNext}" ToolTipService.ToolTip="{x:Bind ViewModel.NextButtonToolTip, Mode=OneWay}"
+                    Style="{StaticResource TransportButton}" IsEnabled="{x:Bind ViewModel.IsNextButtonEnabled, Mode=OneWay}"
+                    Command="{x:Bind ViewModel.PlayNextCommand, Mode=OneWay}">
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="18" Glyph="{StaticResource IconNextFilled}" />
+            </Button>
+        </StackPanel>
+        <StackPanel Grid.Row="1" x:Name="Options" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Spacing="2">
+            <Button x:Name="Volume" AutomationProperties.AutomationId="ListeningVolume" AutomationProperties.Name="{ext:Locale Name=ListeningVolume}"
+                    ToolTipService.ToolTip="{ext:Locale Name=ListeningVolume}" Style="{StaticResource TransportButton}">
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconSpeaker2}" FontSize="16" />
+                <Button.Flyout>
+                    <Flyout>
+                        <Slider Width="160" AutomationProperties.AutomationId="ListeningVolumeLevel" AutomationProperties.Name="{ext:Locale Name=ListeningVolume}"
+                                Maximum="{x:Bind ViewModel.MaxVolume, Mode=OneWay, FallbackValue=100}"
+                                Value="{x:Bind ViewModel.Player.Volume, Mode=OneWay, FallbackValue=0}" ValueChanged="OnVolumeChanged" />
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+            <Button x:Name="PlaybackMode" Height="40" MinWidth="40" Padding="8,0" Style="{StaticResource SubtleButtonStyle}"
+                    AutomationProperties.AutomationId="ListeningPlaybackMode"
+                    AutomationProperties.Name="{x:Bind local:ListeningNowPlaying.ModeHint(ViewModel.PlaylistModeIndex), Mode=OneWay}"
+                    ToolTipService.ToolTip="{x:Bind local:ListeningNowPlaying.ModeHint(ViewModel.PlaylistModeIndex), Mode=OneWay}"
+                    Visibility="{x:Bind ViewModel.CanSelectListeningMode, Mode=OneWay, FallbackValue=Collapsed, Converter={StaticResource BoolToVisibilityConverter}}">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <Grid Width="20" Height="20" VerticalAlignment="Center">
+                        <Path Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                              Visibility="{x:Bind local:ListeningNowPlaying.ShowSequential(ViewModel.PlaylistModeIndex), Mode=OneWay}" Data="M2,4 H17 M2,10 H10 M2,16 H10 M14,8 L19,12 L14,16 Z" />
+                        <Path Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                              Visibility="{x:Bind local:ListeningNowPlaying.ShowShuffle(ViewModel.PlaylistModeIndex), Mode=OneWay}" Data="M2,5 H4 C9,5 11,15 15,15 H18 M15,12 L18,15 L15,18 M2,15 H4 Q6,15 8,12 M12,8 Q14,5 15,5 H18 M15,2 L18,5 L15,8" />
+                        <Path Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                              Visibility="{x:Bind local:ListeningNowPlaying.ShowRepeatAll(ViewModel.PlaylistModeIndex), Mode=OneWay}" Data="M3,10 V8 Q3,5 6,5 H17 L14,2 M17,5 L14,8 M17,10 V12 Q17,15 14,15 H3 L6,12 M3,15 L6,18" />
+                    </Grid>
+                    <StackPanel x:Name="ModeLabel" Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{x:Bind local:ListeningNowPlaying.ModeText(ViewModel.PlaylistModeIndex), Mode=OneWay}" />
+                        <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconChevronDown}" FontSize="10" />
+                    </StackPanel>
+                </StackPanel>
+                <Button.Flyout>
+                    <MenuFlyout Opening="OnModeOpening">
+                        <RadioMenuFlyoutItem AutomationProperties.AutomationId="ListeningSequential" Click="OnModeClick"
+                                             Text="{ext:Locale Name=PlaylistSequential}" />
+                        <RadioMenuFlyoutItem AutomationProperties.AutomationId="ListeningShuffle" Click="OnModeClick"
+                                             Text="{ext:Locale Name=PlaylistShuffle}" />
+                        <RadioMenuFlyoutItem AutomationProperties.AutomationId="ListeningRepeatAll" Click="OnModeClick"
+                                             Text="{ext:Locale Name=PlaylistRepeatAll}" />
+                    </MenuFlyout>
+                </Button.Flyout>
+            </Button>
+            <Button x:Name="Speed" AutomationProperties.AutomationId="ListeningSpeed" AutomationProperties.Name="{ext:Locale Name=ListeningSpeed}"
+                    ToolTipService.ToolTip="{ext:Locale Name=ListeningSpeed}" Style="{StaticResource SubtleButtonStyle}"
+                    Content="{x:Bind local:ListeningNowPlaying.RateLabel(ViewModel.Player.PlaybackRate), Mode=OneWay}">
+                <Button.Flyout>
+                    <MenuFlyout>
+                        <MenuFlyoutItem AutomationProperties.AutomationId="ListeningRate50" Text="0.5×" Tag="0.5" Click="OnSpeedClick" />
+                        <MenuFlyoutItem AutomationProperties.AutomationId="ListeningRate75" Text="0.75×" Tag="0.75" Click="OnSpeedClick" />
+                        <MenuFlyoutItem AutomationProperties.AutomationId="ListeningRate100" Text="1×" Tag="1" Click="OnSpeedClick" />
+                        <MenuFlyoutItem AutomationProperties.AutomationId="ListeningRate125" Text="1.25×" Tag="1.25" Click="OnSpeedClick" />
+                        <MenuFlyoutItem AutomationProperties.AutomationId="ListeningRate150" Text="1.5×" Tag="1.5" Click="OnSpeedClick" />
+                        <MenuFlyoutItem AutomationProperties.AutomationId="ListeningRate200" Text="2×" Tag="2" Click="OnSpeedClick" />
+                        <MenuFlyoutItem AutomationProperties.AutomationId="ListeningRate300" Text="3×" Tag="3" Click="OnSpeedClick" />
+                    </MenuFlyout>
+                </Button.Flyout>
+            </Button>
+        </StackPanel>
+        <StackPanel Grid.Row="1" x:Name="Tools" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="2">
+            <Button x:Name="FloatLyrics" Visibility="Collapsed" Click="OnFloatLyrics" Style="{StaticResource TransportButton}"
+                    AutomationProperties.AutomationId="FloatLyrics" AutomationProperties.Name="{ext:Locale Name=ListeningLyricsTab}"
+                    ToolTipService.ToolTip="{ext:Locale Name=ListeningLyricsTab}">
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconSubtitles}" FontSize="18" />
+            </Button>
+            <Button x:Name="OpenQueue" AutomationProperties.AutomationId="ListeningOpenQueue"
+                    AutomationProperties.Name="{ext:Locale Name=ListeningQueueTitle}"
+                    ToolTipService.ToolTip="{ext:Locale Name=ListeningQueueTitle}" Click="OnOpenQueueClick" Style="{StaticResource TransportButton}">
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconNavigationPlay}" FontSize="16" />
+            </Button>
+        </StackPanel>
+    </Grid>
+</local:PlayerControlBase>

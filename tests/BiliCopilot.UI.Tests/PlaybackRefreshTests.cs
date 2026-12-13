@@ -23,6 +23,147 @@ public sealed class PlaybackRefreshTests
         NavigationTestServices.Current.Value = new() { [typeof(AccountViewModel)] = new AccountViewModel() };
     }
 
+    [Theory]
+    [InlineData(false, 0, 1, false)]
+    [InlineData(false, 1, 1.5, false)]
+    [InlineData(true, 0, 2, false)]
+    [InlineData(true, 1.5, 1.5, false)]
+    [InlineData(true, 1.5, 2, true)]
+    public void PlaybackEnd_OnlyRestoresAnActiveTemporarySpeed(bool holding, double saved, double current, bool restore)
+        => Assert.Equal(restore, PlayerViewModel.ShouldRestoreHeldSpeed(holding, saved, current));
+
+    [Fact]
+    public async Task Listening_PgcSwitchesBetweenAudioAndVideoAtCurrentPosition()
+    {
+        var api = DispatchProxy.Create<IPlayerService, PlaybackRoutingResolverTests.PlaybackService>();
+        var service = (PlaybackRoutingResolverTests.PlaybackService)(object)api;
+        service.Information = new(
+            [new("80", "https://video.example/v", 100, "", "avc", 0, 0, "", "", [])],
+            [new("30280", "https://audio.example/a", 128000, "", "mp4a", 0, 0, "", "", [])],
+            [new(80, "1080P", false, false)]);
+        var resolver = PlaybackRoutingResolverTests.CreateResolver(true, api);
+        await resolver.GetSourceAsync();
+        var vm = new PlayerViewModel();
+        vm.SetRefreshResolver(resolver);
+        vm.Player.Position = 24;
+        vm.Player.PlaybackRate = 1.75;
+        vm.Player.Volume = 37;
+
+        await vm.ToggleAudioOnlyCommand.ExecuteAsync(null);
+        Assert.True(vm.IsAudioOnly);
+        var audioLoad = Assert.Single(vm.Client!.Loads);
+        Assert.Equal("https://audio.example/a", audioLoad.Url);
+        Assert.Equal(24, audioLoad.Options.StartPosition);
+        Assert.Equal(1.75, audioLoad.Options.InitialSpeed);
+        Assert.Equal(37, audioLoad.Options.InitialVolume);
+
+        await vm.ToggleAudioOnlyCommand.ExecuteAsync(null);
+        Assert.False(vm.IsAudioOnly);
+        Assert.Equal("https://video.example/v", vm.Client.Loads[1].Url);
+        Assert.Equal(24, vm.Client.Loads[1].Options.StartPosition);
+        Assert.Equal(1.75, vm.Client.Loads[1].Options.InitialSpeed);
+        Assert.Equal(37, vm.Client.Loads[1].Options.InitialVolume);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Listening_SelectsHighestPlayableBitrateAndWaitsForLoad(bool pgc)
+    {
+        var api = DispatchProxy.Create<IPlayerService, PlaybackRoutingResolverTests.PlaybackService>();
+        var service = (PlaybackRoutingResolverTests.PlaybackService)(object)api;
+        service.Information = new(
+            [new("80", "https://video.example/v", 100, "", "avc", 0, 0, "", "", [])],
+            [
+                new("30280", "https://audio.example/a", 128000, "", "mp4a", 0, 0, "", "", []),
+                new("30250", "", 256000, "", "mp4a", 0, 0, "", "", ["https://audio.example/backup"]),
+                new("30251", "missing", 512000, "", "mp4a", 0, 0, "", "", []),
+            ],
+            [new(80, "1080P", false, false)]);
+        var resolver = Assert.IsAssignableFrom<DashMediaSourceResolver>(PlaybackRoutingResolverTests.CreateResolver(pgc, api));
+        await resolver.GetSourceAsync();
+        var vm = new PlayerViewModel();
+        vm.SetRefreshResolver(resolver);
+        vm.Client!.CompleteLoads = false;
+
+        var switchMode = vm.ToggleAudioOnlyCommand.ExecuteAsync(null);
+        var load = Assert.Single(vm.Client.Loads);
+        Assert.Equal("https://audio.example/backup", load.Url);
+        Assert.Null(load.Options.AudioTracks);
+        Assert.False(resolver.IsAudioOnly);
+        Assert.False(vm.IsAudioOnly);
+        vm.Client.CompleteLoad();
+        await switchMode;
+        Assert.True(resolver.IsAudioOnly);
+        Assert.True(vm.IsAudioOnly);
+    }
+
+    [Fact]
+    public async Task Listening_AudioDisappearsDuringRefresh_KeepsVideoAndAllowsRetry()
+    {
+        var api = DispatchProxy.Create<IPlayerService, PlaybackRoutingResolverTests.PlaybackService>();
+        var service = (PlaybackRoutingResolverTests.PlaybackService)(object)api;
+        var info = service.Information = new(
+            [new("80", "https://video.example/v", 100, "", "avc", 0, 0, "", "", [])],
+            [new("30280", "https://audio.example/a", 128000, "", "mp4a", 0, 0, "", "", [])],
+            [new(80, "1080P", false, false)]);
+        var resolver = Assert.IsAssignableFrom<DashMediaSourceResolver>(PlaybackRoutingResolverTests.CreateResolver(false, api));
+        await resolver.GetSourceAsync();
+        var vm = new PlayerViewModel();
+        vm.SetRefreshResolver(resolver);
+        service.Information = new(info.Videos, [], info.Formats);
+
+        await vm.ToggleAudioOnlyCommand.ExecuteAsync(null);
+        Assert.False(vm.IsAudioOnly);
+        Assert.False(resolver.IsAudioOnly);
+        Assert.Empty(vm.Client!.Loads);
+        Assert.Single(vm.RefreshErrors);
+        service.Information = info;
+        await vm.ToggleAudioOnlyCommand.ExecuteAsync(null);
+        Assert.True(vm.IsAudioOnly);
+    }
+
+    [Fact]
+    public async Task Listening_CoreShutdownBeforeNativeLoadKeepsVideoMode()
+    {
+        var api = DispatchProxy.Create<IPlayerService, PlaybackRoutingResolverTests.PlaybackService>();
+        var service = (PlaybackRoutingResolverTests.PlaybackService)(object)api;
+        service.Information = new(
+            [new("80", "https://video.example/v", 100, "", "avc", 0, 0, "", "", [])],
+            [new("30280", "https://audio.example/a", 128000, "", "mp4a", 0, 0, "", "", [])],
+            [new(80, "1080P", false, false)]);
+        var resolver = PlaybackRoutingResolverTests.CreateResolver(false, api);
+        await resolver.GetSourceAsync();
+        var vm = new PlayerViewModel();
+        vm.SetRefreshResolver(resolver);
+        var position = new TaskCompletionSource();
+        vm.SetPositionQueueTask(position.Task);
+
+        var toggle = vm.ToggleAudioOnlyCommand.ExecuteAsync(null);
+        Assert.False(toggle.IsCompleted);
+        vm.SimulateCoreShutdown();
+        position.SetResult();
+        await toggle;
+
+        Assert.False(vm.IsAudioOnly);
+        Assert.Empty(vm.Client!.Loads);
+    }
+
+    [Fact]
+    public async Task Listening_PgcPreviewStillPlaysWhenNextEpisodeLacksSeparateAudio()
+    {
+        var api = DispatchProxy.Create<IPlayerService, PlaybackRoutingResolverTests.PlaybackService>();
+        var service = (PlaybackRoutingResolverTests.PlaybackService)(object)api;
+        service.Information = new(null, null, null, isPreview: true, previewUrls: ["https://preview.example/video"]);
+        var resolver = Assert.IsAssignableFrom<DashMediaSourceResolver>(PlaybackRoutingResolverTests.CreateResolver(true, api));
+        resolver.IsAudioOnly = true;
+
+        var source = await resolver.GetSourceAsync();
+
+        Assert.Equal("https://preview.example/video", source.Url);
+        Assert.False(resolver.IsAudioOnly);
+    }
+
     [Fact]
     public async Task PlayerRefresh_PgcPreviewWithoutDashDoesNotOfferRefresh()
     {
@@ -87,6 +228,7 @@ public sealed class PlaybackRefreshTests
         await source.GetSourceAsync();
         var vm = new PlayerViewModel();
         vm.SetRefreshResolver(source);
+        vm.ContinuePosition = 12;
         vm.Player.Position = 24;
         vm.Player.PlaybackRate = 1.75;
         vm.Player.Volume = 37;
@@ -94,6 +236,8 @@ public sealed class PlaybackRefreshTests
         Assert.Equal(2, service.Calls);
         var load = Assert.Single(vm.Client!.Loads);
         Assert.Equal("https://video.example/v", load.Url);
+        Assert.True(vm.IsRefreshReload);
+        Assert.Null(vm.ContinuePosition);
         Assert.Equal(24, load.Options.StartPosition);
         Assert.Equal(1.75, load.Options.InitialSpeed);
         Assert.Equal(37, load.Options.InitialVolume);

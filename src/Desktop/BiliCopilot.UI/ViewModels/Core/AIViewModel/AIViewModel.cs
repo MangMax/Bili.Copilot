@@ -1,19 +1,15 @@
 ﻿// Copyright (c) Bili Copilot. All rights reserved.
 
 using BiliCopilot.UI.AI.Conversation;
+using BiliCopilot.UI.AI.Models;
 using BiliCopilot.UI.Models.Constants;
 using BiliCopilot.UI.Services.AI;
 using BiliCopilot.UI.Toolkits;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
-using Microsoft.UI.Dispatching;
-using Richasy.AgentKernel;
-using Richasy.AgentKernel.Chat;
 using Richasy.BiliKernel.Models.Article;
 using Richasy.BiliKernel.Models.Media;
-using Richasy.WinUIKernel.AI.ViewModels;
 using Richasy.WinUIKernel.Share.Base;
-using Richasy.WinUIKernel.Share.Toolkits;
 using Richasy.WinUIKernel.Share.ViewModels;
 using Windows.ApplicationModel.DataTransfer;
 
@@ -29,33 +25,32 @@ public sealed partial class AIViewModel : ViewModelBase
     /// </summary>
     public AIViewModel(
         ILogger<AIViewModel> logger,
-        DispatcherQueue dispatcherQueue,
         AIConversationOrchestrator orchestrator,
         IAIPromptTemplateProvider promptTemplateProvider,
-        AIChatSelectionAccessor selectionAccessor)
+        VideoTaskService tasks)
     {
         _logger = logger;
-        _dispatcherQueue = dispatcherQueue;
         _orchestrator = orchestrator;
         _promptTemplates = promptTemplateProvider;
-        _selectionAccessor = selectionAccessor;
+        _tasks = tasks;
         _orchestrator.StateChanged += OnConversationStateChanged;
     }
 
     /// <summary>
     /// 注入视频信息.
     /// </summary>
-    public async void InjectVideoAsync(VideoPlayerView videoView, VideoPart videoPart)
+    public async void InjectVideoAsync(VideoPlayerView videoView, VideoPart videoPart, PlayerViewModel player)
     {
-        Cancel();
+        ResetVideo();
         QuickItems = [];
         _articleDetail = null;
         _videoView = videoView;
         _videoPart = videoPart;
         var desc = _videoView.Information.GetExtensionIfNotNull<string>(VideoExtensionDataId.Description);
-        SourceCover = _videoView.Information.Identifier.Cover.Uri;
+        SourceCover = _videoView.Information.Identifier.Cover?.Uri;
         SourceTitle = _videoView.Information.Identifier.Title;
         SourceSubtitle = string.IsNullOrEmpty(desc) ? _videoPart.Identifier.Title : desc;
+        AttachVideoTasks(player, videoView, videoPart);
         await InitializeVideoPromptsAsync();
     }
 
@@ -64,10 +59,8 @@ public sealed partial class AIViewModel : ViewModelBase
     /// </summary>
     public async void InjectArticleAsync(ArticleDetail article)
     {
-        Cancel();
+        ResetVideo();
         QuickItems = [];
-        _videoView = null;
-        _videoPart = null;
         _articleDetail = article;
         SourceCover = article.Identifier.Cover?.Uri;
         SourceTitle = article.Identifier.Title;
@@ -75,14 +68,67 @@ public sealed partial class AIViewModel : ViewModelBase
         await InitializeArticlePromptsAsync();
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task InitializeAsync()
     {
-        if (Services is null)
+        if (IsReviewing || IsGenerating)
         {
-            await ReloadAvailableServicesAsync();
+            return;
         }
 
+        var version = ++_requestVersion;
+        try
+        {
+            var route = await _tasks.GetRouteAsync(localChoice: LocalModel);
+            if (version == _requestVersion)
+            {
+                ShowModel(route);
+            }
+        }
+        catch (Exception)
+        {
+            if (version == _requestVersion)
+            {
+                ShowModel(null, StringNames.AIChatUnavailable);
+            }
+        }
+    }
+
+    internal VideoTaskRoute? CurrentModel => _route;
+
+    internal ModelChoice? LocalModel { get; private set; }
+
+    internal Task<ModelState> LoadModelsAsync() => _tasks.LoadModelsAsync();
+
+    internal bool CanChangeModel => !IsGenerating && !IsReviewing
+        && VideoTasks is not { IsBusy: true } and not { PendingRoute: not null };
+
+    internal async Task SelectModelAsync(ModelChoice? selection)
+    {
+        if (!CanChangeModel)
+        {
+            return;
+        }
+
+        LocalModel = selection;
+        VideoTasks?.Cancel();
+        ShowModel(null);
+        await InitializeAsync();
+    }
+
+    internal static string FormatModel(VideoTaskRoute route)
+        => $"{route.Name} / {route.ModelId}" + ModelEffortLabel.Suffix(route.Effort);
+
+    private void ShowModel(VideoTaskRoute? route, StringNames? notice = null)
+    {
+        _route = route;
+        HasModel = route is not null;
+        ModelLabel = route is null ? ResourceToolkit.GetLocalizedString(StringNames.NoAIModel) : FormatModel(route);
+        ModelIdLabel = route?.ModelId ?? ResourceToolkit.GetLocalizedString(StringNames.ModelSwitch);
+        EffortLabel = ModelEffortLabel.Suffix(route?.Effort);
+        ModelEndpoint = route?.Endpoint ?? string.Empty;
+        ModelNotice = ResourceToolkit.GetLocalizedString(notice ?? StringNames.VideoTaskModelHint);
+        OnPropertyChanged(nameof(CurrentModel));
         CheckQuickItemsShown();
     }
 
@@ -90,102 +136,14 @@ public sealed partial class AIViewModel : ViewModelBase
     private void Clear()
     {
         Discard();
-        SelectedService = default;
-        SelectedModel = default;
-        _dispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
-        {
-            if (Services is List<ChatServiceItemViewModel> services)
-            {
-                services.Clear();
-                Services = default;
-            }
-
-            if (Models is List<ChatModelItemViewModel> models)
-            {
-                models.Clear();
-                Models = default;
-            }
-        });
-    }
-
-    [RelayCommand]
-    private async Task ReloadAvailableServicesAsync()
-    {
-        var providers = Enum.GetValues<ChatProviderType>();
-        var services = new List<ChatServiceItemViewModel>();
-        var chatConfigManager = this.Get<IChatConfigManager>();
-        foreach (var p in providers)
-        {
-            var config = await chatConfigManager.GetChatConfigAsync(p);
-            if (config is not null && config.IsValid())
-            {
-                services.Add(new ChatServiceItemViewModel(p));
-            }
-        }
-
-        Services = services;
-        IsNoService = services.Count == 0;
-
-        if (!IsNoService)
-        {
-            var lastSelectService = SettingsToolkit.ReadLocalSetting(UI.Models.Constants.SettingNames.LastSelectedAIService, ChatProviderType.OpenAI.ToString());
-            var service = Services.FirstOrDefault(p => p.ProviderType.ToString() == lastSelectService) ?? Services.FirstOrDefault();
-            SelectServiceCommand.Execute(service);
-        }
-    }
-
-    [RelayCommand]
-    private async Task SelectServiceAsync(ChatServiceItemViewModel service)
-    {
-        if (SelectedService == service)
-        {
-            return;
-        }
-
-        SelectedService = service;
-        if (service is null)
-        {
-            Models = default;
-            IsNoModel = true;
-            return;
-        }
-
-        SettingsToolkit.WriteLocalSetting(UI.Models.Constants.SettingNames.LastSelectedAIService, service.ProviderType.ToString());
-        var config = await this.Get<IChatConfigManager>().GetChatConfigAsync(service.ProviderType);
-        var customModels = config?.CustomModels ?? [];
-        var preModels = GlobalDependencies.Kernel.GetRequiredService<IChatService>(service.ProviderType.ToString()).GetPredefinedModels();
-        var models = preModels.ToList();
-        models.AddRange(customModels);
-        Models = models.ConvertAll(p => new ChatModelItemViewModel(p));
-        IsNoModel = Models.Count == 0;
-        if (!IsNoModel)
-        {
-            var lastSelectModel = this.Get<ISettingsToolkit>().ReadLocalSetting($"LastSelected{service.ProviderType}Model", string.Empty);
-            var model = Models.FirstOrDefault(p => p.Id == lastSelectModel) ?? Models.FirstOrDefault();
-            SelectModel(model);
-        }
-        else
-        {
-            SelectedModel = default;
-        }
-
-        CheckQuickItemsShown();
-    }
-
-    [RelayCommand]
-    private void SelectModel(ChatModelItemViewModel model)
-    {
-        if (model is null || SelectedModel == model)
-        {
-            return;
-        }
-
-        SelectedModel = model;
+        QuestionDraft = string.Empty;
+        ShowModel(null);
     }
 
     [RelayCommand]
     private void Discard()
     {
+        DismissReview();
         _orchestrator.Cancel();
         _currentPrompt = default;
         _lastQuestion = string.Empty;
@@ -193,16 +151,14 @@ public sealed partial class AIViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void Regenerate()
+    private Task RegenerateAsync()
     {
         if (_currentPrompt is not null)
         {
-            _currentPrompt.ExecuteCommand.Execute(default);
+            return _currentPrompt.ExecuteCommand.ExecuteAsync(default);
         }
-        else if (!string.IsNullOrEmpty(_lastQuestion))
-        {
-            SendQuestionCommand.Execute(_lastQuestion);
-        }
+
+        return string.IsNullOrEmpty(_lastQuestion) ? Task.CompletedTask : AskQuestionAsync(_lastQuestion);
     }
 
     [RelayCommand]
@@ -223,17 +179,8 @@ public sealed partial class AIViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task SendQuestionAsync(string question)
-    {
-        if (_videoView is not null)
-        {
-            await AskVideoQuestionAsync(question);
-        }
-        else if (_articleDetail is not null)
-        {
-            await AskArticleQuestionAsync(question);
-        }
-    }
+    private Task SendQuestionAsync()
+        => string.IsNullOrWhiteSpace(QuestionDraft) ? Task.CompletedTask : AskQuestionAsync(QuestionDraft);
 
     private static string MapProgressTip(AIConversationStage? stage)
         => stage switch
@@ -271,6 +218,7 @@ public sealed partial class AIViewModel : ViewModelBase
         FinalResult = snapshot.FinalResult;
         ProgressTip = MapProgressTip(snapshot.Stage);
         ErrorMessage = MapErrorMessage(snapshot);
+        CheckQuickItemsShown();
 
         if (snapshot.ErrorKind == AIConversationErrorKind.None)
         {
@@ -284,7 +232,7 @@ public sealed partial class AIViewModel : ViewModelBase
         }
 
         _notifiedErrorKind = snapshot.ErrorKind;
-        _logger.LogError("AI 请求失败（{Kind}）：{Message}", snapshot.ErrorKind, snapshot.ErrorMessage);
+        _logger.LogError("AI 请求失败（{Kind}）", snapshot.ErrorKind);
         if (ShouldShowTip(snapshot.ErrorKind))
         {
             this.Get<AppViewModel>().ShowTipCommand.Execute((snapshot.ErrorMessage, InfoType.Error));
@@ -292,40 +240,5 @@ public sealed partial class AIViewModel : ViewModelBase
     }
 
     private void CheckQuickItemsShown()
-        => IsQuickItemsVisible = !IsGenerating && !IsNoService && !IsNoModel && string.IsNullOrEmpty(FinalResult) && string.IsNullOrEmpty(RequestText);
-
-    private void UpdateSelectionSnapshot()
-    {
-        // 服务或模型被清空时同步清空快照，避免请求静默沿用上一次的选择。
-        if (SelectedService is not null && SelectedModel is not null)
-        {
-            _selectionAccessor.Update(SelectedService.ProviderType, SelectedModel.Data);
-        }
-        else
-        {
-            _selectionAccessor.Clear();
-        }
-    }
-
-    partial void OnIsGeneratingChanged(bool value)
-        => CheckQuickItemsShown();
-
-    partial void OnErrorMessageChanged(string value)
-        => CheckQuickItemsShown();
-
-    partial void OnFinalResultChanged(string value)
-        => CheckQuickItemsShown();
-
-    partial void OnSelectedServiceChanged(ChatServiceItemViewModel value)
-        => UpdateSelectionSnapshot();
-
-    partial void OnSelectedModelChanged(ChatModelItemViewModel value)
-    {
-        if (value is not null && SelectedService is not null)
-        {
-            this.Get<ISettingsToolkit>().WriteLocalSetting($"LastSelected{SelectedService.ProviderType}Model", value.Id);
-        }
-
-        UpdateSelectionSnapshot();
-    }
+        => IsQuickItemsVisible = HasModel && !IsGenerating && string.IsNullOrEmpty(FinalResult) && string.IsNullOrEmpty(RequestText);
 }

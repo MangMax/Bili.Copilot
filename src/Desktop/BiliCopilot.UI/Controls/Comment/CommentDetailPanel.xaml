@@ -58,9 +58,13 @@
                         <TextBlock Margin="0,6,0,10" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Text="{ext:Locale Name=RequestReplyFailed}" Visibility="{x:Bind ViewModel.LoadFailed, Mode=OneWay}" />
                         <HyperlinkButton
                             AutomationProperties.AutomationId="LoadCommentDetailReplies"
+                            AutomationProperties.Name="{x:Bind local:CommentThreadControl.GetLoadLabel(ViewModel.LoadFailed), Mode=OneWay}"
                             Command="{x:Bind ViewModel.LoadItemsCommand, Mode=OneWay}"
-                            Content="{x:Bind local:CommentThreadControl.GetLoadLabel(ViewModel.LoadFailed), Mode=OneWay}"
-                            Visibility="{x:Bind ViewModel.CanLoadMore, Mode=OneWay}" />
+                            Content="{x:Bind local:CommentThreadControl.GetLoadCaption(ViewModel.LoadFailed), Mode=OneWay}"
+                            FontSize="12"
+                            MinHeight="32"
+                            ToolTipService.ToolTip="{x:Bind local:CommentThreadControl.GetLoadLabel(ViewModel.LoadFailed), Mode=OneWay}"
+                            Visibility="{x:Bind local:CommentThreadControl.GetLoadVisibility(ViewModel.CanLoadMore, ViewModel.IsLoading), Mode=OneWay}" />
                     </StackPanel>
                 </StackPanel>
             </controls:IncrementVerticalScrollControl.Element>

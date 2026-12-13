@@ -10,10 +10,20 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <base:SettingsCard Description="{ext:Locale Name=UseStreamResponseDescription}" Header="{ext:Locale Name=UseStreamResponse}">
-        <ToggleSwitch IsOn="{x:Bind ViewModel.IsAIStreamingResponse, Mode=TwoWay}" />
-        <base:SettingsCard.HeaderIcon>
-            <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconStream}" />
-        </base:SettingsCard.HeaderIcon>
-    </base:SettingsCard>
+    <StackPanel Spacing="4">
+        <base:SettingsCard Description="{ext:Locale Name=UseStreamResponseDescription}" Header="{ext:Locale Name=UseStreamResponse}">
+            <ToggleSwitch AutomationProperties.AutomationId="AIStreamingResponse" IsOn="{x:Bind ViewModel.IsAIStreamingResponse, Mode=TwoWay}" />
+            <base:SettingsCard.HeaderIcon>
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconStream}" />
+            </base:SettingsCard.HeaderIcon>
+        </base:SettingsCard>
+        <base:SettingsCard Header="{ext:Locale Name=ListeningAutoIdentify}" Description="{ext:Locale Name=ListeningAutoIdentifyHint}">
+            <base:SettingsCard.HeaderIcon>
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconMusicNote2}" />
+            </base:SettingsCard.HeaderIcon>
+            <ToggleSwitch AutomationProperties.AutomationId="ListeningAutoIdentify"
+                          AutomationProperties.Name="{ext:Locale Name=ListeningAutoIdentify}"
+                          IsOn="{x:Bind ViewModel.AutoIdentifyListeningSong, Mode=TwoWay}" />
+        </base:SettingsCard>
+    </StackPanel>
 </local:SettingsPageControlBase>

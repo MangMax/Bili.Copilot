@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<local:PlayerControlBase
+    x:Class="BiliCopilot.UI.Controls.Core.ListeningSurface"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:BiliCopilot.UI.Controls.Core"
+    xmlns:components="using:BiliCopilot.UI.Controls.Components"
+    xmlns:controls="using:BiliCopilot.UI.Controls"
+    xmlns:ext="using:BiliCopilot.UI.Extensions"
+    RequestedTheme="Dark">
+    <UserControl.Resources>
+        <Style x:Key="ListeningAction" BasedOn="{StaticResource SubtleButtonStyle}" TargetType="Button">
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="Padding" Value="9,4" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+    </UserControl.Resources>
+    <Grid x:Name="Root" Background="#171719" SizeChanged="OnSizeChanged">
+        <controls:BlurCoverImage x:Name="Backdrop" IsHitTestVisible="False" IsFullyBlurred="True" ShouldAppendOffsetHeight="False"
+                                 Opacity="0" Source="{x:Bind ViewModel.ListeningCover, Mode=OneWay}" />
+        <Grid x:Name="Atmosphere" IsHitTestVisible="False">
+            <Rectangle x:Name="TopGlow" />
+            <Rectangle x:Name="LeftGlow" />
+            <Rectangle x:Name="Bloom" />
+            <Canvas x:Name="Stars" Visibility="Collapsed" />
+        </Grid>
+        <Rectangle IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                    <GradientStop Color="#44000000" />
+                    <GradientStop Color="#32000000" Offset="0.51" />
+                    <GradientStop Color="#AF000000" Offset="1" />
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+        <SplitView x:Name="Drawer" PanePlacement="Right" DisplayMode="Overlay" PaneBackground="Transparent"
+                   PaneClosed="OnPaneClosed">
+            <SplitView.Pane>
+                <Grid x:Name="PaneBody" Padding="18,12,18,16" BorderBrush="#1CFFFFFF" BorderThickness="1,0,0,0" RowSpacing="12" RowDefinitions="Auto,*">
+                    <Grid.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0.25,1">
+                            <GradientStop Color="#38000000" />
+                            <GradientStop Color="#72000000" Offset="1" />
+                        </LinearGradientBrush>
+                    </Grid.Background>
+                    <TextBlock x:Name="PaneHeading" Margin="6,0,46,0" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="17" />
+                    <Button HorizontalAlignment="Right" Click="OnCloseDrawer" Style="{StaticResource ListeningAction}"
+                            AutomationProperties.AutomationId="ListeningCloseDrawer" AutomationProperties.Name="{ext:Locale Name=Close}"
+                            ToolTipService.ToolTip="{ext:Locale Name=Close}">
+                        <FontIcon FontSize="14" FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconDismiss}" />
+                    </Button>
+                    <ContentControl x:Name="PaneHost" Grid.Row="1" VerticalContentAlignment="Stretch" HorizontalContentAlignment="Stretch" />
+                </Grid>
+            </SplitView.Pane>
+            <Grid x:Name="Deck" RowDefinitions="Auto,*,Auto">
+                <Grid x:Name="HeaderSlot">
+                    <Grid x:Name="Header" ColumnDefinitions="*,Auto,*" Padding="12,0">
+                        <Button VerticalAlignment="Center" Style="{StaticResource ListeningAction}" Click="OnCollapse"
+                                AutomationProperties.AutomationId="ListeningCollapse" AutomationProperties.Name="{ext:Locale Name=ListeningCollapse}"
+                                ToolTipService.ToolTip="{ext:Locale Name=ListeningCollapse}">
+                            <StackPanel Spacing="8" Orientation="Horizontal">
+                                <FontIcon FontSize="14" FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconChevronDown}" />
+                                <TextBlock x:Name="CollapseLabel" Text="{ext:Locale Name=ListeningCollapse}" />
+                            </StackPanel>
+                        </Button>
+                        <components:SlidingTabBar x:Name="Modes" Grid.Column="1" SelectionChanged="OnModeChanged"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  AutomationProperties.AutomationId="ListeningViewModes" AutomationProperties.Name="{ext:Locale Name=ListeningMode}" />
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button x:Name="ExpandWindow" Style="{StaticResource ListeningAction}" Click="OnExpandWindow"
+                                    AutomationProperties.AutomationId="RestoreListeningWindow" AutomationProperties.Name="{ext:Locale Name=ListeningOpenPlayer}"
+                                    ToolTipService.ToolTip="{ext:Locale Name=ListeningOpenPlayer}">
+                                <FontIcon FontSize="15" FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconExitCompactOverlay}" />
+                            </Button>
+                            <Button x:Name="FullScreen" Style="{StaticResource ListeningAction}" Click="OnFullScreen"
+                                    AutomationProperties.AutomationId="ListeningFullScreen">
+                                <FontIcon x:Name="FullScreenIcon" FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="16" />
+                            </Button>
+                            <Button x:Name="FloatButton" Style="{StaticResource ListeningAction}" Click="OnFloat"
+                                    AutomationProperties.AutomationId="ListeningFloat" AutomationProperties.Name="{ext:Locale Name=ListeningFloat}"
+                                    ToolTipService.ToolTip="{ext:Locale Name=ListeningFloat}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon FontSize="15" FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconEnterCompactOverlay}" />
+                                    <TextBlock x:Name="FloatLabel" Text="{ext:Locale Name=ListeningFloat}" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+                <Grid x:Name="ContentArea" Grid.Row="1" MaxWidth="1340" ColumnDefinitions="*,*">
+                    <Grid x:Name="Artwork" VerticalAlignment="Center" HorizontalAlignment="Center" RowDefinitions="Auto,Auto">
+                        <Grid x:Name="Sleeve" HorizontalAlignment="Center">
+                            <Ellipse x:Name="Vinyl" HorizontalAlignment="Right" Stroke="#55000000" StrokeThickness="1">
+                                <Ellipse.Fill>
+                                    <RadialGradientBrush>
+                                        <GradientStop Color="#111218" />
+                                        <GradientStop Color="#2C2A33" Offset="0.59" />
+                                        <GradientStop Color="#14151D" Offset="0.66" />
+                                        <GradientStop Color="#34323C" Offset="0.68" />
+                                        <GradientStop Color="#17171C" Offset="0.70" />
+                                        <GradientStop Color="#2C2B35" Offset="0.89" />
+                                        <GradientStop Color="#101119" Offset="1" />
+                                    </RadialGradientBrush>
+                                </Ellipse.Fill>
+                            </Ellipse>
+                            <Grid x:Name="Cover" HorizontalAlignment="Left" Background="#273750" CornerRadius="12">
+                                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconMusicNote2}" FontSize="44" Opacity="0.65" />
+                                <controls:RecommendationCoverImage IsHitTestVisible="False" ShowRetryButton="False"
+                                     Source="{x:Bind ViewModel.ListeningCover, Mode=OneWay}"
+                                     Visibility="{x:Bind ViewModel.ListeningCover, Mode=OneWay, Converter={StaticResource ObjectToVisibilityConverter}}" />
+                            </Grid>
+                        </Grid>
+                        <StackPanel x:Name="ArtLabel" Grid.Row="1" Spacing="4" Margin="0,14,0,0">
+                            <TextBlock x:Name="ArtTitle" FontSize="23" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="ArtArtist" Opacity="0.76" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid x:Name="AlbumArea" Grid.Column="1" RowDefinitions="Auto,Auto" RowSpacing="12" VerticalAlignment="Center">
+                        <StackPanel Spacing="5">
+                            <TextBlock x:Name="TitleText" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="ArtistText" FontSize="15" Opacity="0.8" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <Button Grid.Row="1" HorizontalAlignment="Left" Click="OnMatch" Style="{StaticResource ListeningAction}"
+                                AutomationProperties.AutomationId="ListeningAlbumMatch" AutomationProperties.Name="{ext:Locale Name=ListeningMatch}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconMusicNote2}" FontSize="15" />
+                                <TextBlock Text="{ext:Locale Name=ListeningMatch}" />
+                                <FontIcon FontSize="10" FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconChevronRight}" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                    <Grid x:Name="TextArea" Grid.Column="1" Visibility="Collapsed">
+                        <local:ListeningLyricsView x:Name="Lyrics" />
+                        <StackPanel x:Name="Empty" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock HorizontalAlignment="Center" FontWeight="SemiBold" FontSize="19" Text="{ext:Locale Name=ListeningNoLyrics}" />
+                            <TextBlock HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"
+                                       Opacity="0.76" Text="{ext:Locale Name=ListeningMatchSource}" />
+                            <Button Margin="0,8,0,0" HorizontalAlignment="Center" Content="{ext:Locale Name=ListeningMatch}" Click="OnMatch"
+                                    AutomationProperties.AutomationId="ListeningEmptyMatch" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid x:Name="StageTitle" Grid.ColumnSpan="2" VerticalAlignment="Top" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Grid Width="42" Height="42" CornerRadius="6" Background="#22FFFFFF">
+                            <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconMusicNote2}" FontSize="18" />
+                            <controls:RecommendationCoverImage IsHitTestVisible="False" ShowRetryButton="False"
+                                 Source="{x:Bind ViewModel.ListeningCover, Mode=OneWay}"
+                                 Visibility="{x:Bind ViewModel.ListeningCover, Mode=OneWay, Converter={StaticResource ObjectToVisibilityConverter}}" />
+                        </Grid>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock x:Name="StageSong" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="StageArtist" Opacity="0.72" FontSize="12" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel x:Name="Effects" Grid.ColumnSpan="2" VerticalAlignment="Bottom" HorizontalAlignment="Right"
+                                Orientation="Horizontal" Spacing="4">
+                        <Button x:Name="StyleButton" Click="OnCycleStyle" Style="{StaticResource ListeningAction}"
+                                AutomationProperties.AutomationId="ListeningAmbience" ToolTipService.ToolTip="{ext:Locale Name=ListeningAmbient}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon FontSize="14" FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconColor}" />
+                                <TextBlock x:Name="StyleLabel" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="TimingButton" Click="OnMatch" Style="{StaticResource ListeningAction}"
+                                AutomationProperties.AutomationId="ListeningAdjust" AutomationProperties.Name="{ext:Locale Name=ListeningMatch}"
+                                ToolTipService.ToolTip="{ext:Locale Name=ListeningMatch}">
+                            <FontIcon FontSize="15" FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconEdit}" />
+                        </Button>
+                        <Button x:Name="CleanButton" Click="OnClean" Style="{StaticResource ListeningAction}"
+                                AutomationProperties.AutomationId="ListeningClean" AutomationProperties.Name="{ext:Locale Name=ListeningClean}"
+                                ToolTipService.ToolTip="{ext:Locale Name=ListeningClean}">
+                            <FontIcon FontSize="15" FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconEye}" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+                <Grid Grid.Row="1" x:Name="Floating" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="20,0">
+                    <Grid x:Name="FloatingCover" Width="84" Height="84" CornerRadius="9" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                        <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconMusicNote2}" Opacity="0.55" />
+                        <controls:RecommendationCoverImage IsHitTestVisible="False" ShowRetryButton="False"
+                             Source="{x:Bind ViewModel.ListeningCover, Mode=OneWay}" />
+                    </Grid>
+                    <StackPanel Grid.Column="1" Spacing="5" VerticalAlignment="Center">
+                        <TextBlock x:Name="FloatingTitle" FontWeight="SemiBold" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="FloatingArtist" FontSize="14" TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="FloatingLine" FontSize="13" TextAlignment="Center" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <Grid Grid.Column="2" x:Name="FloatingBalance" IsHitTestVisible="False" />
+                </Grid>
+                <local:ListeningNowPlaying Grid.Row="2" x:Name="Transport" ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
+                <Button x:Name="CleanExit" Grid.Row="1" VerticalAlignment="Top" HorizontalAlignment="Right" Style="{StaticResource ListeningAction}"
+                        Click="OnClean" AutomationProperties.AutomationId="ListeningCleanExit"
+                        AutomationProperties.Name="{ext:Locale Name=ListeningExitClean}" ToolTipService.ToolTip="{ext:Locale Name=ListeningExitClean}">
+                    <FontIcon FontSize="15" FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconArrowUndo}" />
+                </Button>
+            </Grid>
+        </SplitView>
+    </Grid>
+</local:PlayerControlBase>

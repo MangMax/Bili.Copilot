@@ -17,25 +17,22 @@ public sealed partial class AIFooter : AIControlBase
     /// </summary>
     public AIFooter() => InitializeComponent();
 
-    protected override void OnControlUnloaded()
-        => PromptRepeater.ItemsSource = null;
-
     private void OnMorePromptButtonClick(object sender, RoutedEventArgs e)
         => FlyoutBase.ShowAttachedFlyout((FrameworkElement)sender);
 
     private void OnInputBoxPreviewKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
     {
-        if (e.Key == VirtualKey.Enter)
+        if (e.Key != VirtualKey.Enter ||
+            (InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift) & CoreVirtualKeyStates.Down) != 0)
         {
-            var shiftState = InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Shift);
-            var isShiftDown = shiftState == CoreVirtualKeyStates.Down || shiftState == (CoreVirtualKeyStates.Down | CoreVirtualKeyStates.Locked);
+            return;
+        }
 
-            if (!isShiftDown)
-            {
-                e.Handled = true;
-                ViewModel.SendQuestionCommand.Execute(InputBox.Text);
-                InputBox.Text = string.Empty;
-            }
+        e.Handled = true;
+        var send = ViewModel.SendQuestionCommand;
+        if (send.CanExecute(null))
+        {
+            send.Execute(null);
         }
     }
 

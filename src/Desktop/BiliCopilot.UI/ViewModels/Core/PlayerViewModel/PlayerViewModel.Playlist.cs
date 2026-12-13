@@ -6,6 +6,7 @@ using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Components;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Richasy.BiliKernel.Models.Media;
 using Richasy.WinUIKernel.Share.Base;
 
 namespace BiliCopilot.UI.ViewModels.Core;
@@ -13,13 +14,20 @@ namespace BiliCopilot.UI.ViewModels.Core;
 public sealed partial class PlayerViewModel
 {
     private PlayerPlaylistItem[] _playlistSource = [];
-    private string[] _shuffledPlaylist = [];
+    private readonly PlaybackOrder _playbackOrder = new();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPlaylist), nameof(VisiblePlaylistItems), nameof(CurrentPlaylistCover))]
     public partial IReadOnlyList<PlayerPlaylistItem> PlaylistItems { get; private set; } = [];
 
     public bool HasPlaylist => PlaylistItems.Count > 0;
+
+    [ObservableProperty]
+    public partial bool CanSelectListeningMode { get; private set; }
+
+    // A multi-video playlist owns its mode. Looping each video's parts would trap
+    // playback in the first multi-part entry and make the rest unreachable.
+    internal bool UseListeningPartOrder => IsAudioOnly && PlaylistItems.Count <= 1 && PlaylistModeIndex != PlaybackOrder.Sequential;
 
     public Uri? CurrentPlaylistCover => PlaylistItems.FirstOrDefault(item => item.IsCurrent)?.Cover;
 
@@ -37,8 +45,8 @@ public sealed partial class PlayerViewModel
 
     partial void OnPlaylistModeIndexChanged(int value)
     {
-        _shuffledPlaylist = [];
-        if (HasPlaylist)
+        _playbackOrder.Reset();
+        if (CanSelectListeningMode)
             UpdatePlaylistNavigation();
     }
 
@@ -65,16 +73,18 @@ public sealed partial class PlayerViewModel
         };
         var next = source?.Select(item => new PlayerPlaylistItem(GetPlaylistKey(item), GetPlaylistTitle(item), item,
             IsCurrentPlaylistItem(snapshot, item))).DistinctBy(item => item.Key, StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
-        if (!_playlistSource.Select(item => item.Key).SequenceEqual(next.Select(item => item.Key), StringComparer.OrdinalIgnoreCase))
-            _shuffledPlaylist = [];
-
         _playlistSource = next;
         ShowPlaylistAudio = next.Any(item => item.IsCurrent && item.IsAudio);
         ApplyPlaylistSort();
-        if (HasPlaylist)
+        CanSelectListeningMode = HasPlaylist || Connector is VideoConnectorViewModel { HasMultipleParts: true };
+        if (CanSelectListeningMode)
             UpdatePlaylistNavigation();
-        else if (snapshot.Type == BiliMediaType.Downloaded)
-            OnConnectorPlaylistInitialized(null, new(false, false, null, null));
+        else
+        {
+            _playbackOrder.Reset();
+            if (snapshot.Type == BiliMediaType.Downloaded)
+                OnConnectorPlaylistInitialized(null, new(false, false, null, null));
+        }
     }
 
     private static string GetPlaylistKey(MediaSnapshot snapshot)
@@ -106,33 +116,18 @@ public sealed partial class PlayerViewModel
         if (current is null)
             return null;
 
-        var order = PlaylistItems.Where(item => item.IsAudio == current.IsAudio).Select(item => item.Key).ToArray();
-        if (PlaylistModeIndex == 1)
-        {
-            if (!_shuffledPlaylist.Contains(current.Key, StringComparer.OrdinalIgnoreCase))
-            {
-                var remaining = order.Where(key => key != current.Key).ToArray();
-                Random.Shared.Shuffle(remaining);
-                _shuffledPlaylist = [current.Key, .. remaining];
-            }
-
-            order = _shuffledPlaylist;
-        }
-
-        var index = Array.IndexOf(order, current.Key) + offset;
-        if (PlaylistModeIndex == 2)
-            index = (index + order.Length) % order.Length;
-
-        return index >= 0 && index < order.Length
-            ? PlaylistItems.FirstOrDefault(item => item.Key == order[index])
-            : null;
+        var items = PlaylistItems.Where(item => item.IsAudio == current.IsAudio).ToArray();
+        return _playbackOrder.Adjacent(items, static item => item.Key, current.Key, offset, PlaylistModeIndex);
     }
+
+    internal VideoPart? GetAdjacentListeningPart(IReadOnlyList<VideoPart> parts, string? current, int offset)
+        => _playbackOrder.Adjacent(parts, static part => part.Identifier.Id, current, offset, PlaylistModeIndex);
 
     private void UpdatePlaylistNavigation()
     {
         if (Connector is VideoConnectorViewModel video)
         {
-            OnConnectorPlaylistInitialized(video, video.GetPlaylistNavigation(useManagedPlaylist: true));
+            OnConnectorPlaylistInitialized(video, video.GetPlaylistNavigation(useManagedPlaylist: HasPlaylist));
             return;
         }
 

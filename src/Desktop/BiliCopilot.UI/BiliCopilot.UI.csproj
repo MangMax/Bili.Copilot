@@ -154,6 +154,7 @@
     <PackageReference Include="CommunityToolkit.WinUI.Controls.Segmented" />
     <PackageReference Include="CommunityToolkit.WinUI.Controls.Sizers" />
     <PackageReference Include="ComputeSharp.D2D1.WinUI" />
+    <ProjectReference Include="..\..\Libs\BiliCopilot.AI\BiliCopilot.AI.csproj" />
     <ProjectReference Include="..\..\Libs\Danmaku.Legacy\Danmaku.Legacy.csproj" />
     <ProjectReference Include="..\..\Libs\Danmaku.Core\Danmaku.Core.csproj" />
     <PackageReference Include="FluentIcons.WinUI" />
@@ -168,29 +169,6 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
     <PackageReference Include="Microsoft.WindowsAppSDK" />
     <PackageReference Include="Microsoft.Graphics.Win2D" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.Ali" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.Anthropic" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.Azure" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.Baidu" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.DeepSeek" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.Google" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.Groq" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.IFlyTek" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.LingYi" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.Mistral" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.Moonshot" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.Ollama" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.OpenAI" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.OpenRouter" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.Perplexity" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.SiliconFlow" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.Tencent" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.TogetherAI" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.Volcano" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.Windows" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.XAI" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.Youdao" />
-	<PackageReference Include="Richasy.AgentKernel.Connectors.ZhiPu" />
     <ProjectReference Include="..\..\..\externals\bbdownt\BBDownT.Engine\BBDownT.Engine.csproj" />
     <Content Include="..\..\..\externals\bbdownt\LICENSE" Link="Licenses\BBDownT.txt" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\..\..\externals\bili-kernel\src\Authorizers\Authorizers.Tv\Authorizers.Tv.csproj" />
@@ -205,7 +183,6 @@
     <ProjectReference Include="..\..\..\externals\bili-kernel\src\Services\Services.User\Services.User.csproj" />
     <ProjectReference Include="..\..\Libs\Richasy.MpvKernel\Richasy.MpvKernel.csproj" />
     <ProjectReference Include="..\..\Libs\Richasy.WinUIKernel.Share\Richasy.WinUIKernel.Share.csproj" />
-    <ProjectReference Include="..\..\Libs\Richasy.WinUIKernel.AI\Richasy.WinUIKernel.AI.csproj" />
     <PackageReference Include="RichasyKernel.Core" />
     <PackageReference Include="Roman-Numerals" />
     <PackageReference Include="Serilog" />

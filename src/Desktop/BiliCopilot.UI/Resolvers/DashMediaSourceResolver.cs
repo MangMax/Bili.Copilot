@@ -41,7 +41,18 @@ internal abstract class DashMediaSourceResolver(BiliMediaType mediaType) : Media
 
     internal bool IsPreviewPlayback => PlaybackInfo?.IsPreview == true;
 
-    internal bool IsDashPlayback => _videoHost is not null;
+    internal bool IsDashPlayback => _videoHost is not null || IsAudioOnly;
+
+    internal bool IsAudioOnly { get; set; }
+
+    internal bool CanListen => ListeningTrack is not null;
+
+    private DashSegmentInformation? ListeningTrack =>
+        PlaybackInfo is { IsPreview: false, Audios.Count: > 0 } info
+            && (mediaType != BiliMediaType.Video || info.PreviewUrls is not { Count: > 0 })
+            ? info.Audios.Where(a => PlaybackRouteSelector.SelectOrdered(a.BaseUrl, a.BackupUrls).Count > 0)
+                .MaxBy(a => a.Bandwidth)
+            : null;
 
     private (string? Id, string? Title) Media => mediaType == BiliMediaType.Video
         ? (Snapshot.Video.Identifier.Id, Snapshot.Video.Identifier.Title)
@@ -63,6 +74,7 @@ internal abstract class DashMediaSourceResolver(BiliMediaType mediaType) : Media
     protected void ResetDashState(MediaSnapshot snapshot)
     {
         ResetSnapshot(snapshot);
+        IsAudioOnly = false;
         _requiredQuality = _selectedQuality = null;
         _selectedCodec = null;
         _codec = null;
@@ -94,13 +106,26 @@ internal abstract class DashMediaSourceResolver(BiliMediaType mediaType) : Media
 
     public override async Task<MpvMediaSource> RefreshSourceAsync(CancellationToken cancellationToken)
     {
-        var quality = GetAdaptiveTargetQuality() ?? _selectedQuality ?? GetCurrentFormat()?.Quality
-            ?? throw new InvalidOperationException("当前清晰度不可用，无法刷新播放。");
+        var result = await PrepareRefreshAsync(IsAudioOnly, cancellationToken);
+        result.Commit();
+        return result.Source;
+    }
+
+    // A mode switch is committed only after mpv confirms the new load. Until then the
+    // current resolver still describes the playing streams, including the relay routes.
+    internal async Task<(MpvMediaSource Source, Action Commit)> PrepareRefreshAsync(bool audioOnly, CancellationToken cancellationToken)
+    {
+        var quality = GetAdaptiveTargetQuality() ?? _selectedQuality ?? GetCurrentFormat()?.Quality;
+        if (quality is null && !audioOnly && !IsAudioOnly)
+        {
+            throw new InvalidOperationException("当前清晰度不可用，无法刷新播放。");
+        }
         var generation = ++SourceGeneration;
         _initCts?.Cancel();
         // 刷新成功后才替换当前可播放的缓存。
         var fresh = CreateFresh();
         fresh.WindowHandle = WindowHandle;
+        fresh.IsAudioOnly = audioOnly;
         fresh._requiredQuality = quality;
         fresh._codec = _selectedCodec ?? AppToolkit.GetPreferCodecId();
         fresh._previousVideoHost = _videoHost;
@@ -115,13 +140,26 @@ internal abstract class DashMediaSourceResolver(BiliMediaType mediaType) : Media
                 throw new OperationCanceledException();
             }
 
-            PlaybackInfo = fresh.PlaybackInfo;
-            _previousVideoHost = fresh._previousVideoHost;
-            _previousAudioHost = fresh._previousAudioHost;
-            _videoHost = fresh._videoHost;
-            _audioHost = fresh._audioHost;
-            AdoptStreamSelectionFrom(fresh);
-            return source;
+            if (audioOnly != fresh.IsAudioOnly)
+            {
+                throw new InvalidOperationException(ResourceToolkit.GetLocalizedString(StringNames.ListeningAudioUnavailable));
+            }
+
+            return (source, () =>
+            {
+                if (generation != SourceGeneration)
+                {
+                    return;
+                }
+
+                PlaybackInfo = fresh.PlaybackInfo;
+                IsAudioOnly = audioOnly;
+                _previousVideoHost = fresh._previousVideoHost;
+                _previousAudioHost = fresh._previousAudioHost;
+                _videoHost = fresh._videoHost;
+                _audioHost = fresh._audioHost;
+                AdoptStreamSelectionFrom(fresh);
+            });
         }
         finally
         {
@@ -210,6 +248,27 @@ internal abstract class DashMediaSourceResolver(BiliMediaType mediaType) : Media
         if (generation != SourceGeneration)
         {
             throw new OperationCanceledException();
+        }
+
+        if (IsAudioOnly)
+        {
+            if (ListeningTrack is { } audio)
+            {
+                var (preference, withoutP2P) = ReadRouteSettings();
+                var url = SelectStreamUrl(PlaybackStreamKind.Audio, audio.BaseUrl, audio.BackupUrls, preference, withoutP2P, _previousAudioHost);
+                if (!string.IsNullOrEmpty(url))
+                {
+                    _audioHost = new Uri(url).Host;
+                    PublishStreamSelection(0, 0, audio.Bandwidth, StandardAudioBandwidthOf(PlaybackInfo?.Audios));
+                    return new MpvMediaSource(url, mediaId, title, options)
+                    {
+                        Relay = CreateRelaySource(InternalHttpExtensions.VideoUserAgent, options.HttpHeaders, Logger),
+                    };
+                }
+            }
+
+            // A new episode may only have a preview or a muxed file.
+            IsAudioOnly = false;
         }
 
         if (mediaType == BiliMediaType.Video && PlaybackInfo?.PreviewUrls?.FirstOrDefault() is { } previewUrl)

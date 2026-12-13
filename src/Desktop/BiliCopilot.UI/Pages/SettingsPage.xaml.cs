@@ -17,7 +17,6 @@ public sealed partial class SettingsPage : SettingsPageBase, IParameterPage, IIn
     private SettingsSection _currentSection = SettingsSection.Root;
     private SettingsSection? _pendingSection;
     private bool _isPageLoaded;
-    private bool _isLoadingChatControls;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SettingsPage"/> class.
@@ -139,9 +138,9 @@ public sealed partial class SettingsPage : SettingsPageBase, IParameterPage, IIn
             targetContainer.ScrollTo(0, 0);
         }
 
-        if (SettingsNavigationPolicy.ShouldSaveAIServicesOnLeave(previous, target))
+        if (previous == SettingsSection.AIService && target != previous)
         {
-            await ViewModel.CheckSaveServicesAsync();
+            ModelServices.Deactivate();
         }
 
         if (SettingsNavigationPolicy.ShouldRefreshCacheSizeOnEnter(target))
@@ -151,7 +150,7 @@ public sealed partial class SettingsPage : SettingsPageBase, IParameterPage, IIn
 
         if (SettingsNavigationPolicy.ShouldInitializeAIServicesOnEnter(target))
         {
-            await EnsureChatControlsLoadedAsync();
+            await ModelServices.ActivateAsync();
         }
     }
 
@@ -197,42 +196,6 @@ public sealed partial class SettingsPage : SettingsPageBase, IParameterPage, IIn
             SettingsSection.AIService => ResourceToolkit.GetLocalizedString(StringNames.SettingsCategoryAIService),
             _ => ResourceToolkit.GetLocalizedString(StringNames.Settings),
         };
-
-    private async Task EnsureChatControlsLoadedAsync()
-    {
-        if (_isLoadingChatControls)
-        {
-            return;
-        }
-
-        _isLoadingChatControls = true;
-        try
-        {
-            await ViewModel.InitializeChatServicesAsync();
-            if (AIPanel.Children.Count == 0)
-            {
-                await LoadChatControlsAsync();
-            }
-        }
-        finally
-        {
-            _isLoadingChatControls = false;
-        }
-    }
-
-    private async Task LoadChatControlsAsync()
-    {
-        foreach (var vm in ViewModel.ChatServices)
-        {
-            var control = vm.GetSettingControl();
-
-            if (control != null)
-            {
-                await vm.InitializeCommand.ExecuteAsync(default);
-                AIPanel.Children.Add(control);
-            }
-        }
-    }
 }
 
 /// <summary>

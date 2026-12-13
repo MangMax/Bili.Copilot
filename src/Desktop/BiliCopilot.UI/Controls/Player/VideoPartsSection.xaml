@@ -65,11 +65,11 @@
         </Grid.RowDefinitions>
 
         <ToggleSwitch
+            AutomationProperties.AutomationId="PartNumbersOnly"
             Margin="12,8,12,0"
             IsOn="{x:Bind ViewModel.OnlyIndex, Mode=TwoWay}"
             OffContent="{ext:Locale Name=OnlyIndex}"
-            OnContent="{ext:Locale Name=OnlyIndex}"
-            Toggled="OnIndexToggledAsync" />
+            OnContent="{ext:Locale Name=OnlyIndex}" />
 
         <ItemsView
             x:Name="View"

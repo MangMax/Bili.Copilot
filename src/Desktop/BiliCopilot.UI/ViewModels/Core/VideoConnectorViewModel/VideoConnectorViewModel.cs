@@ -86,10 +86,8 @@ public sealed partial class VideoConnectorViewModel : ViewModelBase, IPlayerConn
         if (media is VideoPart part)
         {
             _snapshot.PreferPart = part;
-            if (direction < 0)
-            {
-                _snapshot.StartPosition = 0;
-            }
+            // Both directions are deliberate part changes, just like picking an item in the queue.
+            _snapshot.StartPosition = 0;
 
             return _snapshot;
         }
@@ -127,18 +125,25 @@ public sealed partial class VideoConnectorViewModel : ViewModelBase, IPlayerConn
 
     private async Task LoadItemDetailAsync()
     {
+        var generation = AI.VideoGeneration;
         var service = this.Get<IPlayerService>();
         try
         {
-            _view = await service.GetVideoPageDetailAsync(_snapshot.Video.Identifier);
+            var view = await service.GetVideoPageDetailAsync(_snapshot.Video.Identifier);
+            if (generation != AI.VideoGeneration)
+            {
+                return;
+            }
+
+            _view = view;
             _part = FindInitialPart(_snapshot.PreferPart?.Identifier.Id);
             UpdateProperties();
             InitializeView(_view);
             _comments?.Initialize(_view.Information.Identifier.Id, Richasy.BiliKernel.Models.CommentTargetType.Video, Richasy.BiliKernel.Models.CommentSortType.Hot);
             InitializeSections();
-            AI.InjectVideoAsync(_view, _part);
             if (_part is { } part)
             {
+                AI.InjectVideoAsync(_view, part, Parent);
                 _ = LoadOnlineCountAsync(service, _view, part);
             }
         }

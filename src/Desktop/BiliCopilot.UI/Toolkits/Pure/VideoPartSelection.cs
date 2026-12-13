@@ -11,6 +11,16 @@ namespace BiliCopilot.UI.Toolkits;
 internal static class VideoPartSelection
 {
     /// <summary>
+    /// A video's history belongs to one part. Other parts may be shorter than that position.
+    /// </summary>
+    public static double StartPosition(VideoPart part, PlayerProgress? history, double? requested, long? videoDuration)
+    {
+        var position = requested ?? (history is not null && history.Cid == part.Identifier.Id ? history.Progress : 0d);
+        var duration = part.Duration > 0 ? part.Duration : videoDuration;
+        return duration is > 0 && position >= duration - 5 ? 0d : position;
+    }
+
+    /// <summary>
     /// Picks the initial part. An explicit cid wins over the one-based part number a link asked for,
     /// which in turn wins over the part the viewing history points to. Anything missing or unknown
     /// falls back to the first part.

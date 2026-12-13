@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace BiliCopilot.UI.Tests;
 
 /// <summary>
-/// 架构守卫：编排逻辑不得回流到视图模型，核心层不得依赖 WinUI 与内核，且不引入 Agent 框架。
+/// 编排独立于视图模型。UI 项目不直接引用 Agent 框架或旧服务连接器。
 /// </summary>
 public partial class AIArchitectureTests
 {
@@ -59,6 +59,8 @@ public partial class AIArchitectureTests
         "Microsoft.Agents",
         "AgentFramework",
         "Microsoft.Extensions.AI.Agents",
+        "Richasy.AgentKernel",
+        "Richasy.WinUIKernel.AI",
     ];
 
     [Fact]

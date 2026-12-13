@@ -120,15 +120,6 @@ public static class SettingsNavigationPolicy
     }
 
     /// <summary>
-    /// 判断离开当前分区前往目标分区时是否需要保存 AI 服务配置.
-    /// </summary>
-    /// <param name="from">来源分区.</param>
-    /// <param name="to">目标分区.</param>
-    /// <returns>离开 AI 服务二级页时为 <see langword="true"/>.</returns>
-    public static bool ShouldSaveAIServicesOnLeave(SettingsSection from, SettingsSection to)
-        => from == SettingsSection.AIService && to != SettingsSection.AIService;
-
-    /// <summary>
     /// 判断进入目标分区时是否需要初始化 AI 服务配置.
     /// </summary>
     /// <param name="target">目标分区.</param>

@@ -71,9 +71,11 @@ namespace BiliCopilot.UI.ViewModels.Components
 }
 namespace BiliCopilot.UI.ViewModels.Items
 {
-    public sealed class SourceItemViewModel(PlayerFormatInformation format, object? unused)
+    public sealed class SourceItemViewModel
     {
-        public bool IsEnabled => !format.NeedVip;
+        public SourceItemViewModel(PlayerFormatInformation format, object? _) => IsEnabled = !format.NeedVip;
+
+        public bool IsEnabled { get; }
     }
 }
 namespace BiliCopilot.UI.ViewModels.View
@@ -110,6 +112,8 @@ namespace BiliCopilot.UI.ViewModels.Core
         public CommunityToolkit.Mvvm.Input.IRelayCommand BackCommand { get; } = new CommunityToolkit.Mvvm.Input.RelayCommand(() => { });
         private void CheckBlackBackgroundVisible() { }
         private Task OpenLiveInBrowserAsync() => Task.CompletedTask;
+        public bool IsAudioOnly { get; private set; }
+        private void UpdateSystemMediaMetadata() { }
         public bool IsConnecting { get; set; }
 
         /// <summary>测试替身：生产实现由 <c>LiveModePolicy</c> 从媒体快照推导。</summary>
@@ -117,6 +121,8 @@ namespace BiliCopilot.UI.ViewModels.Core
 
         public LiveConnectorViewModel? Connector { get; set; }
         private double? _continuePosition;
+        internal double? ContinuePosition { get => _continuePosition; set => _continuePosition = value; }
+        internal bool IsRefreshReload => _isPlaybackRefreshReload;
         internal void SetTerminalPauseTask(Task task) => _liveTerminalPauseDrained = task;
         internal void SetPositionQueueTask(Task task) => _positionChangesDrained = task;
         internal List<Exception> RefreshErrors { get; } = [];

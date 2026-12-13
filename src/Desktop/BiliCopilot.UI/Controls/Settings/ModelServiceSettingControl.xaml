@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="BiliCopilot.UI.Controls.Settings.ModelServiceSettingControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ext="using:BiliCopilot.UI.Extensions"
+    xmlns:local="using:BiliCopilot.UI.Controls.Settings"
+    AutomationProperties.AutomationId="ModelServices"
+    SizeChanged="OnSizeChanged">
+
+    <UserControl.Resources>
+        <Style x:Key="Muted" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <DataTemplate x:Key="ServiceRow" x:DataType="local:ProviderAppearance">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" MinHeight="44" AutomationProperties.Name="{x:Bind Name, Mode=OneTime}">
+                <Grid Width="26" Height="26" VerticalAlignment="Center">
+                    <Border Background="{ThemeResource ControlFillColorSecondaryBrush}" CornerRadius="7">
+                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold"
+                                   Text="{x:Bind Initial, Mode=OneTime}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                    </Border>
+                    <Border Padding="4" CornerRadius="7" Background="#FAFAFB"
+                            Visibility="{x:Bind Icon, Mode=OneWay, Converter={StaticResource ObjectToVisibilityConverter}}">
+                        <Image Source="{x:Bind Icon, Mode=OneWay}" Stretch="Uniform" />
+                    </Border>
+                </Grid>
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{x:Bind Name, Mode=OneTime}"
+                           TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Name, Mode=OneTime}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="Ability" x:DataType="local:ModelAbilityBadge">
+            <Grid Width="24" Height="24" Margin="2" Background="Transparent"
+                  AutomationProperties.Name="{x:Bind Label, Mode=OneTime}" ToolTipService.ToolTip="{x:Bind Label, Mode=OneTime}">
+                <Border Background="{ThemeResource ControlFillColorDefaultBrush}" CornerRadius="6" />
+                <Border Background="{ThemeResource AccentFillColorDefaultBrush}" Visibility="{x:Bind IsOutput, Mode=OneTime}"
+                        CornerRadius="6" Opacity="0.2" />
+                <FontIcon Glyph="{x:Bind Glyph, Mode=OneTime}" FontSize="14" />
+            </Grid>
+        </DataTemplate>
+        <ItemsPanelTemplate x:Key="BadgesLine">
+            <StackPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+        <ItemsPanelTemplate x:Key="BadgesWrap">
+            <VariableSizedWrapGrid Orientation="Horizontal" ItemHeight="28" ItemWidth="28" />
+        </ItemsPanelTemplate>
+        <DataTemplate x:Key="WideRow" x:DataType="local:ModelCatalogRow">
+            <Grid MinHeight="60" Padding="0,6" ColumnDefinitions="*,Auto,108,16" ColumnSpacing="14"
+                  AutomationProperties.Name="{x:Bind Id, Mode=OneTime}" AutomationProperties.HelpText="{x:Bind Summary, Mode=OneTime}">
+                <StackPanel Spacing="2" VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind Id, Mode=OneTime}">
+                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Title, Mode=OneTime}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Style="{StaticResource Muted}" Text="{x:Bind Subtitle, Mode=OneTime}" Visibility="{x:Bind ShowSubtitle, Mode=OneTime}" />
+                </StackPanel>
+                <ItemsControl Grid.Column="1" VerticalAlignment="Center" ItemsSource="{x:Bind Badges, Mode=OneTime}"
+                              ItemsPanel="{StaticResource BadgesLine}" ItemTemplate="{StaticResource Ability}" />
+                <TextBlock Grid.Column="2" Style="{StaticResource Muted}" Text="{x:Bind Context, Mode=OneTime}"
+                           TextAlignment="Right" Visibility="{x:Bind ShowContext, Mode=OneTime}"
+                           ToolTipService.ToolTip="{x:Bind Context, Mode=OneTime}" />
+                <FontIcon Grid.Column="3" FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="12"
+                          Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="{StaticResource IconChevronRight}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="CompactRow" x:DataType="local:ModelCatalogRow">
+            <Grid MinHeight="58" Padding="0,8" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto,16" ColumnSpacing="8"
+                  AutomationProperties.Name="{x:Bind Id, Mode=OneTime}" AutomationProperties.HelpText="{x:Bind Summary, Mode=OneTime}">
+                <StackPanel Spacing="2" VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind Id, Mode=OneTime}">
+                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Title, Mode=OneTime}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Style="{StaticResource Muted}" Text="{x:Bind Subtitle, Mode=OneTime}" Visibility="{x:Bind ShowSubtitle, Mode=OneTime}" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Style="{StaticResource Muted}" Text="{x:Bind Context, Mode=OneTime}"
+                           Visibility="{x:Bind ShowContext, Mode=OneTime}" />
+                <ItemsControl Grid.Row="1" Grid.ColumnSpan="2" Margin="-2,4,0,0"
+                              ItemsSource="{x:Bind Badges, Mode=OneTime}" ItemsPanel="{StaticResource BadgesWrap}" ItemTemplate="{StaticResource Ability}" />
+                <FontIcon Grid.Column="2" Grid.RowSpan="2" FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="12"
+                          Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="{StaticResource IconChevronRight}" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="10">
+        <Grid x:Name="Busy" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Visibility="Collapsed">
+            <ProgressRing x:Name="Progress" Width="20" Height="20" IsActive="False" />
+            <TextBlock x:Name="ProgressText" Grid.Column="1" VerticalAlignment="Center"
+                       AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+            <Button x:Name="CancelOperation" Grid.Column="2" AutomationProperties.AutomationId="ModelSettingsCancel"
+                    Click="OnCancel" Content="{ext:Locale Name=Cancel}" />
+        </Grid>
+        <InfoBar x:Name="Notice" AutomationProperties.AutomationId="ModelSettingsNotice" AutomationProperties.LiveSetting="Polite">
+            <InfoBar.ActionButton>
+                <Button x:Name="RetryButton" AutomationProperties.AutomationId="ModelSettingsRetry"
+                        Click="OnRetry" Content="{ext:Locale Name=Retry}" Visibility="Collapsed" />
+            </InfoBar.ActionButton>
+        </InfoBar>
+
+        <ContentControl x:Name="Main" HorizontalContentAlignment="Stretch">
+            <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
+                    <TextBlock x:Name="Heading" VerticalAlignment="Center" Style="{StaticResource SubtitleTextBlockStyle}"
+                               Text="{ext:Locale Name=ModelSettingsTitle}" />
+                    <Grid x:Name="Success" Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="6"
+                          HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
+                        <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
+                        <TextBlock x:Name="SuccessText" Grid.Column="1" Style="{StaticResource Muted}"
+                                   AutomationProperties.LiveSetting="Polite" />
+                    </Grid>
+                    <StackPanel x:Name="Empty" Grid.ColumnSpan="3" Margin="20,28,20,0" HorizontalAlignment="Center"
+                                MaxWidth="372" Spacing="10" Visibility="Collapsed">
+                        <Border Width="52" Height="52" Margin="0,0,0,4" CornerRadius="16" HorizontalAlignment="Center"
+                                Background="{ThemeResource ControlFillColorDefaultBrush}" BorderThickness="1"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                            <FontIcon Glyph="{StaticResource IconSparkleFilled}" FontSize="27" FontFamily="{StaticResource BiliIconsFontFamily}"
+                                      Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                        </Border>
+                        <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" TextAlignment="Center" Text="{ext:Locale Name=ModelSettingsTitle}" />
+                        <TextBlock Text="{ext:Locale Name=ModelSettingsEmpty}" TextWrapping="Wrap" TextAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <Button x:Name="AddService" Grid.Column="2" AutomationProperties.AutomationId="ModelSettingsAdd"
+                            AutomationProperties.Name="{ext:Locale Name=ModelSettingsAdd}" Padding="14,6"
+                            Click="OnAdd" Style="{StaticResource AccentButtonStyle}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE710;" FontSize="13" />
+                            <TextBlock Text="{ext:Locale Name=ModelSettingsAdd}" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+                <Grid x:Name="Connected" ColumnDefinitions="Auto,*" Visibility="Collapsed"
+                      Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                      BorderThickness="1" CornerRadius="8">
+                    <StackPanel x:Name="Sidebar" Padding="8,20,8,12" Width="206" Spacing="12"
+                                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,1,0"
+                                Background="{ThemeResource ControlAltFillColorSecondaryBrush}">
+                        <TextBlock Margin="8,0" Style="{StaticResource Muted}" Text="{ext:Locale Name=ModelSettingsServices}" />
+                        <ListView x:Name="Connections" MaxHeight="432" AutomationProperties.AutomationId="ModelSettingsConnections"
+                                  AutomationProperties.Name="{ext:Locale Name=ModelSettingsServices}" SelectionChanged="OnConnectionChanged"
+                                  ItemTemplate="{StaticResource ServiceRow}" />
+                    </StackPanel>
+                    <StackPanel x:Name="Catalog" Grid.Column="1" Margin="16" Spacing="12" SizeChanged="OnCatalogSizeChanged">
+                        <ComboBox x:Name="CompactConnections" HorizontalAlignment="Stretch" ItemTemplate="{StaticResource ServiceRow}"
+                                  AutomationProperties.AutomationId="ModelSettingsCompactConnections"
+                                  AutomationProperties.Name="{ext:Locale Name=ModelSettingsServices}"
+                                  SelectionChanged="OnConnectionChanged" Visibility="Collapsed" />
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4" RowDefinitions="Auto,Auto">
+                            <TextBlock x:Name="ConnectionName" VerticalAlignment="Center"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="16" TextTrimming="CharacterEllipsis" />
+                            <Button Grid.Column="1" AutomationProperties.AutomationId="ModelSettingsConfigure"
+                                    Click="OnConfigure" Content="{ext:Locale Name=ModelSettingsConfigure}" Style="{StaticResource SubtleButtonStyle}" />
+                            <Button Grid.Column="2" AutomationProperties.AutomationId="ModelSettingsRefresh"
+                                    Click="OnRefresh" AutomationProperties.Name="{ext:Locale Name=ModelSettingsRefresh}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconArrowSync}" FontSize="15" />
+                                    <TextBlock Text="{ext:Locale Name=ModelSettingsRefresh}" />
+                                </StackPanel>
+                            </Button>
+                            <Button Grid.Column="3" AutomationProperties.AutomationId="ModelSettingsMore"
+                                    AutomationProperties.Name="{ext:Locale Name=MoreOptions}" Style="{StaticResource SubtleButtonStyle}"
+                                    ToolTipService.ToolTip="{ext:Locale Name=MoreOptions}">
+                                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="16" Glyph="{StaticResource IconMoreHorizontal}" />
+                                <Button.Flyout>
+                                    <MenuFlyout>
+                                        <MenuFlyoutItem x:Name="Enrich" AutomationProperties.AutomationId="ModelSettingsEnrich"
+                                                        Click="OnEnrich" Text="{ext:Locale Name=ModelSettingsEnrich}" />
+                                        <MenuFlyoutItem AutomationProperties.AutomationId="ModelSettingsRemove"
+                                                        Click="OnRemove" Text="{ext:Locale Name=ModelSettingsRemove}" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+                            <TextBlock x:Name="ConnectionInfo" Grid.Row="1" Grid.ColumnSpan="4" Margin="0,2,0,0" Style="{StaticResource Muted}" />
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="6">
+                            <Grid x:Name="SearchBox">
+                                <TextBox x:Name="Query" MinWidth="0" Padding="36,5,10,5" AutomationProperties.AutomationId="ModelSettingsSearch"
+                                         AutomationProperties.Name="{ext:Locale Name=ModelSettingsSearch}" IsSpellCheckEnabled="False"
+                                         PlaceholderText="{ext:Locale Name=ModelSettingsSearch}" TextChanged="OnSearchChanged" />
+                                <FontIcon HorizontalAlignment="Left" Margin="12,0,0,0" FontSize="15" IsHitTestVisible="False"
+                                          FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconSearch}"
+                                          Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </Grid>
+                            <Grid x:Name="Filters" Grid.Column="1" ColumnDefinitions="*,*,Auto,Auto" ColumnSpacing="6">
+                                <ComboBox x:Name="InputFilter" MinWidth="0" HorizontalAlignment="Stretch"
+                                          AutomationProperties.AutomationId="ModelSettingsInput"
+                                          AutomationProperties.Name="{ext:Locale Name=ModelSettingsAllInputs}" SelectionChanged="OnFilterChanged" />
+                                <ComboBox x:Name="OutputFilter" Grid.Column="1" MinWidth="0" HorizontalAlignment="Stretch"
+                                          AutomationProperties.AutomationId="ModelSettingsOutput"
+                                          AutomationProperties.Name="{ext:Locale Name=ModelSettingsAllOutputs}" SelectionChanged="OnFilterChanged" />
+                                <ToggleButton x:Name="ToolFilter" Grid.Column="2" Padding="8,4" AutomationProperties.AutomationId="ModelSettingsTools"
+                                              AutomationProperties.Name="{ext:Locale Name=ModelSettingsToolsOnly}" Click="OnToolsToggled"
+                                              Content="{ext:Locale Name=ModelSettingsTools}" ToolTipService.ToolTip="{ext:Locale Name=ModelSettingsToolsOnly}" />
+                                <Button Grid.Column="3" Padding="8,4" AutomationProperties.AutomationId="ModelSettingsManual"
+                                        Click="OnManual" Content="{ext:Locale Name=ModelSettingsManual}" Style="{StaticResource SubtleButtonStyle}" />
+                            </Grid>
+                        </Grid>
+                        <StackPanel>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Padding="14,6" CornerRadius="5"
+                                  Background="{ThemeResource ControlAltFillColorSecondaryBrush}">
+                                <TextBlock x:Name="CountLabel" HorizontalAlignment="Left" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Muted}" />
+                                <TextBlock x:Name="AbilityHint" Grid.Column="1" HorizontalAlignment="Right" Style="{StaticResource Muted}" />
+                            </Grid>
+                            <Grid MinHeight="120" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                                <ListView x:Name="Results" MaxHeight="300" AutomationProperties.AutomationId="ModelSettingsCatalog"
+                                          AutomationProperties.Name="{ext:Locale Name=ModelList}" IsItemClickEnabled="True"
+                                          ItemClick="OnModelClick" ItemTemplate="{StaticResource WideRow}" SelectionMode="None" />
+                                <StackPanel x:Name="NoResults" Margin="12" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6" Visibility="Collapsed">
+                                    <TextBlock x:Name="NoResultsMessage" TextWrapping="Wrap" />
+                                    <Button x:Name="ClearFilters" HorizontalAlignment="Center" AutomationProperties.AutomationId="ModelSettingsClearFilters"
+                                            Click="OnClearFilters" Content="{ext:Locale Name=ModelSettingsClearFilters}" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+
+                        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+                            <ComboBox x:Name="Role" MinWidth="0" HorizontalAlignment="Left" AutomationProperties.AutomationId="ModelSettingsRole"
+                                      AutomationProperties.Name="{ext:Locale Name=ModelSettingsRole}" SelectionChanged="OnRoleChanged" />
+                            <Button x:Name="ClearDefault" Grid.Column="2" Padding="8,5" AutomationProperties.AutomationId="ModelSettingsClearDefault"
+                                    Click="OnClearDefault" Content="{ext:Locale Name=ModelSettingsClearDefault}" Style="{StaticResource SubtleButtonStyle}" />
+                            <TextBlock x:Name="DefaultLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.LiveSetting="Polite" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <FontIcon Glyph="&#xE946;" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                      ToolTipService.ToolTip="{ext:Locale Name=ModelSettingsCaution}" />
+                            <TextBlock Grid.Column="1" Style="{StaticResource Muted}" Text="{ext:Locale Name=ModelSettingsUpdateRoles}"
+                                       TextWrapping="Wrap" />
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </ContentControl>
+    </StackPanel>
+</UserControl>

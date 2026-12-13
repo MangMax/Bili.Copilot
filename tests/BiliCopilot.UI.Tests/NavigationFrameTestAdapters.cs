@@ -121,6 +121,8 @@ namespace BiliCopilot.UI.Pages.Overlay
     public sealed class FansPage : NavigationTestPage { }
     public sealed class FavoritesPage : NavigationTestPage { }
     public sealed class FollowsPage : NavigationTestPage { }
+    public sealed class ListeningWorkspacePage : NavigationTestPage { }
+
     public sealed class HistoryPage : NavigationTestPage { public NavigationSearchTarget ViewModel { get; } = new(); }
 #if !SEARCH_RECOVERY_INVESTIGATION
     public sealed class SearchPage : NavigationTestPage { public NavigationSearchTarget ViewModel { get; } = new(); }

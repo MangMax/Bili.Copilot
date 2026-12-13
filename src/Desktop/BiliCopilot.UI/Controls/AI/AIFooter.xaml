@@ -12,17 +12,32 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Grid Padding="16,4,16,8">
-        <TextBox
-            x:Name="InputBox"
-            HorizontalAlignment="Stretch"
-            AcceptsReturn="True"
-            InputScope="Chat"
-            IsSpellCheckEnabled="False"
-            PlaceholderText="{ext:Locale Name=AskQuestionAboutContext}"
-            PreviewKeyDown="OnInputBoxPreviewKeyDown"
-            TextWrapping="Wrap"
-            Visibility="{x:Bind ViewModel.IsQuickItemsVisible, Mode=OneWay}" />
+    <Grid Padding="16,10,16,14" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+        <Grid ColumnSpacing="8" Visibility="{x:Bind ViewModel.IsQuickItemsVisible, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox
+                x:Name="InputBox" MinHeight="38" CornerRadius="8" Padding="10,7"
+                MaxHeight="132"
+                AcceptsReturn="True"
+                AutomationProperties.AutomationId="AIChatQuestion"
+                AutomationProperties.Name="{ext:Locale Name=AskQuestionAboutContext}"
+                InputScope="Chat"
+                IsSpellCheckEnabled="False"
+                PlaceholderText="{ext:Locale Name=AskQuestionAboutContext}"
+                PreviewKeyDown="OnInputBoxPreviewKeyDown"
+                Text="{x:Bind ViewModel.QuestionDraft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                TextWrapping="Wrap" />
+            <Button Grid.Column="1" VerticalAlignment="Bottom" Width="38" Height="38" Padding="0" CornerRadius="8" Style="{StaticResource AccentButtonStyle}"
+                    AutomationProperties.AutomationId="AIChatAsk"
+                    AutomationProperties.Name="{ext:Locale Name=AIChatQuestion}"
+                    ToolTipService.ToolTip="{ext:Locale Name=AIChatQuestion}"
+                    Command="{x:Bind ViewModel.SendQuestionCommand, Mode=OneWay}">
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="17" Glyph="{StaticResource IconSend}" />
+            </Button>
+        </Grid>
         <Grid ColumnSpacing="8" Visibility="{x:Bind ViewModel.IsQuickItemsVisible, Mode=OneWay, Converter={StaticResource BoolToVisibilityReverseConverter}}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition />
@@ -36,6 +51,7 @@
                     VerticalAlignment="Center"
                     BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
                     BorderThickness="1"
+                    AutomationProperties.AutomationId="AIChatCancel"
                     Command="{x:Bind ViewModel.CancelCommand, Mode=OneWay}"
                     Content="{ext:Locale Name=Cancel}"
                     Visibility="{x:Bind ViewModel.IsGenerating, Mode=OneWay}" />
@@ -43,6 +59,7 @@
                     HorizontalAlignment="Left"
                     VerticalAlignment="Center"
                     Click="OnMorePromptButtonClick"
+                    AutomationProperties.AutomationId="AIChatMore"
                     Visibility="{x:Bind ViewModel.IsGenerating, Mode=OneWay, Converter={StaticResource BoolToVisibilityReverseConverter}}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon
@@ -60,8 +77,7 @@
                                 </Style>
                             </Flyout.FlyoutPresenterStyle>
                             <ItemsRepeater
-                                x:Name="PromptRepeater"
-                                MinWidth="300"
+                                MinWidth="228"
                                 ItemsSource="{x:Bind ViewModel.MorePrompts, Mode=OneWay}">
                                 <ItemsRepeater.ItemTemplate>
                                     <DataTemplate x:DataType="items:AIQuickItemViewModel">
@@ -70,6 +86,8 @@
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left"
                                             Click="OnQuickItemClick"
+                                            AutomationProperties.AutomationId="AIChatPrompt"
+                                            AutomationProperties.Name="{x:Bind Title, Mode=OneTime}"
                                             Command="{x:Bind ExecuteCommand}">
                                             <Grid ColumnSpacing="8">
                                                 <Grid.ColumnDefinitions>
@@ -102,6 +120,7 @@
                 Grid.Column="1"
                 VerticalAlignment="Center"
                 Command="{x:Bind ViewModel.CopyAnswerCommand, Mode=OneWay}"
+                AutomationProperties.AutomationId="AIChatCopy"
                 IsEnabled="{x:Bind ViewModel.IsGenerating, Mode=OneWay, Converter={StaticResource ObjectToBoolReverseConverter}}"
                 Style="{StaticResource IconButtonStyle}"
                 AutomationProperties.Name="{ext:Locale Name=CopyAnswer}"
@@ -116,6 +135,7 @@
                 Grid.Column="2"
                 VerticalAlignment="Center"
                 Command="{x:Bind ViewModel.DiscardCommand, Mode=OneWay}"
+                AutomationProperties.AutomationId="AIChatDiscard"
                 IsEnabled="{x:Bind ViewModel.IsGenerating, Mode=OneWay, Converter={StaticResource ObjectToBoolReverseConverter}}"
                 Style="{StaticResource IconButtonStyle}"
                 AutomationProperties.Name="{ext:Locale Name=DiscardAnswer}"
@@ -126,6 +146,7 @@
                 Grid.Column="3"
                 VerticalAlignment="Center"
                 Command="{x:Bind ViewModel.RegenerateCommand, Mode=OneWay}"
+                AutomationProperties.AutomationId="AIChatRegenerate"
                 IsEnabled="{x:Bind ViewModel.IsGenerating, Mode=OneWay, Converter={StaticResource ObjectToBoolReverseConverter}}"
                 Style="{StaticResource IconButtonStyle}"
                 AutomationProperties.Name="{ext:Locale Name=Regenerate}"

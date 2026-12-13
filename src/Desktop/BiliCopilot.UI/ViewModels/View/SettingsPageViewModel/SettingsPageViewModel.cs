@@ -12,10 +12,10 @@ using Humanizer;
 using Microsoft.Extensions.Logging;
 using Richasy.MpvKernel;
 using Richasy.MpvKernel.Core.Enums;
-using Richasy.WinUIKernel.AI.ViewModels;
 using Richasy.WinUIKernel.Share;
 using Richasy.WinUIKernel.Share.Base;
 using Richasy.WinUIKernel.Share.Toolkits;
+using Richasy.WinUIKernel.Share.ViewModels;
 using Windows.Storage;
 using Windows.System;
 
@@ -24,7 +24,7 @@ namespace BiliCopilot.UI.ViewModels.View;
 /// <summary>
 /// 设置页面视图模型.
 /// </summary>
-public sealed partial class SettingsPageViewModel : AISettingsViewModelBase
+public sealed partial class SettingsPageViewModel : ViewModelBase
 {
     [RelayCommand]
     private async Task InitializeAsync()
@@ -119,6 +119,7 @@ public sealed partial class SettingsPageViewModel : AISettingsViewModelBase
         WithoutCredentialWhenGenDownloadCommand = SettingsToolkit.ReadLocalSetting(SettingNames.WithoutCredentialWhenGenDownloadCommand, false);
         FilterAISubtitle = SettingsToolkit.ReadLocalSetting(SettingNames.FilterAISubtitle, true);
         MaxConcurrentDownloads = SettingsToolkit.ReadLocalSetting(SettingNames.MaxConcurrentDownloads, 2d);
+        AutoIdentifyListeningSong = SettingsToolkit.ReadLocalSetting(SettingNames.AutoIdentifyListeningSong, false);
         IsAIStreamingResponse = SettingsToolkit.ReadLocalSetting(SettingNames.IsAIStreamingResponse, true);
         if (string.IsNullOrEmpty(DefaultDownloadPath))
         {
@@ -560,6 +561,9 @@ public sealed partial class SettingsPageViewModel : AISettingsViewModelBase
         SettingsToolkit.WriteLocalSetting(SettingNames.IsTopNavBarShown, value);
         this.Get<NavigationViewModel>().IsTopNavBarShown = value;
     }
+
+    partial void OnAutoIdentifyListeningSongChanged(bool value)
+        => SettingsToolkit.WriteLocalSetting(SettingNames.AutoIdentifyListeningSong, value);
 
     partial void OnIsAIStreamingResponseChanged(bool value)
         => SettingsToolkit.WriteLocalSetting(SettingNames.IsAIStreamingResponse, value);

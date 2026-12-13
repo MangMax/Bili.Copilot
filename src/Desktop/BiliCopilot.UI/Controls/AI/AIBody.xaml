@@ -17,8 +17,10 @@
 
     <UserControl.Resources>
         <DataTemplate x:Key="QuickItemTemplate" x:DataType="items:AIQuickItemViewModel">
-            <base:CardControl HorizontalAlignment="Stretch" Command="{x:Bind ExecuteCommand}">
-                <Grid Padding="16,12" ColumnSpacing="12">
+            <base:CardControl HorizontalAlignment="Stretch" Command="{x:Bind ExecuteCommand}"
+                              AutomationProperties.AutomationId="AIChatQuickPrompt"
+                              AutomationProperties.Name="{x:Bind Title, Mode=OneTime}">
+                <Grid Padding="12,10" ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition />
@@ -27,16 +29,16 @@
                         FontFamily="{StaticResource BiliIconsFontFamily}"
                         Margin="0,4,0,0"
                         VerticalAlignment="Top"
-                        FontSize="14"
+                        FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                         Glyph="{x:Bind icons:IconGlyph.ToFilled(Symbol), Mode=OneTime}" />
-                    <StackPanel Grid.Column="1" Spacing="8">
+                    <StackPanel Grid.Column="1" Spacing="3">
                         <TextBlock
                             Style="{StaticResource BodyStrongTextBlockStyle}"
                             Text="{x:Bind Title, Mode=OneTime}"
                             TextTrimming="CharacterEllipsis"
                             TextWrapping="Wrap" />
                         <TextBlock
-                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                            FontSize="12" LineHeight="18" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                             Text="{x:Bind Description, Mode=OneTime}"
                             TextTrimming="CharacterEllipsis"
                             TextWrapping="Wrap" />
@@ -56,17 +58,15 @@
                 </Grid.RowDefinitions>
                 <Grid
                     Margin="0,0,0,12"
-                    Padding="12,8"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    CornerRadius="{StaticResource ControlCornerRadius}">
+                    Padding="0,4">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition />
                     </Grid.ColumnDefinitions>
                     <controls:BasicCoverImage
                         x:Name="SourceCover"
-                        Width="100"
-                        Height="76"
+                        Width="84"
+                        Height="50"
                         Margin="0,0,12,0"
                         VerticalAlignment="Center"
                         x:Load="{x:Bind ViewModel.SourceCover, Mode=OneWay, Converter={StaticResource ObjectToBoolConverter}}"
@@ -78,13 +78,13 @@
                         VerticalAlignment="Center"
                         Spacing="4">
                         <base:TrimTextBlock
-                            FontWeight="Bold"
+                            FontWeight="SemiBold"
                             MaxLines="2"
                             Text="{x:Bind ViewModel.SourceTitle, Mode=OneWay}" />
                         <base:TrimTextBlock
                             FontSize="12"
                             Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                            MaxLines="2"
+                            MaxLines="1"
                             Text="{x:Bind ViewModel.SourceSubtitle, Mode=OneWay}" />
                     </StackPanel>
                 </Grid>
@@ -131,20 +131,17 @@
                 <StackPanel Grid.Row="2">
                     <Grid Margin="0,0,0,12" Visibility="{x:Bind ViewModel.RequestText, Mode=OneWay, Converter={StaticResource ObjectToVisibilityConverter}}">
                         <Border
-                            Padding="12,8"
-                            Background="{ThemeResource AccentFillColorDefaultBrush}"
-                            CornerRadius="{StaticResource ControlCornerRadius}">
+                            Margin="24,6,0,0" Padding="12,9" HorizontalAlignment="Right"
+                            Background="{ThemeResource AccentFillColorDefaultBrush}" CornerRadius="12,12,3,12">
                             <markdown:MarkdownTextBlock Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" Text="{x:Bind ViewModel.RequestText, Mode=OneWay}" />
                         </Border>
                     </Grid>
                     <Grid>
                         <Border
-                            Padding="12,8"
-                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                            CornerRadius="{StaticResource ControlCornerRadius}"
+                            Padding="0,4"
                             Visibility="{x:Bind ViewModel.TempResult, Mode=OneWay, Converter={StaticResource ObjectToVisibilityConverter}}">
                             <TextBlock
-                                AutomationProperties.AutomationId="AIStreamingResponse"
+                                AutomationProperties.AutomationId="AIStreamingResponse" LineHeight="23"
                                 IsTextSelectionEnabled="True"
                                 TextWrapping="Wrap"
                                 Style="{StaticResource BodyTextBlockStyle}"
@@ -153,9 +150,7 @@
 
                         </Border>
                         <Border
-                            Padding="12,8"
-                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                            CornerRadius="{StaticResource ControlCornerRadius}"
+                            Padding="0,4"
                             Visibility="{x:Bind ViewModel.FinalResult, Mode=OneWay, Converter={StaticResource ObjectToVisibilityConverter}}">
                             <markdown:MarkdownTextBlock
                                 Background="Transparent"

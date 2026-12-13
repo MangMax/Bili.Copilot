@@ -21,30 +21,11 @@ public sealed partial class VideoSeasonSection : VideoSeasonSectionBase
     private static IReadOnlyList<VideoItemViewModel> GetOrderedVideos(List<VideoItemViewModel>? videos, int sortIndex)
         => PlayerViewModel.OrderPlaylistItems(videos, sortIndex, item => item.Data.Identifier.Title);
 
-    private async void OnSeasonChanged(object sender, SelectionChangedEventArgs e)
-    {
-        var season = SeasonComboBox.SelectedItem as VideoSeason;
-        ViewModel.ChangeSeasonCommand.Execute(season);
-        await CheckSelectedItemAsync();
-    }
+    private void OnSeasonViewLoaded(object sender, RoutedEventArgs e)
+        => PlayerSectionScroll.Track<VideoItemViewModel>(this, (ScrollView)sender, static item => item.IsSelected);
 
-    private async Task CheckSelectedItemAsync()
-    {
-        await Task.Delay(200);
-        var ordered = GetOrderedVideos(ViewModel.Items, ViewModel.Page.Parent.PlaylistSortIndex);
-        var index = ordered.TakeWhile(item => !item.IsSelected).Count();
-        if (index == ordered.Count)
-        {
-            return;
-        }
-
-        var offset = 86 * index;
-        var actualOffset = offset - View.ViewportHeight;
-        if (actualOffset > 0)
-        {
-            View.ScrollTo(0, actualOffset + (View.ViewportHeight / 2));
-        }
-    }
+    private void OnSeasonChanged(object sender, SelectionChangedEventArgs e)
+        => ViewModel.ChangeSeasonCommand.Execute(SeasonComboBox.SelectedItem as VideoSeason);
 }
 
 /// <summary>

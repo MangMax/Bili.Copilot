@@ -15,6 +15,8 @@ public sealed partial class OverlayFrame : LayoutUserControlBase
 
     public OverlayFrame() => InitializeComponent();
 
+    internal event EventHandler? CurrentContentChanged;
+
     public List<object> GetBackStack()
         => [.. _backStack];
 
@@ -27,6 +29,7 @@ public sealed partial class OverlayFrame : LayoutUserControlBase
 
         _backStack.Clear();
         RootGrid.Children.Clear();
+        CurrentContentChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void GoBack()
@@ -63,6 +66,8 @@ public sealed partial class OverlayFrame : LayoutUserControlBase
 
             _backStack[^1].Visibility = Visibility.Visible;
         }
+
+        CurrentContentChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void NavigateTo(Type pageType, object? parameter = null, bool animateIn = true)
@@ -168,6 +173,8 @@ public sealed partial class OverlayFrame : LayoutUserControlBase
                 cancelPageViewModel.CancelLoading();
             }
         }
+
+        CurrentContentChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public object? GetCurrentContent()

@@ -3,6 +3,7 @@
 using BiliCopilot.UI.AI.Chat;
 using BiliCopilot.UI.AI.Context;
 using BiliCopilot.UI.AI.Conversation;
+using BiliCopilot.UI.AI.Models;
 
 namespace BiliCopilot.UI.Tests.Support;
 
@@ -11,6 +12,9 @@ namespace BiliCopilot.UI.Tests.Support;
 /// </summary>
 internal sealed class FakeSnapshotReader(AIChatConfigSnapshot snapshot) : IAIChatConfigSnapshotReader
 {
+    internal static AIChatConfigSnapshot Create(string provider, string modelId, bool useStreaming)
+        => new(new(Guid.NewGuid(), provider, modelId, "https://test.invalid/v1/", false, 1), useStreaming);
+
     /// <summary>
     /// 获取或设置读取时返回的快照，可在请求中途替换以模拟配置切换。
     /// </summary>
@@ -22,7 +26,7 @@ internal sealed class FakeSnapshotReader(AIChatConfigSnapshot snapshot) : IAICha
     public int ReadCount { get; private set; }
 
     /// <inheritdoc/>
-    public Task<AIChatConfigSnapshot> ReadAsync(CancellationToken cancellationToken = default)
+    public Task<AIChatConfigSnapshot> ReadAsync(VideoTaskRoute? route, CancellationToken cancellationToken = default)
     {
         ReadCount++;
         return Task.FromResult(Snapshot);
@@ -46,7 +50,7 @@ internal sealed class ThrowingSnapshotReader : IAIChatConfigSnapshotReader
     public string Message { get; }
 
     /// <inheritdoc/>
-    public Task<AIChatConfigSnapshot> ReadAsync(CancellationToken cancellationToken = default)
+    public Task<AIChatConfigSnapshot> ReadAsync(VideoTaskRoute? route, CancellationToken cancellationToken = default)
         => Task.FromException<AIChatConfigSnapshot>(new InvalidOperationException(Message));
 }
 

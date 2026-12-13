@@ -222,7 +222,7 @@ internal sealed class AccountSessionManager
             var app = session.Get<AppViewModel>();
             foreach (var player in app.Players.Where(player => ReferenceEquals(AccountSession.Find(player), session)).ToArray())
             {
-                await player.CloseForAccountSwitchAsync();
+                await player.CloseSilentlyAsync();
             }
 
             Current = null;
@@ -313,7 +313,7 @@ internal sealed class AccountSessionManager
         {
             try
             {
-                await player.CloseForAccountSwitchAsync();
+                await player.CloseSilentlyAsync();
             }
             catch (Exception ex)
             {

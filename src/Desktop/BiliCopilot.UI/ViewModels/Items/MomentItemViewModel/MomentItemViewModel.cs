@@ -293,6 +293,15 @@ public sealed partial class MomentItemViewModel : ViewModelBase<MomentInformatio
         => this.Get<NavigationViewModel>().NavigateToOver(typeof(UserSpacePage), Data.User);
 
     [RelayCommand]
+    private void Listen()
+    {
+        if (FindInnerContent<VideoInformation>() is { } video)
+        {
+            this.Get<AppViewModel>().OpenPlayerCommand.Execute(new MediaSnapshot(video) { StartListening = true });
+        }
+    }
+
+    [RelayCommand]
     private void PlayInPrivate()
     {
         var vinfo = FindInnerContent<VideoInformation>();

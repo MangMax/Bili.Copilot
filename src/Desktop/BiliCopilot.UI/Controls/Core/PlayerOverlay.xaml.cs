@@ -24,6 +24,7 @@ public sealed partial class PlayerOverlay : PlayerControlBase
     private readonly DispatcherQueueTimer _controlTimer;
     private readonly DispatcherQueueTimer _cursorTimer;
     private bool _isTouch;
+    private bool _listeningFullScreen;
     private bool _isInTransportControls;
     private bool _isInTitleBar;
     private bool _isSendingDetailsDanmaku;
@@ -36,6 +37,8 @@ public sealed partial class PlayerOverlay : PlayerControlBase
     public PlayerOverlay()
     {
         InitializeComponent();
+        AddHandler(PointerPressedEvent, new PointerEventHandler(OnListeningPointerPressed), true);
+        PreviewKeyDown += OnListeningKeyDown;
         // 初始布局：按用户偏好（记忆上次/总是铺满/总是默认布局）决定.
         var layoutPreference = SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.PlayerLayoutPreference, Models.Constants.PlayerLayoutPreference.Remember);
         var lastUseDefaultLayout = SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.LastPlayerUseDefaultLayout, false);
@@ -131,6 +134,35 @@ public sealed partial class PlayerOverlay : PlayerControlBase
         System.Diagnostics.Debug.WriteLine($"Warning: {e}");
     }
 
+    private void OnListeningKeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        if (_listeningFullScreen && args.Key == Windows.System.VirtualKey.Tab)
+        {
+            ViewModel.IsControlsVisible = true;
+            _controlTimer.Stop();
+            _cursorTimer.Stop();
+        }
+    }
+
+    private void OnListeningPointerPressed(object sender, PointerRoutedEventArgs args)
+    {
+        if (_listeningFullScreen)
+        {
+            UpdateListeningHeader(args.GetCurrentPoint(VideoViewport).Position.Y);
+        }
+    }
+
+    private void UpdateListeningHeader(double y)
+    {
+        _controlTimer.Stop();
+        var reveal = y is >= 0 and <= 110;
+        ViewModel.IsControlsVisible = reveal;
+        if (reveal)
+        {
+            _controlTimer.Start();
+        }
+    }
+
     protected override void OnPointerMoved(PointerRoutedEventArgs e)
     {
         var position = e.GetCurrentPoint(this).Position;
@@ -145,6 +177,12 @@ public sealed partial class PlayerOverlay : PlayerControlBase
         _isTouch = e.Pointer.PointerDeviceType is Microsoft.UI.Input.PointerDeviceType.Touch or Microsoft.UI.Input.PointerDeviceType.Pen;
         _cursorTimer.Stop();
         _controlTimer.Stop();
+        if (_listeningFullScreen)
+        {
+            UpdateListeningHeader(e.GetCurrentPoint(VideoViewport).Position.Y);
+            return;
+        }
+
         TestRect.Visibility = Visibility.Visible;
         // 弹层（倍速/字幕/章节/音量/弹幕设置）打开期间指针离开控制区也不能把控件收起：
         // 控件一旦 Collapsed，挂在它上面的 Flyout 会跟着关闭，正在操作的面板就被抢走了.
@@ -178,6 +216,11 @@ public sealed partial class PlayerOverlay : PlayerControlBase
         {
             UpdateHeaderVisibility();
             UpdateTitleBarRegions();
+            if (_listeningFullScreen)
+            {
+                return;
+            }
+
             if (!ViewModel.IsControlsVisible && !_controlTimer.IsRunning)
             {
                 _controlTimer.Start();
@@ -187,6 +230,11 @@ public sealed partial class PlayerOverlay : PlayerControlBase
                 _cursorTimer.Start();
             }
         }
+        else if (e.PropertyName == nameof(ViewModel.IsAudioOnly))
+        {
+            ViewModel.IsListeningQueueOpen = false;
+            UpdatePlaybackLayout();
+        }
         else if (e.PropertyName == nameof(ViewModel.IsExtraPanelVisible))
         {
             UpdateFloatingPanelState();
@@ -195,11 +243,6 @@ public sealed partial class PlayerOverlay : PlayerControlBase
             or nameof(ViewModel.HasPlaylist) or nameof(ViewModel.IsDanmakuControlVisible))
         {
             UpdatePlaybackLayout();
-        }
-        else if (e.PropertyName == nameof(ViewModel.CurrentVolume))
-        {
-            var thumbHeight = VolumeContainer.ActualHeight * (ViewModel.CurrentVolume / ViewModel.MaxVolume);
-            VolumeThumb?.Height = Math.Max(0, thumbHeight);
         }
     }
 
@@ -217,7 +260,18 @@ public sealed partial class PlayerOverlay : PlayerControlBase
 
     private void UpdatePlaybackLayout()
     {
+        var wasListeningFullScreen = _listeningFullScreen;
         _presentation = ResolvePresentation();
+        _listeningFullScreen = _presentation.IsFullScreen && ViewModel.IsAudioOnly;
+        if (_listeningFullScreen != wasListeningFullScreen)
+        {
+            _controlTimer.Stop();
+            _cursorTimer.Stop();
+            if (_listeningFullScreen)
+            {
+                ViewModel.IsControlsVisible = false;
+            }
+        }
         TransportControls.ApplyPresentation(_presentation);
         var detailsVisibility = _presentation.UsesDefaultLayout ? Visibility.Visible : Visibility.Collapsed;
         DetailsBackground.Visibility = DetailsLeftGutter.Visibility = DetailsRightGutter.Visibility = detailsVisibility;
@@ -228,23 +282,23 @@ public sealed partial class PlayerOverlay : PlayerControlBase
         VideoViewportFrame.CornerRadius = new CornerRadius(_presentation.UsesDefaultLayout ? 8 : 0);
         VideoCornerMask.Visibility = detailsVisibility;
         VideoCornerMask.Margin = VideoViewportFrame.Margin = _presentation.UsesDefaultLayout ? new Thickness(16, 54, 16, 0) : new Thickness(0);
-        OverlayTitle.Visibility = ToVisibility(!_presentation.UsesDefaultLayout);
+        OverlayTitle.Visibility = ToVisibility(!_presentation.UsesDefaultLayout && !(ViewModel.IsAudioOnly && _presentation.IsCompact));
         var floatingSidebar = _presentation.FloatingSidebarContent;
         PlaybackWidget.Visibility = ToVisibility(floatingSidebar is OverlaySidebarContent.OnlineDetails or OverlaySidebarContent.LiveChat);
         OfflinePlaylistButton.Visibility = ToVisibility(floatingSidebar == OverlaySidebarContent.OfflinePlaylist);
         ExtraPanelHost.Visibility = ToVisibility(_presentation.HasFloatingPanel);
         ApplySidebarContent(ExtraPanelContent, floatingSidebar);
         ApplyDockedSidebar();
-        HeaderSourceExtras.Visibility = ToVisibility(!_presentation.UsesDefaultLayout);
-        HeaderButtonGroup.IsGrouped = _presentation.UsesDefaultLayout;
+        HeaderSourceExtras.Visibility = ToVisibility(!_presentation.UsesDefaultLayout && !ViewModel.IsAudioOnly);
+        HeaderButtonGroup.IsGrouped = _presentation.UsesDefaultLayout || ViewModel.IsAudioOnly;
         RefreshPlaybackButton.Style = HeaderTopMostButton.Style = (Style)Resources[
-            _presentation.UsesDefaultLayout ? "GroupedHeaderButtonStyle" : "IndependentHeaderButtonStyle"];
+            _presentation.UsesDefaultLayout || ViewModel.IsAudioOnly ? "GroupedHeaderButtonStyle" : "IndependentHeaderButtonStyle"];
         DetailsCompactButton.Visibility = detailsVisibility;
         DetailsWindowTitle.Visibility = detailsVisibility;
         HeaderBackHost.Visibility = ToVisibility(!_presentation.IsCompact);
         ExitCompactOverlayButton.Visibility = ToVisibility(_presentation.IsCompact);
         FullScreenCloseButton.Visibility = ToVisibility(_presentation.IsFullScreen);
-        ShowsIdleMiniProgress = _presentation.UsesWindowedChrome;
+        ShowsIdleMiniProgress = _presentation.UsesWindowedChrome && !ViewModel.IsAudioOnly;
         HeaderTopMostButton.Visibility = ToVisibility(_presentation.UsesWindowedChrome);
         HeaderGradient.Visibility = _presentation.UsesDefaultLayout ? Visibility.Collapsed : Visibility.Visible;
         UpdateHeaderVisibility();
@@ -277,7 +331,7 @@ public sealed partial class PlayerOverlay : PlayerControlBase
             { Connector: LiveConnectorViewModel } => OverlayMediaKind.Live,
             _ => OverlayMediaKind.None,
         };
-        return OverlayControlLayout.Resolve(new(window, media, _useDefaultLayout, RootGrid.ActualWidth, RootGrid.ActualHeight,
+        return OverlayControlLayout.Resolve(new(window, media, _useDefaultLayout && ViewModel?.IsAudioOnly != true, RootGrid.ActualWidth, RootGrid.ActualHeight,
             ViewModel?.IsDanmakuControlVisible == true, DetailsSidebarToggle.IsHide, DetailsSplitter.Minimum, DetailsSplitter.Binding));
     }
 
@@ -319,11 +373,14 @@ public sealed partial class PlayerOverlay : PlayerControlBase
         };
     }
 
+
+    internal ListeningSurface? CurrentListeningSurface => AudioSurface;
+
     private void UpdateHeaderVisibility()
     {
         HeaderBar.Height = _presentation.UsesDefaultLayout ? 48 : 44;
         HeaderOverlay.Height = _presentation.UsesDefaultLayout ? HeaderBar.Height : 60;
-        HeaderOverlay.Visibility = _presentation.UsesDefaultLayout || ViewModel.IsControlsVisible ? Visibility.Visible : Visibility.Collapsed;
+        HeaderOverlay.Visibility = _presentation.UsesDefaultLayout || (ViewModel.IsAudioOnly && !_listeningFullScreen) || ViewModel.IsControlsVisible ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnDetailsDanmakuTextChanged(object sender, TextChangedEventArgs e)
@@ -385,6 +442,17 @@ public sealed partial class PlayerOverlay : PlayerControlBase
 
     private void OnControlTimerTick(DispatcherQueueTimer sender, object args)
     {
+        if (_listeningFullScreen)
+        {
+            sender.Stop();
+            if (ViewModel?.Window is { IsClosed: false, IsDisposed: false } && !ViewModel.IsPopupVisible)
+            {
+                ViewModel.IsControlsVisible = false;
+            }
+
+            return;
+        }
+
         if (ViewModel?.Window is not { IsClosed: false, IsDisposed: false } || _isTouch)
         {
             return;
@@ -392,7 +460,10 @@ public sealed partial class PlayerOverlay : PlayerControlBase
 
         _controlTimer.Stop();
         TestRect.Visibility = Visibility.Collapsed;
-        ViewModel.Window?.HideCursor();
+        if (!ViewModel.IsAudioOnly)
+        {
+            ViewModel.Window?.HideCursor();
+        }
     }
 
     private void OnCursorTimerTick(DispatcherQueueTimer sender, object args)
@@ -413,7 +484,7 @@ public sealed partial class PlayerOverlay : PlayerControlBase
     }
 
     private void OnCloseButtonClick(object sender, RoutedEventArgs e)
-        => ViewModel.Close();
+        => ViewModel.CloseOrCollapse();
 
     private void OnCloseTipButtonClick(object sender, RoutedEventArgs e)
         => ViewModel.ErrorMessage = default;
@@ -457,8 +528,11 @@ public sealed partial class PlayerOverlay : PlayerControlBase
     }
 
 #pragma warning disable CA1822
-    private string GetTimeText(double seconds)
-        => TimeSpan.FromSeconds(seconds).ToString(@"hh\:mm\:ss");
+    private string GetTimeText(double seconds, bool listening)
+        => listening ? ListeningNowPlaying.FormatTime(seconds) : TimeSpan.FromSeconds(seconds).ToString(@"hh\:mm\:ss");
+
+    private string GetDurationText(double seconds, bool listening, int partDuration)
+        => listening ? ListeningNowPlaying.FormatDuration(seconds, partDuration) : GetTimeText(seconds, false);
 
     private string GetVolumeText(double volume)
         => Math.Round(volume).ToString();
@@ -481,6 +555,9 @@ public sealed partial class PlayerOverlay : PlayerControlBase
     {
         return !isControlVisible && isVolumeChanging ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    internal static double GetVolumeScale(double volume, double maxVolume)
+        => maxVolume > 0 && double.IsFinite(volume) ? Math.Clamp(volume / maxVolume, 0, 1) : 0;
 
     internal static Visibility IsBottomProgressShouldDisplay(bool showsIdleMiniProgress, bool isLoading, MpvPlayerState state)
         => ToVisibility(showsIdleMiniProgress || IsLoading(state, isLoading));

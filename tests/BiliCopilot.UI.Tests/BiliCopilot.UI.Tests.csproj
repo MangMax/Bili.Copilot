@@ -10,6 +10,8 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
+    <ProjectReference Include="..\..\src\Libs\BiliCopilot.AI\BiliCopilot.AI.csproj" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
     <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.0" />
     <PackageReference Include="coverlet.collector" Version="10.1.0" />
@@ -90,6 +92,7 @@
   <ItemGroup>
     <Compile Include="../../src/Desktop/BiliCopilot.UI/Update/UpdateDownloadProbe.cs" Link="Update/UpdateDownloadProbe.cs" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Toolkits\Pure\*.cs" Link="Toolkits\Pure\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Services\ListeningLyricsSource.cs" Link="Services\ListeningLyricsSource.cs" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Toolkits\IdToolkit.cs" Link="Toolkits\IdToolkit.cs" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Services\AppLinks\AppLinkActivationGate.cs" Link="AppLinks\AppLinkActivationGate.cs" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Services\AppLinks\AppLinkDefaultApp.cs" Link="AppLinks\AppLinkDefaultApp.cs" />
@@ -99,7 +102,7 @@
 
   <!--
     AI 编排核心（上下文采集、提示词构建、配置快照、请求执行）与 WinUI 无关，
-    整目录链接以便直接测试；WinUI/AgentKernel 适配器放在 Services\AI，不在此列。
+    整目录链接以便直接测试；WinUI 适配器放在 Services\AI，不在此列。
   -->
   <ItemGroup>
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\AI\**\*.cs" Link="AI\%(RecursiveDir)%(Filename)%(Extension)" />

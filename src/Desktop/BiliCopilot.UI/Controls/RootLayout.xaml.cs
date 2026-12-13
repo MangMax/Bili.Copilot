@@ -9,6 +9,7 @@ using BiliCopilot.UI.ViewModels.Core;
 using BiliCopilot.UI.ViewModels.View;
 using Richasy.WinUIKernel.Share.Base;
 using Richasy.WinUIKernel.Share.ViewModels;
+using System.ComponentModel;
 
 namespace BiliCopilot.UI.Controls;
 
@@ -33,6 +34,7 @@ public sealed partial class RootLayout : RootLayoutBase
         var owner = AccountSession.Find(this);
         owner?.Bind(MainFrame);
         owner?.Bind(OverlayFrame);
+        Loaded += OnListeningRootLoaded;
         Unloaded += OnRootLayoutUnloaded;
     }
 
@@ -58,6 +60,7 @@ public sealed partial class RootLayout : RootLayoutBase
 
     internal void ReleaseAccountPages()
     {
+        DetachListeningEntry();
         ViewModel.TryClearOverlayPages();
         MainFrame.ReleaseAccountPages();
     }
@@ -93,8 +96,61 @@ public sealed partial class RootLayout : RootLayoutBase
         => IsLoaded && XamlRoot is { } root
             && _appViewModel.Windows.OfType<MainWindow>().Any(window => ReferenceEquals(window.Content?.XamlRoot, root));
 
+    private void OnListeningRootLoaded(object sender, RoutedEventArgs args)
+    {
+        _appViewModel.ListeningSessionChanged -= OnListeningSessionChanged;
+        _appViewModel.ListeningSessionChanged += OnListeningSessionChanged;
+        OverlayFrame.CurrentContentChanged -= OnListeningSessionChanged;
+        OverlayFrame.CurrentContentChanged += OnListeningSessionChanged;
+        ViewModel.PropertyChanged -= OnNavigationChanged;
+        ViewModel.PropertyChanged += OnNavigationChanged;
+        UpdateListeningEntry();
+    }
+
     private void OnRootLayoutUnloaded(object sender, RoutedEventArgs e)
-        => ((App)Application.Current).RetireAppLinkRoot(_appLinkScope);
+    {
+        if (IsLoaded)
+        {
+            return;
+        }
+
+        ((App)Application.Current).RetireAppLinkRoot(_appLinkScope);
+        DetachListeningEntry();
+    }
+
+    private void DetachListeningEntry()
+    {
+        _appViewModel.ListeningSessionChanged -= OnListeningSessionChanged;
+        OverlayFrame.CurrentContentChanged -= OnListeningSessionChanged;
+        ViewModel.PropertyChanged -= OnNavigationChanged;
+        ListeningBar.Visibility = Visibility.Collapsed;
+        ListeningBar.ViewModel = null;
+    }
+
+    private void OnListeningSessionChanged(object? sender, EventArgs args) => UpdateListeningEntry();
+
+    private void OnNavigationChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(NavigationViewModel.IsOverlayOpen))
+        {
+            UpdateListeningEntry();
+        }
+    }
+
+    private void UpdateListeningEntry()
+    {
+        var player = _appViewModel.FindListeningPlayer(AccountSession.Find(this));
+        ListeningBar.ViewModel = player is { IsListeningCollapsed: true } ? player : null;
+        ListeningBar.Visibility = ListeningBar.ViewModel is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async void OnOpenListeningWorkspace(object sender, RoutedEventArgs args)
+    {
+        if (ListeningBar.ViewModel is { IsAudioOnly: true } player)
+        {
+            await Core.ListeningSession.ShowPlayerAsync(player);
+        }
+    }
 
     private void OnNavigationItemLoaded(object sender, RoutedEventArgs args)
     {

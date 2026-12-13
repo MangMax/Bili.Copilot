@@ -390,6 +390,7 @@
                 </animations:Implicit.ShowAnimations>
                 <StackPanel Orientation="Horizontal">
                     <Button
+                        AutomationProperties.AutomationId="PrevButton"
                         x:Name="PrevButton"
                         Margin="0,0,8,0"
                         Command="{x:Bind ViewModel.PlayPreviousCommand, Mode=OneWay}"
@@ -407,6 +408,7 @@
                         Orientation="Horizontal"
                         Visibility="{x:Bind ViewModel.IsLive, Mode=OneWay, Converter={StaticResource BoolToVisibilityReverseConverter}, FallbackValue=Visible}">
                         <Button
+                            AutomationProperties.AutomationId="BackwardButton"
                             x:Name="BackwardButton"
                             Margin="0,0,8,0"
                             Command="{x:Bind ViewModel.SkipBackwardCommand, Mode=OneWay}"
@@ -421,6 +423,7 @@
                     </StackPanel>
                     <Grid>
                         <Button
+                            AutomationProperties.AutomationId="PlayPauseButton"
                             x:Name="PlayPauseButton"
                             Click="OnPlayPauseButtonClick"
                             HorizontalAlignment="Center"
@@ -446,6 +449,7 @@
                         Orientation="Horizontal"
                         Visibility="{x:Bind ViewModel.IsLive, Mode=OneWay, Converter={StaticResource BoolToVisibilityReverseConverter}, FallbackValue=Visible}">
                         <Button
+                            AutomationProperties.AutomationId="ForwardButton"
                             x:Name="ForwardButton"
                             Margin="8,0,0,0"
                             Command="{x:Bind ViewModel.SkipForwardCommand, Mode=OneWay}"
@@ -459,6 +463,7 @@
                         </Button>
                     </StackPanel>
                     <Button
+                        AutomationProperties.AutomationId="NextButton"
                         x:Name="NextButton"
                         Margin="8,0,0,0"
                         Command="{x:Bind ViewModel.PlayNextCommand, Mode=OneWay}"
@@ -581,6 +586,7 @@
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate x:DataType="items:ChapterItemViewModel">
                                                         <Button
+                                                            AutomationProperties.AutomationId="ChapterSelect"
                                                             Margin="0,0,0,4"
                                                             Padding="12,8"
                                                             HorizontalAlignment="Stretch"
@@ -631,6 +637,7 @@
                         Orientation="Horizontal"
                         Spacing="4">
                         <Button
+                            AutomationProperties.AutomationId="TransportMute"
                             Width="32"
                             Height="32"
                             Command="{x:Bind ViewModel.ToggleMuteStateCommand, Mode=OneWay}"
@@ -657,6 +664,7 @@
                             </Grid>
                         </Button>
                         <Slider
+                            AutomationProperties.AutomationId="TransportVolume"
                             Width="80"
                             VerticalAlignment="Center"
                             IsEnabled="{x:Bind ViewModel.IsMute, Mode=OneWay, Converter={StaticResource ObjectToBoolReverseConverter}}"
@@ -669,6 +677,7 @@
                             Value="{x:Bind ViewModel.Player.Volume, Mode=OneWay, FallbackValue=0}" />
                     </StackPanel>
                     <Button
+                        AutomationProperties.AutomationId="SlimVolumeButton"
                         x:Name="SlimVolumeButton"
                         Margin="0,0,8,0"
                         VerticalAlignment="Center"
@@ -712,6 +721,7 @@
                                                 Style="{StaticResource CaptionTextBlockStyle}"
                                                 Text="{ext:Locale Name=CurrentVolume}" />
                                             <HyperlinkButton
+                                                AutomationProperties.AutomationId="CompactMute"
                                                 Grid.Column="1"
                                                 Padding="4,2"
                                                 VerticalAlignment="Center"
@@ -729,6 +739,7 @@
                                             </HyperlinkButton>
                                         </Grid>
                                         <Button
+                                            AutomationProperties.AutomationId="PortraitMuteButton"
                                             Width="32"
                                             Height="32"
                                             Command="{x:Bind ViewModel.ToggleMuteStateCommand, Mode=OneWay}"
@@ -759,6 +770,7 @@
                                             </Grid>
                                         </Button>
                                         <Slider
+                                            AutomationProperties.AutomationId="VolumeSlider"
                                             VerticalAlignment="Center"
                                             IsEnabled="{x:Bind ViewModel.IsMute, Mode=OneWay, Converter={StaticResource ObjectToBoolReverseConverter}}"
                                             LargeChange="10"
@@ -787,7 +799,25 @@
                                 Visibility="{x:Bind ViewModel.IsMute, Mode=OneWay}" />
                         </Grid>
                     </Button>
+                    <Grid x:Name="ListeningAction" Visibility="Collapsed">
+                        <Button
+                            x:Name="AudioOnlyButton"
+                            Margin="0,0,8,0"
+                            AutomationProperties.AutomationId="AudioOnlyButton"
+                            AutomationProperties.Name="{ext:Locale Name=ListeningMode}"
+                            Command="{x:Bind ViewModel.ToggleAudioOnlyCommand, Mode=OneWay}"
+                            Style="{StaticResource BasicPlayerIconButtonStyle}"
+                            ToolTipService.ToolTip="{ext:Locale Name=ListeningMode}"
+                            Visibility="{x:Bind ViewModel.CanListen, Mode=OneWay}">
+                            <Grid>
+                                <FontIcon FontSize="16" Glyph="&#xE7F6;"
+                                          Visibility="{x:Bind ViewModel.ToggleAudioOnlyCommand.IsRunning, Mode=OneWay, FallbackValue=Visible, Converter={StaticResource BoolToVisibilityReverseConverter}}" />
+                                <ProgressRing Width="18" Height="18" IsActive="{x:Bind ViewModel.ToggleAudioOnlyCommand.IsRunning, Mode=OneWay, FallbackValue=False}" />
+                            </Grid>
+                        </Button>
+                    </Grid>
                     <Button
+                        AutomationProperties.AutomationId="SpeedButton"
                         x:Name="SpeedButton"
                         Margin="0,0,8,0"
                         VerticalAlignment="Center"
@@ -848,6 +878,7 @@
                                                 <ColumnDefinition x:Name="SpeedColumn5" />
                                             </Grid.ColumnDefinitions>
                                             <ToggleButton
+                                                AutomationProperties.AutomationId="HalfSpeedButton"
                                                 x:Name="HalfSpeedButton"
                                                 HorizontalAlignment="Stretch"
                                                 VerticalAlignment="Stretch"
@@ -861,6 +892,7 @@
                                                 Padding="8,0"
                                                 Height="32" />
                                             <ToggleButton
+                                                AutomationProperties.AutomationId="DefaultSpeedButton"
                                                 x:Name="DefaultSpeedButton"
                                                 Grid.Column="1"
                                                 HorizontalAlignment="Stretch"
@@ -875,6 +907,7 @@
                                                 Padding="8,0"
                                                 Height="32" />
                                             <ToggleButton
+                                                AutomationProperties.AutomationId="OneTwoFiveSpeedButton"
                                                 x:Name="OneTwoFiveSpeedButton"
                                                 Grid.Column="2"
                                                 HorizontalAlignment="Stretch"
@@ -889,6 +922,7 @@
                                                 Padding="8,0"
                                                 Height="32" />
                                             <ToggleButton
+                                                AutomationProperties.AutomationId="OneHalfSpeedButton"
                                                 x:Name="OneHalfSpeedButton"
                                                 Grid.Column="3"
                                                 HorizontalAlignment="Stretch"
@@ -903,6 +937,7 @@
                                                 Padding="8,0"
                                                 Height="32" />
                                             <ToggleButton
+                                                AutomationProperties.AutomationId="DoubleSpeedButton"
                                                 x:Name="DoubleSpeedButton"
                                                 Grid.Column="4"
                                                 HorizontalAlignment="Stretch"
@@ -917,6 +952,7 @@
                                                 Padding="8,0"
                                                 Height="32" />
                                             <ToggleButton
+                                                AutomationProperties.AutomationId="TripleSpeedButton"
                                                 x:Name="TripleSpeedButton"
                                                 Grid.Column="5"
                                                 HorizontalAlignment="Stretch"
@@ -932,6 +968,7 @@
                                                 Height="32" />
                                         </Grid>
                                         <Slider
+                                            AutomationProperties.AutomationId="SpeedSlider"
                                             Margin="0"
                                             VerticalAlignment="Center"
                                             LargeChange="0.5"
@@ -1303,6 +1340,7 @@
                         </Grid>
                     </Button>
                     <Button
+                        AutomationProperties.AutomationId="CompactOverlayButton"
                         x:Name="CompactOverlayButton"
                         Margin="0,0,8,0"
                         VerticalAlignment="Center"
@@ -1324,6 +1362,7 @@
                         </Button>
                     </Grid>
                     <Button
+                        AutomationProperties.AutomationId="FullScreenButton"
                         x:Name="FullScreenButton"
                         Margin="0,0,8,0"
                         VerticalAlignment="Center"
@@ -1333,6 +1372,7 @@
                         <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="16" Glyph="{x:Bind GetFullScreenSymbol(ViewModel.Player.IsFullScreen), Mode=OneWay}" />
                     </Button>
                     <Button
+                        AutomationProperties.AutomationId="OverflowButton"
                         x:Name="OverflowButton"
                         Margin="0,0,8,0"
                         VerticalAlignment="Center"
@@ -1401,6 +1441,15 @@
                                     Command="{x:Bind ViewModel.ToggleCompactOverlayCommand, Mode=OneWay}">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{x:Bind GetCompactOverlaySymbol(ViewModel.Player.IsCompactOverlay), Mode=OneWay}" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem
+                                    AutomationProperties.AutomationId="ListenFromOverflow"
+                                    Command="{x:Bind ViewModel.ToggleAudioOnlyCommand, Mode=OneWay}"
+                                    Text="{ext:Locale Name=ListeningMode}"
+                                    Visibility="{x:Bind ViewModel.CanListen, Mode=OneWay}">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE7F6;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
                                 <MenuFlyoutItem

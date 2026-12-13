@@ -4,7 +4,6 @@ using BiliCopilot.UI.ViewModels.Components;
 using BiliCopilot.UI.ViewModels.Core;
 using BiliCopilot.UI.ViewModels.Items;
 using Richasy.WinUIKernel.Share.Base;
-using System.ComponentModel;
 
 namespace BiliCopilot.UI.Controls.Player;
 
@@ -18,79 +17,21 @@ public sealed partial class PgcEpisodesSection : PgcEpisodesSectionBase
     /// </summary>
     public PgcEpisodesSection() => InitializeComponent();
 
-    /// <inheritdoc/>
-    protected override void OnControlLoaded()
-    {
-        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
-        InitializeLayoutAsync();
-    }
+    private void OnEpisodeViewLoaded(object sender, RoutedEventArgs e)
+        => PlayerSectionScroll.Track<EpisodeItemViewModel>(this, (ScrollView)sender, static item => item.IsSelected);
 
-    /// <inheritdoc/>
-    protected override void OnControlUnloaded()
+    private void OnGroupSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
-    }
-
-    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName is nameof(PgcPlayerEpisodeSectionDetailViewModel.Episodes) or nameof(PgcPlayerEpisodeSectionDetailViewModel.SelectedGroup))
+        // 更换剧集数据时 ComboBox 会先清空旧选择，不能把这个临时空值写回新分组。
+        if (sender is ComboBox { SelectedItem: PgcPlayerEpisodeGroupViewModel group }
+            && ViewModel is { } model && model.Groups.Contains(group))
         {
-            // 切换分组后重新定位到正在播放的那一集.
-            InitializeLayoutAsync();
+            model.SelectedGroup = group;
         }
-    }
-
-    private async void OnIndexToggledAsync(object sender, RoutedEventArgs e)
-    {
-        await Task.Delay(100);
-        InitializeLayoutAsync();
     }
 
     private static IReadOnlyList<EpisodeItemViewModel> GetOrderedEpisodes(List<EpisodeItemViewModel>? episodes, int sortIndex)
         => PlayerViewModel.OrderPlaylistItems(episodes, sortIndex, item => item.Data.Identifier.Title);
-
-    private async void InitializeLayoutAsync()
-    {
-        await Task.Delay(100);
-        if (ViewModel.Episodes is not { } episodes || XamlRoot is null)
-        {
-            return;
-        }
-
-        var ordered = GetOrderedEpisodes(episodes, ViewModel.Player.PlaylistSortIndex);
-        var index = ordered.TakeWhile(item => !item.IsSelected).Count();
-        if (index == ordered.Count)
-        {
-            return;
-        }
-
-        if (ViewModel.ShowIndexLayout)
-        {
-            if (IndexView is null)
-            {
-                return;
-            }
-
-            var offset = (40 * (index / 7)) - IndexView.ViewportHeight;
-            if (offset > 0)
-            {
-                IndexView.ScrollTo(0, offset);
-            }
-        }
-        else
-        {
-            if (DefaultView is null)
-            {
-                return;
-            }
-
-            var offset = (86 * index) - DefaultView.ViewportHeight;
-            if (offset > 0)
-            {
-                DefaultView.ScrollTo(0, offset + (DefaultView.ViewportHeight / 2));
-            }
-        }
-    }
 }
 
 /// <summary>

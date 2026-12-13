@@ -11,7 +11,7 @@ public sealed partial class AIOverlayPanel : AIControlBase
     /// <see cref="IsPanelOpened"/> 依赖属性.
     /// </summary>
     public static readonly DependencyProperty IsPanelOpenedProperty =
-        DependencyProperty.Register(nameof(IsPanelOpened), typeof(bool), typeof(AIOverlayPanel), new PropertyMetadata(default));
+        DependencyProperty.Register(nameof(IsPanelOpened), typeof(bool), typeof(AIOverlayPanel), new PropertyMetadata(false, OnPanelChanged));
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AIOverlayPanel"/> class.
@@ -29,4 +29,14 @@ public sealed partial class AIOverlayPanel : AIControlBase
 
     private void OnHolderTapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
         => IsPanelOpened = !IsPanelOpened;
+
+    protected override void OnControlUnloaded() => ViewModel?.ClearCommand.Execute(default);
+
+    private static void OnPanelChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+    {
+        if (args.NewValue is false)
+        {
+            ((AIOverlayPanel)sender).ViewModel?.ClearCommand.Execute(default);
+        }
+    }
 }

@@ -146,6 +146,12 @@ public sealed partial class VideoItemViewModel : ViewModelBase<VideoInformation>
     }
 
     [RelayCommand]
+    private void Listen()
+    {
+        this.Get<AppViewModel>().OpenPlayerCommand.Execute(new MediaSnapshot(Data) { StartListening = true });
+    }
+
+    [RelayCommand]
     private void PlayInPrivate()
     {
         if (_playAction is not null)

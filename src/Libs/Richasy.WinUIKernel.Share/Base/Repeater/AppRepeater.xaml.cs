@@ -113,6 +113,12 @@ public sealed partial class AppRepeater : UserControl
     /// </summary>
     public AppRepeater() => InitializeComponent();
 
+    /// <summary>
+    /// 获取指定位置的容器，必要时让布局生成尚未显示的虚拟化条目.
+    /// </summary>
+    public UIElement? GetOrCreateElement(int index)
+        => index >= 0 && index < Repeater.ItemsSourceView?.Count ? Repeater.GetOrCreateElement(index) : null;
+
     private static void OnItemsSourceChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var list = (AppRepeater)d;
