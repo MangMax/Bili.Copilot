@@ -351,35 +351,10 @@
             controls:PageTransition.Kind="Tab"
             Style="{StaticResource PageScrollViewStyle}"
             Visibility="Collapsed">
-            <StackPanel Margin="0,12">
-                <StackPanel.ChildrenTransitions>
-                    <RepositionThemeTransition IsStaggeringEnabled="False" />
-                </StackPanel.ChildrenTransitions>
-                <InfoBar
-                    Title="{ext:Locale Name=AISettingHeaderTitle}"
-                    Margin="0,0,0,8"
-                    HorizontalAlignment="Stretch"
-                    IsClosable="False"
-                    IsOpen="True"
-                    Message="{ext:Locale Name=AISettingHeaderDescription}"
-                    Severity="Informational">
-                    <InfoBar.IconSource>
-                        <FontIconSource FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconSparkle}" />
-                    </InfoBar.IconSource>
-                    <InfoBar.ActionButton>
-                        <HyperlinkButton
-                            AutomationProperties.AutomationId="SettingsAISeeDetail"
-                            Content="{ext:Locale Name=SeeDetail}"
-                            NavigateUri="https://agent.richasy.net/chat-config" />
-                    </InfoBar.ActionButton>
-                </InfoBar>
-                <settings:AIResponseSettingControl Margin="0,0,0,4" />
-                <settings:PromptTemplateSettingControl Margin="0,0,0,4" />
-                <StackPanel x:Name="AIPanel" Spacing="4">
-                    <StackPanel.ChildrenTransitions>
-                        <RepositionThemeTransition IsStaggeringEnabled="False" />
-                    </StackPanel.ChildrenTransitions>
-                </StackPanel>
+            <StackPanel x:Name="AIPanel" Margin="0,12" Spacing="4">
+                <settings:ModelServiceSettingControl x:Name="ModelServices" Margin="0,0,0,8" />
+                <settings:AIResponseSettingControl />
+                <settings:PromptTemplateSettingControl />
             </StackPanel>
         </ScrollView>
     </Grid>

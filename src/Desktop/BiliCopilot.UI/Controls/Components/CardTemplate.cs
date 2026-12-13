@@ -24,6 +24,18 @@ internal static class CardTemplate
         }
     }
 
+    internal static MenuFlyoutItem ListenItem(string command)
+    {
+        var item = new MenuFlyoutItem
+        {
+            Text = ResourceToolkit.GetLocalizedString(StringNames.ListeningMode),
+            Icon = new FontIcon { FontFamily = IconGlyph.FontFamily, Glyph = IconGlyph.MusicNote2 },
+            Tag = command,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(item, "ListenFromVideoCard");
+        return item;
+    }
+
     internal static MenuFlyoutItem MenuItem(StringNames label, string glyph, string command)
         => new()
         {

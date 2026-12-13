@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentDialog
+    x:Class="BiliCopilot.UI.Controls.Settings.ModelConnectionDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ext="using:BiliCopilot.UI.Extensions"
+    Title="{ext:Locale Name=ModelSettingsAdd}"
+    AutomationProperties.AutomationId="ModelConnectionDialog"
+    CloseButtonText="{ext:Locale Name=Cancel}"
+    DefaultButton="Primary"
+    Opened="OnOpened"
+    Closing="OnClosing"
+    PrimaryButtonClick="OnTestClick"
+    PrimaryButtonText="{ext:Locale Name=ModelSettingsTest}"
+    SecondaryButtonClick="OnSaveClick"
+    SecondaryButtonText="{ext:Locale Name=ModelSettingsSave}"
+    Style="{StaticResource DefaultContentDialogStyle}">
+
+    <StackPanel MaxWidth="448" Spacing="16">
+        <StackPanel Spacing="8">
+            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{ext:Locale Name=ModelSettingsFormat}" />
+            <Border Padding="12,6" Background="{ThemeResource ControlAltFillColorSecondaryBrush}" CornerRadius="7"
+                    BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                <RadioButtons x:Name="FormatPicker" MaxColumns="3" HorizontalAlignment="Center"
+                              AutomationProperties.AutomationId="ModelConnectionFormat"
+                              AutomationProperties.Name="{ext:Locale Name=ModelSettingsFormat}" SelectionChanged="OnFormatChanged">
+                    <RadioButton AutomationProperties.AutomationId="ModelFormatOpenAI" Content="OpenAI" />
+                    <RadioButton AutomationProperties.AutomationId="ModelFormatAnthropic" Content="Anthropic" />
+                    <RadioButton AutomationProperties.AutomationId="ModelFormatGemini" Content="Gemini" />
+                </RadioButtons>
+            </Border>
+        </StackPanel>
+
+        <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="12">
+            <ComboBox x:Name="Protocol" MinWidth="0" HorizontalAlignment="Stretch"
+                      AutomationProperties.AutomationId="ModelConnectionProtocol"
+                      Header="{ext:Locale Name=ModelSettingsProvider}" SelectionChanged="OnProtocolChanged" />
+            <TextBox x:Name="DisplayName" Grid.Column="1" MinWidth="0" AutomationProperties.AutomationId="ModelConnectionName"
+                     Header="{ext:Locale Name=Name}" MaxLength="80" />
+            <StackPanel Grid.Column="2" VerticalAlignment="Bottom" Spacing="8">
+                <TextBlock Text="{ext:Locale Name=ModelSettingsIcon}" />
+                <ToggleButton x:Name="IconPicker" Padding="6,3" Click="OnIconPickerClick"
+                              AutomationProperties.AutomationId="ModelConnectionIcon"
+                              AutomationProperties.Name="{ext:Locale Name=ModelSettingsIconChange}"
+                              ToolTipService.ToolTip="{ext:Locale Name=ModelSettingsIconChange}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Grid Width="22" Height="22">
+                            <TextBlock x:Name="IconInitial" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <Border x:Name="IconPlate" CornerRadius="5" Padding="2" Visibility="Collapsed"
+                                    Background="{ThemeResource SystemControlBackgroundChromeWhiteBrush}">
+                                <Image x:Name="IconPreview" Stretch="Uniform" />
+                            </Border>
+                        </Grid>
+                        <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconEdit}" FontSize="14" />
+                    </StackPanel>
+                </ToggleButton>
+            </StackPanel>
+        </Grid>
+        <StackPanel x:Name="IconEditor" Padding="12" Spacing="8" CornerRadius="7" Visibility="Collapsed"
+                    Background="{ThemeResource ControlAltFillColorSecondaryBrush}" BorderThickness="1"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" PreviewKeyDown="OnIconEditorKeyDown">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+                <Button x:Name="ChooseIcon" Click="OnChooseIcon" AutomationProperties.AutomationId="ModelConnectionIconFile"
+                        AutomationProperties.Name="{ext:Locale Name=ModelSettingsIconLocal}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconFolderOpen}" FontSize="15" />
+                        <TextBlock Text="{ext:Locale Name=ModelSettingsIconLocal}" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="ResetIcon" Grid.Column="1" Click="OnResetIcon" Style="{StaticResource SubtleButtonStyle}"
+                        AutomationProperties.AutomationId="ModelConnectionIconReset"
+                        AutomationProperties.Name="{ext:Locale Name=ModelSettingsIconReset}" Content="{ext:Locale Name=RestoreDefault}" />
+                <ProgressRing x:Name="IconProgress" Grid.Column="2" Width="18" Height="18" IsActive="False"
+                              AutomationProperties.Name="{ext:Locale Name=ModelSettingsIconLoading}" />
+                <Button Grid.Column="3" Padding="8" Click="OnCloseIconEditor" Style="{StaticResource SubtleButtonStyle}"
+                        AutomationProperties.AutomationId="ModelConnectionIconClose"
+                        AutomationProperties.Name="{ext:Locale Name=ModelSettingsIconClose}"
+                        ToolTipService.ToolTip="{ext:Locale Name=ModelSettingsIconClose}">
+                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconDismiss}" FontSize="14" />
+                </Button>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                <TextBlock VerticalAlignment="Center" Text="{ext:Locale Name=ModelSettingsIconUrl}" />
+                <TextBox x:Name="IconUrl" Grid.Column="1" MinWidth="0" IsSpellCheckEnabled="False" PlaceholderText="https://example.com/logo.png"
+                         AutomationProperties.AutomationId="ModelConnectionIconUrl" AutomationProperties.Name="{ext:Locale Name=ModelSettingsIconUrl}" />
+                <Button x:Name="UseImage" Grid.Column="2" Click="OnUseImage" AutomationProperties.AutomationId="ModelConnectionIconUse"
+                        Content="{ext:Locale Name=ModelSettingsIconUse}" />
+                <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="{ext:Locale Name=ModelSettingsIconWebsite}" />
+                <TextBox x:Name="IconWebsite" Grid.Row="1" Grid.Column="1" MinWidth="0" IsSpellCheckEnabled="False" PlaceholderText="https://example.com"
+                         AutomationProperties.AutomationId="ModelConnectionIconWebsite" AutomationProperties.Name="{ext:Locale Name=ModelSettingsIconWebsite}" />
+                <Button x:Name="FetchIcon" Grid.Row="1" Grid.Column="2" Click="OnFetchIcon" AutomationProperties.AutomationId="ModelConnectionIconFetch"
+                        AutomationProperties.Name="{ext:Locale Name=ModelSettingsIconFetchLabel}" Content="{ext:Locale Name=ModelSettingsIconFetch}" />
+            </Grid>
+            <TextBlock x:Name="IconError" AutomationProperties.AutomationId="ModelConnectionIconError"
+                       AutomationProperties.LiveSetting="Polite" Style="{StaticResource CaptionTextBlockStyle}"
+                       TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="Collapsed" />
+        </StackPanel>
+        <TextBox x:Name="Endpoint" AutomationProperties.AutomationId="ModelConnectionEndpoint"
+                 Header="{ext:Locale Name=ModelSettingsEndpoint}" IsSpellCheckEnabled="False"
+                 PlaceholderText="{ext:Locale Name=EndpointPlaceholder}" TextWrapping="Wrap" />
+        <PasswordBox x:Name="KeyBox" AutomationProperties.AutomationId="ModelConnectionKey"
+                     Header="{ext:Locale Name=AccessKey}" PasswordRevealMode="Hidden" />
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+            <FontIcon Glyph="{StaticResource IconLockClosed}" FontFamily="{StaticResource BiliIconsFontFamily}"
+                      Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="15" VerticalAlignment="Top" />
+            <TextBlock x:Name="Hint" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       Text="{ext:Locale Name=ModelSettingsNewHint}" TextWrapping="Wrap" />
+        </Grid>
+        <ProgressBar x:Name="Progress" Visibility="Collapsed" />
+        <TextBlock x:Name="Message" AutomationProperties.AutomationId="ModelConnectionStatus"
+                   AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Visibility="Collapsed" />
+    </StackPanel>
+</ContentDialog>

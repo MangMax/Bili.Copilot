@@ -99,6 +99,9 @@ public sealed class MediaSnapshot
     /// </summary>
     public int? PreferQuality { get; set; }
 
+    /// <summary>从卡片直接请求独立音轨。</summary>
+    public bool StartListening { get; init; }
+
     /// <summary>
     /// 偏好的起始位置（秒）.
     /// </summary>

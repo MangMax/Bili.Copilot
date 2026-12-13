@@ -32,6 +32,8 @@ public sealed partial class PlayerViewModel
     /// </summary>
     partial void CancelNetworkFailover();
 
+    partial void ResetVideoTasks();
+
     /// <summary>
     /// 让视图模型立即失效：关闭、释放与初始化失败回滚都从这里开始。
     /// 只做幂等的状态失效，重复调用安全。
@@ -40,6 +42,7 @@ public sealed partial class PlayerViewModel
     {
         // 先拒绝迟到回调，再取消弹幕加载；之后的回调都会被 CapturePlaybackValidity 拦下。
         _isDanmakuClosed = true;
+        ResetVideoTasks();
         CancelPlaybackRefresh();
         CancelNetworkFailover();
         StopLiveRecoveryMonitor();

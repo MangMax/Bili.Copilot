@@ -138,7 +138,7 @@ public sealed partial class PlayerOverlay
         {
             AddElement(ExtraPanelContent);
         }
-        else if (!ViewModel.IsControlsVisible)
+        else if (HeaderOverlay.Visibility == Visibility.Collapsed)
         {
             // Let moving into the hidden header reveal controls, but never pass
             // native caption-button input through to the XAML island.

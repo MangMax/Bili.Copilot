@@ -5,7 +5,6 @@ using BiliCopilot.UI.Models.Constants;
 using BiliCopilot.UI.Resolvers;
 using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Core;
-using BiliCopilot.UI.ViewModels.View;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
@@ -152,7 +151,6 @@ public sealed partial class MainWindow : WindowBase, ITipWindow
                 // Even a synchronous save must let the canceled native close event return first.
                 await Task.Yield();
                 SaveCurrentWindowStats();
-                await this.Get<SettingsPageViewModel>().CheckSaveServicesAsync();
             }, async () =>
             {
                 // CloseAsync includes an already running native-close cleanup.

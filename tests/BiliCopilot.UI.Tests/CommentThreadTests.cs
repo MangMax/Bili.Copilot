@@ -217,6 +217,35 @@ public sealed class CommentThreadTests : IDisposable
     }
 
     [Fact]
+    public async Task FirstPageCanBeFoldedAndReopenedWhileLoadingWithoutAnotherRequest()
+    {
+        var thread = (await LoadAsync()).TopItem!;
+        thread.Data.ChildCount = 1;
+        var page = new TaskCompletionSource<CommentView>();
+        _service.Pages.Enqueue(page.Task);
+        var toggle = thread.ToggleRepliesCommand;
+        var loading = toggle.ExecuteAsync(null);
+        Assert.True(thread.IsExpanded);
+        Assert.True(thread.IsLoading);
+        Assert.True(toggle.CanExecute(null));
+        await toggle.ExecuteAsync(null);
+        Assert.False(thread.IsExpanded);
+        await toggle.ExecuteAsync(null);
+        Assert.True(thread.IsExpanded);
+        await toggle.ExecuteAsync(null);
+
+        page.SetResult(await Page(Reply("2")));
+        await loading;
+        Assert.False(thread.IsExpanded);
+        Assert.False(thread.IsLoading);
+        var reply = Assert.Single(thread.InlineReplies);
+        await toggle.ExecuteAsync(null);
+        Assert.True(thread.IsExpanded);
+        Assert.Same(reply, Assert.Single(thread.InlineReplies));
+        Assert.Equal([0L], _service.Offsets);
+    }
+
+    [Fact]
     public async Task FailedPageWaitsForExplicitRetryAndRejectsOverlappingLoads()
     {
         var thread = (await LoadAsync(Reply("2"))).TopItem!;

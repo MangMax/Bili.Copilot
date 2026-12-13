@@ -137,6 +137,10 @@
                     Text="{x:Bind ViewModel.ReplyBody, Mode=OneWay}" />
             </Grid>
             <Grid Grid.Row="2" Margin="-6,0,0,0" ColumnSpacing="4">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
@@ -147,16 +151,19 @@
                     x:Name="ReplyButton"
                     Grid.Column="1"
                     AutomationProperties.AutomationId="ReplyButton"
+                    AutomationProperties.Name="{ext:Locale Name=ReplyAction}"
                     MinHeight="32"
-                    MinWidth="44"
-                    Padding="6,2"
+                    MinWidth="32"
+                    Padding="6"
                     Command="{x:Bind ViewModel.MarkReplyTargetCommand, Mode=OneWay}"
-                    Content="{ext:Locale Name=ReplyAction}"
-                    FontSize="{StaticResource ControlContentThemeFontSize}"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Style="{StaticResource SubtleButtonStyle}"
-                    Visibility="{x:Bind IsReplyEnabled, Mode=OneWay}" />
+                    ToolTipService.ToolTip="{ext:Locale Name=ReplyAction}"
+                    Visibility="{x:Bind IsReplyEnabled, Mode=OneWay}">
+                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="14" Glyph="{StaticResource IconComment}" />
+                </Button>
                 <ContentPresenter
+                    x:Name="ThreadActionHost"
                     Grid.Column="2"
                     HorizontalAlignment="Left"
                     Content="{x:Bind ThreadAction, Mode=OneWay}" />

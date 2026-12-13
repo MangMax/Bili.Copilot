@@ -126,10 +126,6 @@ public sealed class SettingsNavigationPolicyTests
         Assert.True(SettingsNavigationPolicy.ShouldInitializeAIServicesOnEnter(SettingsSection.AIService));
         Assert.False(SettingsNavigationPolicy.ShouldInitializeAIServicesOnEnter(SettingsSection.Playback));
 
-        Assert.True(SettingsNavigationPolicy.ShouldSaveAIServicesOnLeave(SettingsSection.AIService, SettingsSection.Root));
-        Assert.False(SettingsNavigationPolicy.ShouldSaveAIServicesOnLeave(SettingsSection.AIService, SettingsSection.AIService));
-        Assert.False(SettingsNavigationPolicy.ShouldSaveAIServicesOnLeave(SettingsSection.Playback, SettingsSection.Root));
-
         Assert.True(SettingsNavigationPolicy.ShouldRefreshCacheSizeOnEnter(SettingsSection.StorageAndDownload));
         Assert.False(SettingsNavigationPolicy.ShouldRefreshCacheSizeOnEnter(SettingsSection.Root));
     }

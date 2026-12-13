@@ -4,6 +4,9 @@ namespace BiliCopilot.UI.ViewModels.Core;
 
 public sealed partial class PlayerViewModel
 {
+    internal static bool ShouldRestoreHeldSpeed(bool isHolding, double previousRate, double currentRate)
+        => isHolding && previousRate is >= 0.01 and <= 100 && Math.Abs(previousRate - currentRate) > 0.01;
+
     internal Func<bool> CapturePlaybackValidity()
     {
         var player = Player;

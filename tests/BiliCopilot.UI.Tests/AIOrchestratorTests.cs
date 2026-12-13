@@ -272,8 +272,8 @@ public class AIOrchestratorTests
     [Fact]
     public async Task RunAsync_ConfigSwitchedMidRequest_KeepsSnapshotCapturedAtStart()
     {
-        var initial = new AIChatConfigSnapshot("OpenAI", "gpt-start", new object(), useStreaming: false);
-        var switched = new AIChatConfigSnapshot("DeepSeek", "deepseek-chat", new object(), useStreaming: true);
+        var initial = FakeSnapshotReader.Create("OpenAI", "gpt-start", useStreaming: false);
+        var switched = FakeSnapshotReader.Create("DeepSeek", "deepseek-chat", useStreaming: true);
         var reader = new FakeSnapshotReader(initial);
         var client = new FakeChatModelClient((_, _, _, _) =>
         {
@@ -434,10 +434,10 @@ public class AIOrchestratorTests
     }
 
     private static AIChatConfigSnapshot NonStreamingSnapshot()
-        => new("OpenAI", "gpt-test", new object(), useStreaming: false);
+        => FakeSnapshotReader.Create("OpenAI", "gpt-test", useStreaming: false);
 
     private static AIChatConfigSnapshot StreamingSnapshot()
-        => new("OpenAI", "gpt-test", new object(), useStreaming: true);
+        => FakeSnapshotReader.Create("OpenAI", "gpt-test", useStreaming: true);
 
     private static AIConversationRequest VideoRequest(
         AIPromptKind kind,

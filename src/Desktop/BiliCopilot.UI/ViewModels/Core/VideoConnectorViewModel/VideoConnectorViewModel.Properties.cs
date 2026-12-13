@@ -127,7 +127,36 @@ public sealed partial class VideoConnectorViewModel
     [ObservableProperty]
     public partial IPlayerSectionDetailViewModel? SelectedSection { get; set; }
 
+    internal int ListeningPartDuration => _part?.Duration ?? 0;
+
+    internal bool HasMultipleParts => _view?.Parts?.Count > 1;
+
+    internal string? ListeningPartTitle
+    {
+        get
+        {
+            if (_view?.Parts?.Count is not > 1 || _part is not { } part)
+            {
+                return null;
+            }
+
+            var name = part.Identifier.Title?.Trim();
+            return string.IsNullOrEmpty(name) || string.Equals(name, _view.Information.Identifier.Title?.Trim(), StringComparison.Ordinal)
+                ? $"P{part.Index}"
+                : $"P{part.Index} {name}";
+        }
+    }
+
+    // PropertiesUpdated precedes InitializeView, so UpName may still belong to the last video.
+    internal string? ListeningAuthor => _view?.Information.Publisher?.User.Name;
+
+    public IPlayerSectionDetailViewModel? ListeningQueue =>
+        Sections?.FirstOrDefault(p => p is VideoPlayerPartSectionDetailViewModel)
+        ?? Sections?.FirstOrDefault(p => p is VideoPlayerPlaylistSectionDetailViewModel)
+        ?? Sections?.FirstOrDefault(p => p is VideoPlayerSeasonSectionDetailViewModel);
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ListeningQueue))]
     public partial List<IPlayerSectionDetailViewModel>? Sections { get; set; }
 
     [ObservableProperty]

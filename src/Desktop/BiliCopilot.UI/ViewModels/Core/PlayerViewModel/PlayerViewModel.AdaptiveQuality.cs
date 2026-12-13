@@ -101,7 +101,7 @@ public sealed partial class PlayerViewModel
     /// </summary>
     private void ObserveAdaptiveQuality(TimeSpan now, NetworkSample sample, PlaybackCacheSample cache, CdnFailoverDecision nodeDecision)
     {
-        if (!CanMonitorNetwork || _sourceResolver is not IAdaptiveQualityResolver adaptive
+        if (IsAudioOnly || !CanMonitorNetwork || _sourceResolver is not IAdaptiveQualityResolver adaptive
             || _sourceResolver is not MediaSourceResolverBase resolver
             || resolver.CurrentStreams is not { Video: not null } streams
             || Player is not { } player || Session.IsClosing || Session.IsReleased)

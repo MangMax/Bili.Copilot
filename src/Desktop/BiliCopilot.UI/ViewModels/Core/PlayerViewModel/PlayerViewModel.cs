@@ -57,7 +57,10 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
     /// </summary>
     public Task CloseAsync() => Session.CloseAsync(PrepareCloseAsync);
 
-    internal Task CloseForAccountSwitchAsync() => Session.CloseAsync(async () =>
+    internal bool IsSessionEnding => Session.IsClosing || Session.IsReleased;
+
+    // Replacement and account changes must not restore or close the main window.
+    internal Task CloseSilentlyAsync() => Session.CloseAsync(async () =>
     {
         InvalidateForRelease();
         if (Window?.IsClosed == false)
@@ -329,6 +332,7 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
 
     private async Task InitializeCoreAsync(MediaSnapshot snapshot, bool keepMinimized)
     {
+        ResetVideoTasks();
         _mediaDisplaySource?.Suspend();
         // 媒体切换排空 mpv 弹幕渲染器：旧文件的次字幕轨必须在 loadfile 前移除，
         // 新文件加载完成后由 MpvDanmakuHostReady 重新放行重建.
@@ -343,6 +347,16 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
         _danmakuPlaybackVersion++;
         _danmakuLoadSession?.Cancel();
         _snapshot = snapshot;
+        if (snapshot.StartListening)
+        {
+            IsAudioOnly = true;
+        }
+        else if (snapshot.Type is not (BiliMediaType.Video or BiliMediaType.Pgc))
+        {
+            IsAudioOnly = false;
+            IsListeningCollapsed = false;
+        }
+
         if (snapshot.Type == BiliMediaType.Downloaded)
         {
             _continuePosition = snapshot.StartPosition;
@@ -439,6 +453,7 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
                     var resolver = this.Get<VideoMediaSourceResolver>();
                     var connector = Connector as VideoConnectorViewModel;
                     resolver.Initialize(_snapshot, connector._part);
+                    resolver.IsAudioOnly = IsAudioOnly;
                     _sourceResolver = resolver;
                     await resolver.LoadMediaInfoAsync();
                     if (Window.IsClosed || Session.IsClosing || Session.IsReleased)
@@ -461,6 +476,7 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
                     var resolver = this.Get<PgcMediaSourceResolver>();
                     var connector = Connector as PgcConnectorViewModel;
                     resolver.Initialize(_snapshot, connector._episode);
+                    resolver.IsAudioOnly = IsAudioOnly;
                     _sourceResolver = resolver;
 
                     // 先在界面上拿到判定结果：播放器内核会把取源异常吞成一条日志，
@@ -519,6 +535,19 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
                 break;
             default:
                 break;
+        }
+
+        OnPropertyChanged(nameof(CanListen));
+        if (IsAudioOnly && !CanListen)
+        {
+            IsAudioOnly = false;
+            if (IsListeningCollapsed)
+            {
+                await BiliCopilot.UI.Controls.Core.ListeningSession.ShowPlayerAsync(this);
+            }
+
+            Window.ShowTip(ResourceToolkit.GetLocalizedString(StringNames.ListeningAudioUnavailable), InfoType.Warning);
+            UpdateSystemMediaMetadata();
         }
 
         if (LiveCapabilities.RunsSponsorBlock && !IsVideoPreview)
@@ -775,7 +804,7 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
 
         var playerWindow = window.GetWindow();
         var isMinimized = playerWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
-        if (!(keepMinimized && isMinimized) && (!playerWindow.IsVisible || isFirstLoad || isMinimized)
+        if (!IsListeningCollapsed && !((keepMinimized || IsAudioOnly) && isMinimized) && (!playerWindow.IsVisible || isFirstLoad || isMinimized)
             && window.Show(Player == null && !hideMainWindowOnPlay))
         {
             mainWindowToHide?.Hide();
@@ -881,7 +910,14 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
     }
 
     partial void OnIsControlsVisibleChanged(bool value)
-        => Window?.SetCaptionButtonVisibility(value);
+        => Window?.SetCaptionButtonVisibility(value || IsAudioOnly);
+
+    partial void OnIsAudioOnlyChanged(bool value)
+    {
+        Window?.SetCaptionButtonVisibility(value || IsControlsVisible);
+        if (Connector is VideoConnectorViewModel { Sections.Count: > 0, HasMultipleParts: true })
+            UpdatePlaylistNavigation();
+    }
 
     partial void OnIsControlsVisibleChanged(bool oldValue, bool newValue)
     {

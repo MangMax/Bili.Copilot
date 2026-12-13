@@ -87,6 +87,11 @@ internal static class NavigationPageFactory
                 return new FollowsPage();
             }
 
+            if (pageType == typeof(ListeningWorkspacePage))
+            {
+                return new ListeningWorkspacePage();
+            }
+
             if (pageType == typeof(HistoryPage))
             {
                 return new HistoryPage();

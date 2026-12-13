@@ -338,6 +338,7 @@ public sealed partial class OverlayTransportControls : PlayerControlBase
             OverflowSidebarButton.Text = text;
         }
 
+        ListeningAction.Visibility = states.ShowsOverflow ? Visibility.Collapsed : Visibility.Visible;
         OverflowButton.Visibility = states.ShowsOverflow ? Visibility.Visible : Visibility.Collapsed;
         // Constrain content, not merely popup placement. The visual state owns
         // preferred dimensions and orientation; these limits only reflect the viewport.

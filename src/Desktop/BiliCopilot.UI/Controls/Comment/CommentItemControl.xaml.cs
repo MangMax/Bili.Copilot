@@ -53,6 +53,11 @@ public sealed partial class CommentItemControl : CommentItemControlBase
         Grid.SetColumnSpan(IdentityPanel, compact ? 2 : 1);
         Grid.SetColumn(PublishTimeBlock, compact ? 0 : 1);
         Grid.SetRow(PublishTimeBlock, compact ? 1 : 0);
+
+        var wrapActions = e.NewSize.Width < 180;
+        Grid.SetRow(ThreadActionHost, wrapActions ? 1 : 0);
+        Grid.SetColumn(ThreadActionHost, wrapActions ? 0 : 2);
+        Grid.SetColumnSpan(ThreadActionHost, wrapActions ? 3 : 1);
     }
 
     /// <summary>

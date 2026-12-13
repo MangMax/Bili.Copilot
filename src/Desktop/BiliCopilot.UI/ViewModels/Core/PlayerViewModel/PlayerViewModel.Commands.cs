@@ -30,7 +30,7 @@ public sealed partial class PlayerViewModel
             if (IsSessionCurrent())
             {
                 UseIntegrationOperation = false;
-                Close();
+                CloseOrCollapse();
             }
         });
     }
@@ -362,12 +362,15 @@ public sealed partial class PlayerViewModel
             return;
         }
 
+        await EndSpeedHoldAsync();
+    }
+
+    private Task<bool> EndSpeedHoldAsync()
+    {
+        var restore = ShouldRestoreHeldSpeed(IsHoldingSpeedChanging, _lastSpeed, Player.PlaybackRate);
         IsHoldingSpeedChanging = false;
-        _tripleTimer!.Stop();
-        if (Math.Abs(_lastSpeed - Player.PlaybackRate) > 0.01)
-        {
-            await ChangeSpeedAsync(_lastSpeed);
-        }
+        _tripleTimer?.Stop();
+        return restore ? ChangeSpeedAsync(_lastSpeed) : Task.FromResult(true);
     }
 
     [RelayCommand]

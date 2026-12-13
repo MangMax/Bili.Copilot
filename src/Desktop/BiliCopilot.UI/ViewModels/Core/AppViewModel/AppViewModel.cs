@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
 using Richasy.WinUIKernel.Share.Base;
 using Richasy.WinUIKernel.Share.ViewModels;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Windows.Storage;
@@ -44,14 +45,88 @@ public sealed partial class AppViewModel : ViewModelBase
             player =>
             {
                 Players.Add(player);
+                player.PropertyChanged += OnListeningPlayerChanged;
                 NotifyPlaybackActivityChanged();
             },
             player =>
             {
+                var removed = _listeners.Remove(AccountSession.Find(player), player);
+                player.PropertyChanged -= OnListeningPlayerChanged;
                 Players.Remove(player);
+                if (removed)
+                {
+                    ListeningSessionChanged?.Invoke(this, EventArgs.Empty);
+                }
                 _ = GlobalDependencies.Accounts.CollectRetiredAsync(AccountSession.Find(player));
                 NotifyPlaybackActivityChanged();
             });
+    }
+
+    private readonly ListeningOwners<PlayerViewModel> _listeners = new();
+
+    internal event EventHandler? ListeningSessionChanged;
+
+    internal PlayerViewModel? FindListeningPlayer(AccountSession? account)
+        => _listeners.Find(account) is { IsAudioOnly: true, IsSessionEnding: false, Connector: VideoConnectorViewModel or PgcConnectorViewModel } player
+            ? player : null;
+
+    internal bool OwnsListeningSession(PlayerViewModel player)
+        => !player.IsSessionEnding && ReferenceEquals(_listeners.Find(AccountSession.Find(player)), player);
+
+    internal void EndListening(PlayerViewModel player)
+    {
+        if (!_listeners.Remove(AccountSession.Find(player), player))
+        {
+            return;
+        }
+
+        ListeningSessionChanged?.Invoke(this, EventArgs.Empty);
+        player.UseIntegrationOperation = false;
+        player.Close();
+    }
+
+    private void OnListeningPlayerChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is not PlayerViewModel player)
+        {
+            return;
+        }
+
+        if (e.PropertyName == nameof(PlayerViewModel.IsAudioOnly))
+        {
+            var account = AccountSession.Find(player);
+            if (player.IsAudioOnly && !player.IsSessionEnding)
+            {
+                var previous = _listeners.Replace(account, player);
+                if (previous is { IsAudioOnly: true, IsSessionEnding: false })
+                {
+                    _ = RetireListenerAsync(previous);
+                }
+            }
+            else if (!_listeners.Remove(account, player))
+            {
+                return;
+            }
+
+            ListeningSessionChanged?.Invoke(this, EventArgs.Empty);
+        }
+        else if (e.PropertyName is nameof(PlayerViewModel.IsListeningCollapsed) or nameof(PlayerViewModel.Connector)
+            && OwnsListeningSession(player))
+        {
+            ListeningSessionChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private async Task RetireListenerAsync(PlayerViewModel player)
+    {
+        try
+        {
+            await player.CloseSilentlyAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "释放上一收听会话失败");
+        }
     }
 
     public bool IsMainWindowVisible()

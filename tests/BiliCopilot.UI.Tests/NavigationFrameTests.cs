@@ -22,6 +22,7 @@ public sealed class NavigationFrameTests
     [InlineData(typeof(FansPage))]
     [InlineData(typeof(FavoritesPage))]
     [InlineData(typeof(FollowsPage))]
+    [InlineData(typeof(ListeningWorkspacePage))]
     [InlineData(typeof(HistoryPage))]
     [InlineData(typeof(SearchPage))]
     [InlineData(typeof(UserSpacePage))]

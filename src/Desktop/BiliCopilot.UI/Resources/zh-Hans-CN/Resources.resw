@@ -1144,6 +1144,8 @@
   <data name="BackToComments" xml:space="preserve"><value>返回评论列表</value></data>
   <data name="RetryLoadReplies" xml:space="preserve"><value>重试加载回复</value></data>
   <data name="LoadMoreReplies" xml:space="preserve"><value>加载更多回复</value></data>
+  <data name="MoreRepliesShort" xml:space="preserve"><value>更多</value></data>
+  <data name="ExpandReplies" xml:space="preserve"><value>展开回复</value></data>
   <data name="CollapseReplies" xml:space="preserve"><value>收起回复</value></data>
   <data name="MoreReplyDisplay" xml:space="preserve">
     <value>{0} 条回复</value>
@@ -2595,9 +2597,6 @@
   <data name="ModifyCustomModel" xml:space="preserve">
     <value>修改自定义模型</value>
   </data>
-  <data name="ChatModelsSettings" xml:space="preserve">
-    <value>对话模型设置</value>
-  </data>
   <data name="ModelId" xml:space="preserve">
     <value>模型 ID</value>
   </data>
@@ -2730,12 +2729,6 @@
   <data name="SparkDeskSecretDescription" xml:space="preserve">
     <value>在讯飞开放平台中注册应用并获取 Secret</value>
   </data>
-  <data name="NoAIService" xml:space="preserve">
-    <value>没有可用的 AI 服务</value>
-  </data>
-  <data name="NoAIServiceDescription" xml:space="preserve">
-    <value>请在设置页面配置所需的 AI 服务</value>
-  </data>
   <data name="NoAIModel" xml:space="preserve">
     <value>没有可用的模型</value>
   </data>
@@ -2785,7 +2778,7 @@
     <value>生成中...</value>
   </data>
   <data name="AskQuestionAboutContext" xml:space="preserve">
-    <value>询问有关上下文的问题</value>
+    <value>输入你的问题</value>
   </data>
   <data name="AlreadyPinned" xml:space="preserve">
     <value>该条目已经固定过，请在固定列表中查看</value>
@@ -2837,12 +2830,6 @@
   </data>
   <data name="NoLoop" xml:space="preserve">
     <value>不循环</value>
-  </data>
-  <data name="AISettingHeaderTitle" xml:space="preserve">
-    <value>AI 如何配置？</value>
-  </data>
-  <data name="AISettingHeaderDescription" xml:space="preserve">
-    <value>哔哩助理和小幻助理采用同样的 AI 配置，请点击右侧按钮查看说明文档</value>
   </data>
   <data name="PlayerTypeDescription" xml:space="preserve">
     <value>如果其它类型闪退严重，请使用网页播放器</value>
@@ -4089,4 +4076,264 @@
   <data name="DownloadEpisodeCountWithSize" xml:space="preserve"><value>{0} 集 · {1}</value></data>
   <data name="DownloadCompletedTip" xml:space="preserve"><value>「{0}」下载完成</value></data>
   <data name="DownloadFailedTip" xml:space="preserve"><value>「{0}」下载失败</value></data>
+  <data name="ListeningMode" xml:space="preserve"><value>听视频</value></data>
+  <data name="ListeningActive" xml:space="preserve"><value>收听中</value></data>
+  <data name="ListeningWorkspace" xml:space="preserve"><value>正在听</value></data>
+  <data name="ListeningOpenWorkspace" xml:space="preserve"><value>打开播放队列</value></data>
+  <data name="ListeningBack" xml:space="preserve"><value>返回浏览</value></data>
+  <data name="ListeningQueueTitle" xml:space="preserve"><value>播放队列</value></data>
+  <data name="ListeningProgress" xml:space="preserve"><value>播放进度</value></data>
+  <data name="ListeningPrevious" xml:space="preserve"><value>上一项</value></data>
+  <data name="ListeningNext" xml:space="preserve"><value>下一项</value></data>
+  <data name="ListeningAudioUnavailable" xml:space="preserve"><value>当前内容没有可用的独立音轨。</value></data>
+  <data name="ListeningEmpty" xml:space="preserve"><value>当前没有正在收听的内容。</value></data>
+  <data name="ListeningVideo" xml:space="preserve"><value>切回视频</value></data>
+  <data name="ListeningSwitching" xml:space="preserve"><value>正在切换…</value></data>
+  <data name="ListeningPaused" xml:space="preserve"><value>已暂停</value></data>
+  <data name="ListeningSpeed" xml:space="preserve"><value>播放速度</value></data>
+  <data name="ListeningOpenPlayer" xml:space="preserve"><value>显示播放窗口</value></data>
+  <data name="ListeningReady" xml:space="preserve"><value>在视频播放器中选择“听视频”，即可在这里继续收听。</value></data>
+  <data name="ListeningVolume" xml:space="preserve"><value>音量</value></data>
+  <data name="ListeningBackground" xml:space="preserve"><value>后台收听</value></data>
+  <data name="ListeningBackgroundTip" xml:space="preserve"><value>最小化播放器，回到主窗口继续收听</value></data>
+  <data name="ListeningFromStart" xml:space="preserve"><value>从头播放</value></data>
+  <data name="ListeningCurrent" xml:space="preserve"><value>当前播放</value></data>
+  <data name="ListeningFindPart" xml:space="preserve"><value>搜索分集</value></data>
+  <data name="ListeningNotFound" xml:space="preserve"><value>没有匹配的分集</value></data>
+  <data name="ListeningSources" xml:space="preserve"><value>选择列表</value></data>
+  <data name="ListeningLyricsFollow" xml:space="preserve"><value>回到当前句</value></data>
+  <data name="ListeningLyricsSeek" xml:space="preserve"><value>从 {0} 播放</value></data>
+  <data name="ListeningLyricsBrowse" xml:space="preserve"><value>点击歌词跳转播放</value></data>
+  <data name="ListeningLyricsTab" xml:space="preserve"><value>歌词</value></data>
+  <data name="ListeningFloat" xml:space="preserve"><value>悬浮</value></data>
+  <data name="ListeningCollapse" xml:space="preserve"><value>收起</value></data>
+  <data name="ListeningAlbum" xml:space="preserve"><value>专辑</value></data>
+  <data name="ListeningStage" xml:space="preserve"><value>舞台</value></data>
+  <data name="ListeningReturnVideo" xml:space="preserve"><value>视频</value></data>
+  <data name="ListeningMatch" xml:space="preserve"><value>歌曲匹配</value></data>
+  <data name="ListeningNoLyrics" xml:space="preserve"><value>还没有同步歌词</value></data>
+  <data name="ListeningMatchSource" xml:space="preserve"><value>搜索歌曲或导入 LRC、SRT 文件</value></data>
+  <data name="ListeningClean" xml:space="preserve"><value>纯净模式</value></data>
+  <data name="ListeningMotion" xml:space="preserve"><value>舞台动效</value></data>
+  <data name="ListeningAurora" xml:space="preserve"><value>流光</value></data>
+  <data name="ListeningNight" xml:space="preserve"><value>星夜</value></data>
+  <data name="ListeningStill" xml:space="preserve"><value>静谧</value></data>
+  <data name="ListeningExitClean" xml:space="preserve"><value>退出纯净模式</value></data>
+  <data name="ListeningFloatLyrics" xml:space="preserve"><value>桌面歌词</value></data>
+  <data name="ListeningAmbient" xml:space="preserve"><value>舞台背景</value></data>
+  <data name="ListeningMatchShort" xml:space="preserve"><value>匹配歌词</value></data>
+  <data name="ListeningNow" xml:space="preserve"><value>正在播放</value></data>
+  <data name="ListeningMatchVideo" xml:space="preserve"><value>视频来源</value></data>
+  <data name="ListeningMatchActive" xml:space="preserve"><value>当前匹配</value></data>
+  <data name="ListeningMatchClear" xml:space="preserve"><value>清除匹配</value></data>
+  <data name="ListeningMatchQuery" xml:space="preserve"><value>歌名或歌手</value></data>
+  <data name="ListeningMatchHint" xml:space="preserve"><value>点击搜索后，仅将关键词发送至 LRCLIB。匹配会更新曲目信息和歌词，保留视频原声。</value></data>
+  <data name="ListeningMatchResults" xml:space="preserve"><value>未能确认歌曲或时长，请选择</value></data>
+  <data name="ListeningMatchNone" xml:space="preserve"><value>未找到同步歌词。试试其他歌名，或导入本地文件。</value></data>
+  <data name="ListeningMatchError" xml:space="preserve"><value>无法获取歌词，请稍后重试。</value></data>
+  <data name="ListeningMatchImport" xml:space="preserve"><value>导入本地歌词或字幕</value></data>
+  <data name="ListeningMatchFileError" xml:space="preserve"><value>无法读取时间轴。请选择带时间标记的 LRC 或 SRT 文件，大小不超过 2 MB。</value></data>
+  <data name="ListeningMatchLocal" xml:space="preserve"><value>本地文件</value></data>
+  <data name="ListeningMatchTiming" xml:space="preserve"><value>歌词校准（秒）</value></data>
+  <data name="ListeningMatchTimingHint" xml:space="preserve"><value>正数提前，负数延后，最多 30 秒。</value></data>
+  <data name="ListeningMatchReset" xml:space="preserve"><value>归零</value></data>
+  <data name="ModelSettingsTitle" xml:space="preserve"><value>模型服务</value></data>
+  <data name="ModelSettingsServices" xml:space="preserve"><value>我的服务</value></data>
+  <data name="ModelSettingsAdd" xml:space="preserve"><value>添加服务</value></data>
+  <data name="ModelSettingsEdit" xml:space="preserve"><value>配置服务</value></data>
+  <data name="ModelSettingsConfigure" xml:space="preserve"><value>配置</value></data>
+  <data name="ModelSettingsEmpty" xml:space="preserve"><value>支持 OpenAI、Anthropic 和 Gemini 兼容格式。&#10;为视频总结、章节和对话选择模型。</value></data>
+  <data name="ModelSettingsFormat" xml:space="preserve"><value>兼容格式</value></data>
+  <data name="ModelSettingsProvider" xml:space="preserve"><value>服务预设</value></data>
+  <data name="ModelSettingsOpenAI" xml:space="preserve"><value>OpenAI 兼容</value></data>
+  <data name="ModelSettingsEndpoint" xml:space="preserve"><value>API 根地址</value></data>
+  <data name="ModelSettingsKeySaved" xml:space="preserve"><value>已保存，留空保留原密钥</value></data>
+  <data name="ModelSettingsLocked" xml:space="preserve"><value>如需更换协议或地址，请新建连接并重新输入密钥。</value></data>
+  <data name="ModelSettingsNewHint" xml:space="preserve"><value>测试仅读取模型列表。也可仅保存连接，稍后手动添加模型。</value></data>
+  <data name="ModelSettingsSave" xml:space="preserve"><value>仅保存</value></data>
+  <data name="ModelSettingsTest" xml:space="preserve"><value>测试并保存</value></data>
+  <data name="ModelSettingsReading" xml:space="preserve"><value>正在读取模型目录…</value></data>
+  <data name="ModelSettingsRefresh" xml:space="preserve"><value>刷新模型</value></data>
+  <data name="ModelSettingsReady" xml:space="preserve"><value>已读取 {0} 个模型</value></data>
+  <data name="ModelSettingsUpdated" xml:space="preserve"><value>上次读取于 {0:g}</value></data>
+  <data name="ModelSettingsLocalOnly" xml:space="preserve"><value>尚未读取目录</value></data>
+  <data name="ModelSettingsSaved" xml:space="preserve"><value>已保存连接</value></data>
+  <data name="ModelSettingsError" xml:space="preserve"><value>操作失败，请重试。</value></data>
+  <data name="ModelSettingsRemove" xml:space="preserve"><value>删除连接</value></data>
+  <data name="ModelSettingsRemoveHint" xml:space="preserve"><value>删除“{0}”及其密钥、目录和本地标注？引用此连接的默认模型也会清除。</value></data>
+  <data name="ModelSettingsEnrich" xml:space="preserve"><value>从 Models.dev 补充能力</value></data>
+  <data name="ModelSettingsEnrichHint" xml:space="preserve"><value>下载 Models.dev 公开目录，在本机按服务商和完整模型 ID 匹配。不会发送密钥或模型列表。</value></data>
+  <data name="ModelSettingsEnriched" xml:space="preserve"><value>已核对目录，打开模型详情可查看补充项和差异。</value></data>
+  <data name="ModelSettingsSearch" xml:space="preserve"><value>按名称或 ID 搜索</value></data>
+  <data name="ModelSettingsAllInputs" xml:space="preserve"><value>全部输入</value></data>
+  <data name="ModelSettingsAllOutputs" xml:space="preserve"><value>全部输出</value></data>
+  <data name="ModelSettingsTools" xml:space="preserve"><value>工具</value></data>
+  <data name="ModelSettingsToolsOnly" xml:space="preserve"><value>只看支持工具调用的模型</value></data>
+  <data name="ModelSettingsManual" xml:space="preserve"><value>手动添加</value></data>
+  <data name="ModelSettingsClearFilters" xml:space="preserve"><value>清除筛选</value></data>
+  <data name="ModelSettingsNoMatches" xml:space="preserve"><value>没有符合条件的模型</value></data>
+  <data name="ModelSettingsNoCatalog" xml:space="preserve"><value>当前连接没有模型。可刷新目录或手动添加。</value></data>
+  <data name="ModelSettingsCount" xml:space="preserve"><value>模型 · {0}</value></data>
+  <data name="ModelSettingsContext" xml:space="preserve"><value>上下文</value></data>
+  <data name="ModelSettingsUnknown" xml:space="preserve"><value>未知</value></data>
+  <data name="ModelSettingsSupported" xml:space="preserve"><value>支持</value></data>
+  <data name="ModelSettingsUnsupported" xml:space="preserve"><value>不支持</value></data>
+  <data name="ModelSettingsUnlisted" xml:space="preserve"><value>未列出</value></data>
+  <data name="ModelSettingsText" xml:space="preserve"><value>文本</value></data>
+  <data name="ModelSettingsImage" xml:space="preserve"><value>图片</value></data>
+  <data name="ModelSettingsFile" xml:space="preserve"><value>文件</value></data>
+  <data name="ModelSettingsSpeech" xml:space="preserve"><value>语音合成</value></data>
+  <data name="ModelSettingsTranscription" xml:space="preserve"><value>语音转写</value></data>
+  <data name="ModelSettingsVectors" xml:space="preserve"><value>向量</value></data>
+  <data name="ModelSettingsRerank" xml:space="preserve"><value>重排</value></data>
+  <data name="ModelSettingsReasoning" xml:space="preserve"><value>推理</value></data>
+  <data name="ModelSettingsStructured" xml:space="preserve"><value>结构化输出</value></data>
+  <data name="ModelSettingsFunctions" xml:space="preserve"><value>功能</value></data>
+  <data name="ModelSettingsRole" xml:space="preserve"><value>默认用途</value></data>
+  <data name="ModelSettingsAssign" xml:space="preserve"><value>设为默认</value></data>
+  <data name="ModelSettingsClearDefault" xml:space="preserve"><value>清除默认</value></data>
+  <data name="ModelSettingsNotSet" xml:space="preserve"><value>尚未指定</value></data>
+  <data name="ModelSettingsUnavailable" xml:space="preserve"><value>{0} · 不可用</value></data>
+  <data name="ModelSettingsDetails" xml:space="preserve"><value>模型详情</value></data>
+  <data name="ModelSettingsAnnotate" xml:space="preserve"><value>手动标注</value></data>
+  <data name="ModelSettingsReset" xml:space="preserve"><value>还原声明</value></data>
+  <data name="ModelSettingsRemoveManual" xml:space="preserve"><value>移除手动模型</value></data>
+  <data name="ModelSettingsRemoveManualConfirm" xml:space="preserve"><value>从此连接移除“{0}”？引用它的默认模型也会清除。</value></data>
+  <data name="ModelSettingsAnnotationHint" xml:space="preserve"><value>标注只应用于此连接。保留未知项不会推断模型能力。</value></data>
+  <data name="ModelSettingsSource" xml:space="preserve"><value>服务目录</value></data>
+  <data name="ModelSettingsOriginHint" xml:space="preserve"><value>模型目录仅供筛选，实际使用还需核实接口和账户权限。</value></data>
+  <data name="ModelSettingsConflict" xml:space="preserve"><value>服务与 Models.dev 的声明有差异，列表优先显示服务声明。</value></data>
+  <data name="ModelSettingsNoRole" xml:space="preserve"><value>尚无匹配的用途，可先标注输入和输出能力。</value></data>
+  <data name="ModelSettingsTextRole" xml:space="preserve"><value>文本（总结、章节与对话）</value></data>
+  <data name="ModelSettingsImageRole" xml:space="preserve"><value>生图</value></data>
+  <data name="ModelSettingsVideoRole" xml:space="preserve"><value>视频生成</value></data>
+  <data name="ModelSettingsDefaulted" xml:space="preserve"><value>已将 {0} 设为{1}的默认模型</value></data>
+  <data name="ModelSettingsCaption" xml:space="preserve"><value>{0} → {1}　·　工具 {2}</value></data>
+  <data name="ModelSettingsUnavailableService" xml:space="preserve"><value>本地目录可能已过期，当前仍显示上次读取的结果。</value></data>
+  <data name="ModelSettingsEmptyId" xml:space="preserve"><value>请输入模型 ID。</value></data>
+  <data name="ModelSettingsLoading" xml:space="preserve"><value>正在读取连接…</value></data>
+  <data name="ModelSettingsModelVariants" xml:space="preserve"><value>模型能力</value></data>
+  <data name="ModelSettingsDefaultRoles" xml:space="preserve"><value>默认 · {0}</value></data>
+  <data name="ModelSettingsClearHint" xml:space="preserve"><value>清除“{0}”的默认模型 {1}？</value></data>
+  <data name="ModelSettingsCaution" xml:space="preserve"><value>列表只表示目录和本地标注中的能力。点击模型可查看来源、标注能力或设为默认。</value></data>
+  <data name="ModelSettingsServiceAndModels" xml:space="preserve"><value>服务声明 / Models.dev</value></data>
+  <data name="ModelSettingsSourceLocal" xml:space="preserve"><value>本地标注</value></data>
+  <data name="ModelSettingsToolsLabel" xml:space="preserve"><value>工具调用</value></data>
+  <data name="ModelSettingsCurrent" xml:space="preserve"><value>当前</value></data>
+  <data name="ModelSettingsResetConfirm" xml:space="preserve"><value>还原“{0}”的目录声明并移除本地标注？</value></data>
+  <data name="ModelSettingsSaveAnnotation" xml:space="preserve"><value>保存标注</value></data>
+  <data name="ModelSettingsOpenRouterPublic" xml:space="preserve"><value>仅查看公开目录可留空</value></data>
+  <data name="ModelSettingsUpdateRoles" xml:space="preserve"><value>播放器目前使用文本模型，其他用途可提前设置。</value></data>
+  <data name="VideoTaskChapters" xml:space="preserve"><value>章节</value></data>
+  <data name="VideoTaskChat" xml:space="preserve"><value>对话</value></data>
+  <data name="VideoTaskGenerateSummary" xml:space="preserve"><value>生成总结</value></data>
+  <data name="VideoTaskGenerateChapters" xml:space="preserve"><value>生成章节</value></data>
+  <data name="VideoTaskSummaryHint" xml:space="preserve"><value>根据字幕提炼要点，点击时间回看。</value></data>
+  <data name="VideoTaskChaptersHint" xml:space="preserve"><value>按主题分章，预览后再应用到本集。</value></data>
+  <data name="VideoTaskModelHint" xml:space="preserve"><value>在 AI 服务里选择默认文本模型，然后回来重试。</value></data>
+  <data name="VideoTaskFailed" xml:space="preserve"><value>生成失败，请检查模型服务后重试。</value></data>
+  <data name="VideoTaskUnavailable" xml:space="preserve"><value>请在本集加载完成后重试。试看片段不支持此任务。</value></data>
+  <data name="VideoTaskCanceled" xml:space="preserve"><value>已取消。已发送的请求仍可能计费。</value></data>
+  <data name="VideoTaskResolving" xml:space="preserve"><value>正在读取默认文本模型…</value></data>
+  <data name="VideoTaskConfirm" xml:space="preserve"><value>确认发送</value></data>
+  <data name="VideoTaskTarget" xml:space="preserve"><value>接收服务</value></data>
+  <data name="VideoTaskSource" xml:space="preserve"><value>本集内容</value></data>
+  <data name="VideoTaskScope" xml:space="preserve"><value>仅发送标题、时长、带时间的字幕和任务说明。长字幕会选取片段，最多请求模型 3 次。不会发送视频画面、音频、评论或对话记录。</value></data>
+  <data name="VideoTaskTools" xml:space="preserve"><value>模型可通过只读工具查看本集标题、时长和字幕。</value></data>
+  <data name="VideoTaskCost" xml:space="preserve"><value>服务商可能收费。取消请求不一定能取消已产生的费用。</value></data>
+  <data name="VideoTaskDraft" xml:space="preserve"><value>章节预览</value></data>
+  <data name="VideoTaskApplied" xml:space="preserve"><value>章节已应用到本集</value></data>
+  <data name="VideoTaskApply" xml:space="preserve"><value>应用到本集</value></data>
+  <data name="VideoTaskReplace" xml:space="preserve"><value>替换本集章节</value></data>
+  <data name="VideoTaskUndo" xml:space="preserve"><value>撤销应用</value></data>
+  <data name="VideoTaskDiscard" xml:space="preserve"><value>放弃草稿</value></data>
+  <data name="VideoTaskLocalOnly" xml:space="preserve"><value>仅在本窗口生效，可随时撤销。不会改动原视频或平台章节。</value></data>
+  <data name="VideoTaskSeek" xml:space="preserve"><value>定位到 {0}，{1}</value></data>
+  <data name="VideoTaskNoDuration" xml:space="preserve"><value>时长未知</value></data>
+  <data name="AIChatRefresh" xml:space="preserve"><value>刷新默认文本模型</value></data>
+  <data name="AIChatModelChanged" xml:space="preserve"><value>默认模型或连接已更改，本次未发送。请核对新设置后重试。</value></data>
+  <data name="AIChatUnavailable" xml:space="preserve"><value>无法读取默认文本模型，请检查模型服务设置后刷新。</value></data>
+  <data name="AIChatReview" xml:space="preserve"><value>核对发送内容</value></data>
+  <data name="AIChatVideoQuestion" xml:space="preserve"><value>将发送问题、提示词、视频标题、简介和本集可用的带时间字幕。不含评论、视频画面或音频。</value></data>
+  <data name="AIChatVideoSummary" xml:space="preserve"><value>将发送提示词、视频标题、简介和本集可用的带时间字幕。不含评论、视频画面或音频。</value></data>
+  <data name="AIChatVideoEvaluation" xml:space="preserve"><value>将发送提示词、视频标题、简介、本集可用的带时间字幕和热门评论文字。不含视频画面或音频。</value></data>
+  <data name="AIChatArticleQuestion" xml:space="preserve"><value>将发送问题、提示词、文章标题和正文文字。不含图片或评论。</value></data>
+  <data name="AIChatArticleSummary" xml:space="preserve"><value>将发送提示词、文章标题和正文文字。不含图片或评论。</value></data>
+  <data name="AIChatArticleEvaluation" xml:space="preserve"><value>将发送提示词、文章标题、正文文字和热门评论文字。不含图片。</value></data>
+  <data name="AIChatQuestion" xml:space="preserve"><value>提问</value></data>
+  <data name="AIChatPromptError" xml:space="preserve"><value>无法读取提示词，请检查提示词设置后重试。</value></data>
+  <data name="VideoTaskMoments" xml:space="preserve"><value>关键片段</value></data>
+  <data name="VideoTaskSummaryLead" xml:space="preserve"><value>快速了解本集</value></data>
+  <data name="VideoTaskChaptersLead" xml:space="preserve"><value>按主题浏览本集</value></data>
+  <data name="VideoTaskScopeTitle" xml:space="preserve"><value>发送范围</value></data>
+  <data name="VideoTaskOpenSettings" xml:space="preserve"><value>设置模型</value></data>
+  <data name="VideoTaskCopyFailed" xml:space="preserve"><value>复制失败，请稍后再试。</value></data>
+  <data name="ModelSettingsIcon" xml:space="preserve"><value>图标</value></data>
+  <data name="ModelSettingsIconChange" xml:space="preserve"><value>更换服务图标</value></data>
+  <data name="ModelSettingsIconLocal" xml:space="preserve"><value>选择本地图片</value></data>
+  <data name="ModelSettingsIconUrl" xml:space="preserve"><value>图片链接</value></data>
+  <data name="ModelSettingsIconUse" xml:space="preserve"><value>使用图片</value></data>
+  <data name="ModelSettingsIconWebsite" xml:space="preserve"><value>网站地址</value></data>
+  <data name="ModelSettingsIconFetch" xml:space="preserve"><value>自动获取</value></data>
+  <data name="ModelSettingsIconFetchLabel" xml:space="preserve"><value>自动获取网站图标</value></data>
+  <data name="ModelSettingsIconReset" xml:space="preserve"><value>恢复默认图标</value></data>
+  <data name="ModelSettingsIconClose" xml:space="preserve"><value>关闭图标选择</value></data>
+  <data name="ModelSettingsIconLoading" xml:space="preserve"><value>正在加载图标</value></data>
+  <data name="ModelSettingsIconFileError" xml:space="preserve"><value>无法读取这张图片，请选择其他图片。</value></data>
+  <data name="ModelSettingsIconUrlError" xml:space="preserve"><value>无法加载图片，请检查图片链接或选择本地图片。</value></data>
+  <data name="ModelSettingsIconWebsiteError" xml:space="preserve"><value>未能获取网站图标，请检查网站地址或使用图片链接。</value></data>
+  <data name="ModelSettingsNoAbilities" xml:space="preserve"><value>暂无已确认的能力</value></data>
+  <data name="ModelSettingsAbilityTip" xml:space="preserve"><value>高亮图标表示输出，悬停查看能力</value></data>
+  <data name="ModelSettingsAbilityOrigin" xml:space="preserve"><value>仅显示已标明支持的能力。实际可用性取决于服务和账号权限。</value></data>
+  <data name="ModelSwitch" xml:space="preserve"><value>选择模型</value></data>
+  <data name="ModelEffort" xml:space="preserve"><value>思考程度</value></data>
+  <data name="ModelEffortDefault" xml:space="preserve"><value>模型默认</value></data>
+  <data name="ModelEffortNone" xml:space="preserve"><value>关闭</value></data>
+  <data name="ModelEffortMinimal" xml:space="preserve"><value>最低</value></data>
+  <data name="ModelEffortLow" xml:space="preserve"><value>低</value></data>
+  <data name="ModelEffortMedium" xml:space="preserve"><value>中</value></data>
+  <data name="ModelEffortHigh" xml:space="preserve"><value>高</value></data>
+  <data name="ModelEffortExtra" xml:space="preserve"><value>更高</value></data>
+  <data name="ModelEffortMax" xml:space="preserve"><value>最大</value></data>
+  <data name="ModelEffortUltra" xml:space="preserve"><value>超高</value></data>
+  <data name="ModelLocalHint" xml:space="preserve"><value>仅用于当前窗口的后续请求，不会自动重新生成。</value></data>
+  <data name="ModelFollowDefault" xml:space="preserve"><value>跟随设置</value></data>
+  <data name="ModelPickerEmpty" xml:space="preserve"><value>没有可用的文本模型。请在模型服务中检查密钥和文本能力。</value></data>
+  <data name="ModelSearchEmpty" xml:space="preserve"><value>未找到匹配的模型</value></data>
+  <data name="ModelSourceLabel" xml:space="preserve"><value>本次生成 · {0}</value></data>
+  <data name="ModelEffortHint" xml:space="preserve"><value>更高的思考程度可能增加用时和费用。</value></data>
+  <data name="ListeningStop" xml:space="preserve"><value>结束收听</value></data>
+  <data name="ListeningIdentify" xml:space="preserve"><value>AI 识别并匹配</value></data>
+  <data name="ListeningAIHint" xml:space="preserve"><value>将标题、作者和前 8 句字幕发给默认模型，使用 LRCLIB 匹配歌词。</value></data>
+  <data name="ListeningRules" xml:space="preserve"><value>合集命名规则</value></data>
+  <data name="ListeningRuleHint" xml:space="preserve"><value>用 title 或第一组提取歌名，artist 提取歌手。应用后每集自动搜索 LRCLIB，无需开启 AI。AI 生成会发送最多 8 个标题。</value></data>
+  <data name="ListeningGenerate" xml:space="preserve"><value>AI 生成正则</value></data>
+  <data name="ListeningApplyRule" xml:space="preserve"><value>应用到本合集</value></data>
+  <data name="ListeningClearRule" xml:space="preserve"><value>清除</value></data>
+  <data name="ListeningRuleError" xml:space="preserve"><value>请检查正则表达式和捕获组</value></data>
+  <data name="ListeningRuleNone" xml:space="preserve"><value>规则未匹配标题</value></data>
+  <data name="ListeningAIError" xml:space="preserve"><value>识别失败，请检查默认文本模型或手动搜索</value></data>
+  <data name="ListeningAINone" xml:space="preserve"><value>无法确定歌曲，请手动搜索</value></data>
+  <data name="ListeningAIConfig" xml:space="preserve"><value>请先在模型服务中设置默认文本模型</value></data>
+  <data name="ListeningCaptions" xml:space="preserve"><value>视频字幕</value></data>
+  <data name="ListeningRestoreCaptions" xml:space="preserve"><value>恢复字幕</value></data>
+  <data name="ListeningRuleSaved" xml:space="preserve"><value>已应用到本合集，未匹配的标题保留原样</value></data>
+  <data name="ListeningRuleCleared" xml:space="preserve"><value>已清除本合集规则</value></data>
+  <data name="ListeningAutoIdentify" xml:space="preserve"><value>听视频时自动识别歌曲</value></data>
+  <data name="ListeningAutoIdentifyHint" xml:space="preserve"><value>优先使用本地匹配和合集规则。需要识别时，将标题、作者和最多 8 行字幕发送给默认文本模型，可能消耗额度。歌名和歌手会用于搜索 LRCLIB，匹配结果保存在本机。</value></data>
+  <data name="ListeningRuleStrategy" xml:space="preserve"><value>切集时优先使用合集规则</value></data>
+  <data name="ListeningAIStrategy" xml:space="preserve"><value>切集时自动识别歌曲</value></data>
+  <data name="ListeningCaptionStrategy" xml:space="preserve"><value>切集时默认使用视频字幕</value></data>
+  <data name="ListeningRuleEnabled" xml:space="preserve"><value>合集命名规则 · 已启用</value></data>
+  <data name="ListeningRuleOrigin" xml:space="preserve"><value>正在使用 · 合集规则匹配</value></data>
+  <data name="ListeningAIOrigin" xml:space="preserve"><value>正在使用 · AI 匹配</value></data>
+  <data name="ListeningManualOrigin" xml:space="preserve"><value>正在使用 · 手动选择</value></data>
+  <data name="ListeningSavedOrigin" xml:space="preserve"><value>正在使用 · 本地记录</value></data>
+  <data name="ListeningIdentifying" xml:space="preserve"><value>正在识别歌曲…</value></data>
+  <data name="ListeningFinding" xml:space="preserve"><value>正在匹配同步歌词…</value></data>
+  <data name="ListeningFileOrigin" xml:space="preserve"><value>正在使用 · 导入文件</value></data>
+  <data name="ListeningCaptionOrigin" xml:space="preserve"><value>正在使用 · 视频字幕</value></data>
+  <data name="ListeningManualResults" xml:space="preserve"><value>选择歌词版本</value></data>
+  <data name="ListeningFallback" xml:space="preserve"><value>未匹配时使用视频字幕</value></data>
+  <data name="ListeningSwapVersion" xml:space="preserve"><value>换版本</value></data>
 </root>

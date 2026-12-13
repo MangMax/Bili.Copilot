@@ -2,147 +2,186 @@
 
 using BiliCopilot.UI.AI.Context;
 using BiliCopilot.UI.AI.Conversation;
+using BiliCopilot.UI.AI.Models;
 using BiliCopilot.UI.AI.Prompts;
+using BiliCopilot.UI.Models.Constants;
+using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Items;
+using CommunityToolkit.Mvvm.Input;
 using Richasy.BiliKernel.Models.Media;
+using System.Globalization;
 
 namespace BiliCopilot.UI.ViewModels.Core;
 
-/// <summary>
-/// AI 视图模型.
-/// </summary>
 public sealed partial class AIViewModel
 {
-    private async Task SummaryVideoAsync(AIQuickItemViewModel source)
+    private Task SummaryVideoAsync(AIQuickItemViewModel prompt)
+        => ReviewAsync(AIPromptKind.VideoSummary, prompt);
+
+    private Task EvaluateVideoAsync(AIQuickItemViewModel prompt)
+        => ReviewAsync(AIPromptKind.VideoEvaluation, prompt);
+
+    private Task SummaryArticleAsync(AIQuickItemViewModel prompt)
+        => ReviewAsync(AIPromptKind.ArticleSummary, prompt);
+
+    private Task EvaluateArticleAsync(AIQuickItemViewModel prompt)
+        => ReviewAsync(AIPromptKind.ArticleEvaluation, prompt);
+
+    private Task AskQuestionAsync(string question)
+        => ReviewAsync(_articleDetail is null ? AIPromptKind.VideoQuestion : AIPromptKind.ArticleQuestion, question: question);
+
+    private async Task ReviewAsync(AIPromptKind kind, AIQuickItemViewModel? prompt = null, string? question = null)
     {
-        if (_videoView is null || _videoPart is null)
+        if (IsGenerating || IsReviewing || _route is not { } route
+            || (prompt is not null && !QuickItems.Any(item => ReferenceEquals(item, prompt))))
         {
             return;
         }
 
-        PrepareGeneration(source);
-        await _orchestrator.RunAsync(new AIConversationRequest
-        {
-            Kind = AIPromptKind.VideoSummary,
-            RequestText = string.Format(source.RequestTemplate, _videoView.Information.Identifier.Title),
-            Template = source.Prompt,
-            Source = CreateVideoSource(),
-        });
-    }
-
-    private async Task EvaluateVideoAsync(AIQuickItemViewModel source)
-    {
-        if (_videoView is null || _videoPart is null)
+        var source = CaptureSource();
+        if (source is null)
         {
             return;
         }
 
-        PrepareGeneration(source);
-        await _orchestrator.RunAsync(new AIConversationRequest
+        var version = ++_requestVersion;
+        string template;
+        try
         {
-            Kind = AIPromptKind.VideoEvaluation,
-            RequestText = string.Format(source.RequestTemplate, _videoView.Information.Identifier.Title),
-            Template = source.Prompt,
-            Source = CreateVideoSource(),
-        });
-    }
+            template = prompt?.Prompt ?? await _promptTemplates.GetTemplateAsync(kind);
+        }
+        catch (Exception)
+        {
+            template = string.Empty;
+        }
 
-    private async Task AskVideoQuestionAsync(string question)
-    {
-        if (string.IsNullOrWhiteSpace(question) || _videoView is null || _videoPart is null)
+        if (version != _requestVersion)
         {
             return;
         }
 
-        PrepareGeneration(default);
-        _lastQuestion = question;
-        var template = await _promptTemplates.GetTemplateAsync(AIPromptKind.VideoQuestion);
-        await _orchestrator.RunAsync(new AIConversationRequest
+        if (string.IsNullOrWhiteSpace(template))
         {
-            Kind = AIPromptKind.VideoQuestion,
-            RequestText = question,
+            ErrorMessage = ResourceToolkit.GetLocalizedString(StringNames.AIChatPromptError);
+            return;
+        }
+
+        _pendingPrompt = prompt;
+        _pendingRequest = new AIConversationRequest
+        {
+            Route = route,
+            Kind = kind,
+            Source = source,
+            RequestText = question ?? string.Format(CultureInfo.CurrentCulture, prompt!.RequestTemplate, source.Title),
             Question = question,
             Template = template,
-            Source = CreateVideoSource(),
+        };
+        ReviewText = question is null ? _pendingRequest.RequestText : $"{source.Title}\n{question}";
+        ReviewScope = ResourceToolkit.GetLocalizedString(kind switch
+        {
+            AIPromptKind.VideoQuestion => StringNames.AIChatVideoQuestion,
+            AIPromptKind.VideoSummary => StringNames.AIChatVideoSummary,
+            AIPromptKind.VideoEvaluation => StringNames.AIChatVideoEvaluation,
+            AIPromptKind.ArticleQuestion => StringNames.AIChatArticleQuestion,
+            AIPromptKind.ArticleSummary => StringNames.AIChatArticleSummary,
+            AIPromptKind.ArticleEvaluation => StringNames.AIChatArticleEvaluation,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         });
+        IsReviewing = true;
     }
 
-    private async Task SummaryArticleAsync(AIQuickItemViewModel source)
+    [RelayCommand]
+    private void DismissReview()
     {
-        if (_articleDetail is null)
+        _requestVersion++;
+        _pendingRequest = null;
+        _pendingPrompt = null;
+        ReviewText = string.Empty;
+        ReviewScope = string.Empty;
+        IsReviewing = false;
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ConfirmConversationAsync()
+    {
+        if (_pendingRequest is not { Route: not null } request || IsGenerating)
         {
             return;
         }
 
-        PrepareGeneration(source);
-        await _orchestrator.RunAsync(new AIConversationRequest
+        VideoTaskRoute? selected;
+        try
         {
-            Kind = AIPromptKind.ArticleSummary,
-            RequestText = string.Format(source.RequestTemplate, _articleDetail.Identifier.Title),
-            Template = source.Prompt,
-            Source = CreateArticleSource(),
-        });
-    }
+            selected = await _tasks.GetRouteAsync(localChoice: LocalModel);
+        }
+        catch (Exception)
+        {
+            if (ReferenceEquals(_pendingRequest, request))
+            {
+                DismissReview();
+                ShowModel(null, StringNames.AIChatUnavailable);
+            }
 
-    private async Task EvaluateArticleAsync(AIQuickItemViewModel source)
-    {
-        if (_articleDetail is null)
+            return;
+        }
+
+        // A refresh, dismissal or source change invalidates the exact prompt the user reviewed.
+        if (!ReferenceEquals(_pendingRequest, request))
         {
             return;
         }
 
-        PrepareGeneration(source);
-        await _orchestrator.RunAsync(new AIConversationRequest
+        var prompt = _pendingPrompt;
+        DismissReview();
+        if (request.Route != selected)
         {
-            Kind = AIPromptKind.ArticleEvaluation,
-            RequestText = string.Format(source.RequestTemplate, _articleDetail.Identifier.Title),
-            Template = source.Prompt,
-            Source = CreateArticleSource(),
-        });
-    }
+            ShowModel(selected);
+            ErrorMessage = ResourceToolkit.GetLocalizedString(StringNames.AIChatModelChanged);
+            return;
+        }
 
-    private async Task AskArticleQuestionAsync(string question)
-    {
-        if (string.IsNullOrWhiteSpace(question) || _articleDetail is null)
+        if (CaptureSource() is null)
         {
             return;
         }
 
-        PrepareGeneration(default);
-        _lastQuestion = question;
-        var template = await _promptTemplates.GetTemplateAsync(AIPromptKind.ArticleQuestion);
-        await _orchestrator.RunAsync(new AIConversationRequest
+        _lastQuestion = request.Question;
+        if (request.Question == QuestionDraft)
         {
-            Kind = AIPromptKind.ArticleQuestion,
-            RequestText = question,
-            Question = question,
-            Template = template,
-            Source = CreateArticleSource(),
-        });
+            QuestionDraft = string.Empty;
+        }
+
+        InitOtherPrompts(prompt);
+        await _orchestrator.RunAsync(request);
     }
 
-    private void PrepareGeneration(AIQuickItemViewModel? source)
+    private AIConversationSource? CaptureSource()
     {
-        _lastQuestion = string.Empty;
-        InitOtherPrompts(source);
-    }
+        if (_articleDetail is { } article)
+        {
+            return new AIConversationSource
+            {
+                Target = AIContextTarget.Article,
+                Id = article.Identifier.Id,
+                Title = article.Identifier.Title,
+                HtmlContent = article.HtmlContent,
+            };
+        }
 
-    private AIConversationSource CreateVideoSource()
-        => new()
+        if (_videoView is null || _videoPart is null || VideoTasks is null || _videoPlayer is null
+            || !_videoPlayer.IsSessionCurrent() || _videoPlayer.IsConnecting || _videoPlayer.IsVideoPreview)
+        {
+            ErrorMessage = ResourceToolkit.GetLocalizedString(StringNames.VideoTaskUnavailable);
+            return null;
+        }
+
+        return new AIConversationSource
         {
             Target = AIContextTarget.Video,
             Id = _videoView.Information.Identifier.Id,
             PartId = _videoPart.Identifier.Id,
-            Title = _videoView.Information.Identifier.Title,
+            Title = VideoTasks.Input.Title,
             Description = _videoView.Information.GetExtensionIfNotNull<string>(VideoExtensionDataId.Description),
         };
-
-    private AIConversationSource CreateArticleSource()
-        => new()
-        {
-            Target = AIContextTarget.Article,
-            Id = _articleDetail.Identifier.Id,
-            Title = _articleDetail.Identifier.Title,
-            HtmlContent = _articleDetail.HtmlContent,
-        };
+    }
 }

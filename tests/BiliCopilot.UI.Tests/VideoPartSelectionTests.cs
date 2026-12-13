@@ -1,6 +1,7 @@
 // Copyright (c) Bili Copilot. All rights reserved.
 
 using BiliCopilot.UI.Toolkits;
+using Richasy.BiliKernel.Models;
 using Richasy.BiliKernel.Models.Media;
 
 namespace BiliCopilot.UI.Tests;
@@ -11,6 +12,19 @@ public sealed class VideoPartSelectionTests
 
     private static VideoPart Part(string cid, int index)
         => new(new MediaIdentifier(cid, null, null), index, 100);
+
+    [Theory]
+    [InlineData("c1", 61, null, 61)]
+    [InlineData("c2", 61, null, 0)]
+    [InlineData("c2", 163, null, 0)]
+    [InlineData("c1", 98, null, 0)]
+    [InlineData("c1", 61, 0d, 0)]
+    [InlineData("c2", 61, 30d, 30)]
+    public void ResumeHonorsPartIdentityDurationAndExplicitSeek(string cid, double seconds, double? requested, double expected)
+    {
+        var history = new PlayerProgress(seconds, PlayerProgressStatus.Playing, cid);
+        Assert.Equal(expected, VideoPartSelection.StartPosition(Parts[0], history, requested, videoDuration: 400));
+    }
 
     [Fact]
     public void NothingPreferredPicksTheFirstPart()

@@ -79,9 +79,15 @@ public sealed partial class PlayerViewModel
     [NotifyPropertyChangedFor(nameof(PlaybackHeaderTitle))]
     public partial string? PlaybackAccount { get; set; }
 
-    public string? PlaybackHeaderTitle => PlaybackAccount is null
-        ? Title
-        : string.Format(ResourceToolkit.GetLocalizedString(StringNames.PlaybackAccountTitle), Title, PlaybackAccount);
+    public string? PlaybackHeaderTitle
+    {
+        get
+        {
+            var label = IsAudioOnly ? ResourceToolkit.GetLocalizedString(StringNames.ListeningMode) : Title;
+            return PlaybackAccount is null ? label
+                : string.Format(ResourceToolkit.GetLocalizedString(StringNames.PlaybackAccountTitle), label, PlaybackAccount);
+        }
+    }
 
     [ObservableProperty]
     public partial string? PositionText { get; set; }
@@ -117,7 +123,43 @@ public sealed partial class PlayerViewModel
     public partial bool IsSpeedChanging { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSelectVideoSource))]
     public partial bool IsSourceSelectable { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the current stream contains only the audio track.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSelectVideoSource))]
+    [NotifyPropertyChangedFor(nameof(PlaybackHeaderTitle))]
+    public partial bool IsAudioOnly { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsListeningQueueOpen { get; set; }
+
+    [ObservableProperty]
+    internal partial bool IsListeningCollapsed { get; set; }
+
+    [ObservableProperty]
+    public partial int ListeningPartDuration { get; set; }
+
+    public bool CanSelectVideoSource => IsSourceSelectable && !IsAudioOnly;
+
+    [ObservableProperty]
+    public partial Uri? ListeningCover { get; set; }
+
+    public bool CanListen => _sourceResolver is DashMediaSourceResolver { CanListen: true };
+
+    private PlayerInformationUpdatedEventArgs? _mediaMetadata;
+
+    [ObservableProperty]
+    public partial string? ListeningPartTitle { get; set; }
+
+    [ObservableProperty]
+    public partial string? ListeningSubtitle { get; set; }
+
+    [ObservableProperty]
+    public partial string? ListeningAuthor { get; set; }
 
     [ObservableProperty]
     public partial bool IsSubtitleEmpty { get; set; }

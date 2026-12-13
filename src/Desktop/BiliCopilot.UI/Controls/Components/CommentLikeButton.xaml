@@ -69,11 +69,12 @@
             <FontIcon
                 FontFamily="{StaticResource BiliIconsFontFamily}"
                 VerticalAlignment="Center"
-                FontSize="{StaticResource ControlContentThemeFontSize}"
+                FontSize="14"
                 Glyph="{x:Bind icons:IconGlyph.SelectThumbLike(ViewModel.IsLiked), Mode=OneWay}" />
             <TextBlock
                 VerticalAlignment="Center"
-                FontSize="{StaticResource ControlContentThemeFontSize}"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Visibility="{x:Bind ViewModel.LikeCount, Mode=OneWay, Converter={StaticResource ObjectToVisibilityConverter}}"
                 Text="{x:Bind ViewModel.LikeCount, Mode=OneWay, Converter={StaticResource CountConverter}}" />
         </StackPanel>
     </ToggleButton>

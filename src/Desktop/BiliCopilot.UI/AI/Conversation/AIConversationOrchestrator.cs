@@ -128,7 +128,7 @@ public sealed class AIConversationOrchestrator
                 callback => _scheduler.Schedule(callback, generation.Token),
                 (text, isFinal) => ApplyStreamedText(runId, text, isFinal));
             await _requestRunner
-                .RunAsync(generation, prompt, target, () => chatStarted = true)
+                .RunAsync(generation, prompt, target, () => chatStarted = true, request.Route)
                 .ConfigureAwait(false);
             if (!IsCurrentRun(runId, generation))
             {

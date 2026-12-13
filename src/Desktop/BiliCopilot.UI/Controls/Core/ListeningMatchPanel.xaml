@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<local:PlayerControlBase
+    x:Class="BiliCopilot.UI.Controls.Core.ListeningMatchPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:BiliCopilot.UI.Controls"
+    xmlns:ext="using:BiliCopilot.UI.Extensions"
+    xmlns:local="using:BiliCopilot.UI.Controls.Core"
+    xmlns:toolkits="using:BiliCopilot.UI.Toolkits"
+    RequestedTheme="Dark">
+    <UserControl.Resources>
+        <Style x:Key="MatchCaption" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer x:Name="Scroller" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Padding="4,4,10,16" Spacing="12">
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="10" Padding="12">
+                <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                        <TextBlock x:Name="SourceLabel" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" TextWrapping="Wrap" />
+                        <Button Grid.Column="1" x:Name="ClearTrack" Padding="6,3" Style="{StaticResource SubtleButtonStyle}" Click="OnClear"
+                                AutomationProperties.AutomationId="ListeningMatchClear" Content="{ext:Locale Name=ListeningMatchClear}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Grid Width="52" Height="52" CornerRadius="6" Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                            <controls:RecommendationCoverImage Source="{x:Bind ViewModel.ListeningCover, Mode=OneWay}" IsHitTestVisible="False" ShowRetryButton="False" />
+                        </Grid>
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock x:Name="SelectedTitle" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="SelectedAlbum" Style="{StaticResource MatchCaption}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                                <TextBlock x:Name="VersionLabel" VerticalAlignment="Center" Style="{StaticResource MatchCaption}" />
+                                <Button x:Name="SwapVersion" Grid.Column="1" Padding="6,2" FontSize="12"
+                                        Style="{StaticResource SubtleButtonStyle}" Content="{ext:Locale Name=ListeningSwapVersion}"
+                                        Click="OnSwapVersion" AutomationProperties.AutomationId="ListeningSwapVersion" />
+                            </Grid>
+                        </StackPanel>
+                    </Grid>
+                    <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                    <TextBlock x:Name="Strategy" Style="{StaticResource MatchCaption}" />
+                    <TextBlock x:Name="VideoTitle" TextTrimming="CharacterEllipsis" Style="{StaticResource MatchCaption}" MaxLines="1" />
+                </StackPanel>
+            </Border>
+            <Button x:Name="Identify" Click="OnIdentify" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="ListeningIdentify"
+                    AutomationProperties.Name="{ext:Locale Name=ListeningIdentify}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconSparkle}" FontSize="16" />
+                    <TextBlock Text="{ext:Locale Name=ListeningIdentify}" />
+                </StackPanel>
+            </Button>
+            <TextBlock Style="{StaticResource MatchCaption}" Text="{ext:Locale Name=ListeningAIHint}" />
+            <StackPanel Spacing="8">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="Query" PlaceholderText="{ext:Locale Name=ListeningMatchQuery}" AutomationProperties.Name="{ext:Locale Name=ListeningMatchQuery}" MaxLength="200"
+                             AutomationProperties.AutomationId="ListeningMatchQuery" TextChanged="OnQueryChanged" />
+                    <Button x:Name="SearchButton" Grid.Column="1" VerticalAlignment="Bottom"
+                            AutomationProperties.AutomationId="ListeningMatchSearch" Content="{ext:Locale Name=Search}" Click="OnSearch" />
+                </Grid>
+            </StackPanel>
+            <ProgressBar x:Name="Progress" IsIndeterminate="True" Visibility="Collapsed" />
+            <TextBlock x:Name="Status" Visibility="Collapsed" Style="{StaticResource MatchCaption}" AutomationProperties.LiveSetting="Polite" />
+            <ItemsControl x:Name="Results" MaxHeight="228">
+                <ItemsControl.Template>
+                    <ControlTemplate TargetType="ItemsControl">
+                        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                            <ItemsPresenter />
+                        </ScrollViewer>
+                    </ControlTemplate>
+                </ItemsControl.Template>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="toolkits:ListeningTrack">
+                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7"
+                                Click="OnSelect" Style="{StaticResource SubtleButtonStyle}"
+                                AutomationProperties.AutomationId="ListeningMatchSelect"
+                                AutomationProperties.Name="{x:Bind local:ListeningMatchPanel.Describe(Title, Artist, Album), Mode=OneTime}">
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid Width="40" Height="40" CornerRadius="6" Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                                    <FontIcon FontSize="18" FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconMusicNote2}" />
+                                </Grid>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                    <TextBlock FontWeight="SemiBold" Text="{x:Bind Title, Mode=OneTime}" TextTrimming="CharacterEllipsis"
+                                               ToolTipService.ToolTip="{x:Bind Title, Mode=OneTime}" />
+                                    <TextBlock Text="{x:Bind local:ListeningMatchPanel.Byline(Artist, Album), Mode=OneTime}"
+                                               ToolTipService.ToolTip="{x:Bind local:ListeningMatchPanel.Byline(Artist, Album), Mode=OneTime}"
+                                               Style="{StaticResource MatchCaption}" MaxLines="1" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource MatchCaption}"
+                                           Text="{x:Bind local:ListeningNowPlaying.FormatTime(Duration), Mode=OneTime}" />
+                            </Grid>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Expander x:Name="Rules" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      Header="{ext:Locale Name=ListeningRules}" AutomationProperties.AutomationId="ListeningRules">
+                <StackPanel Spacing="8">
+                    <TextBlock Style="{StaticResource MatchCaption}" Text="{ext:Locale Name=ListeningRuleHint}" />
+                    <TextBox x:Name="Pattern" MaxLength="256" TextChanged="OnPatternChanged" AutomationProperties.AutomationId="ListeningPattern"
+                             AutomationProperties.Name="{ext:Locale Name=ListeningRules}" PlaceholderText="^(?&lt;artist&gt;.+?) - (?&lt;title&gt;.+)$" />
+                    <Button x:Name="Generate" Click="OnGenerate" Content="{ext:Locale Name=ListeningGenerate}" HorizontalAlignment="Stretch"
+                            AutomationProperties.AutomationId="ListeningGenerate" />
+                    <TextBlock x:Name="Preview" Style="{StaticResource MatchCaption}" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Button x:Name="ApplyRule" Click="OnApplyRule" Content="{ext:Locale Name=ListeningApplyRule}"
+                                AutomationProperties.AutomationId="ListeningApplyRule" Style="{StaticResource AccentButtonStyle}" />
+                        <Button x:Name="ClearRule" Click="OnClearRule" Content="{ext:Locale Name=ListeningClearRule}"
+                                AutomationProperties.AutomationId="ListeningClearRule" Style="{StaticResource SubtleButtonStyle}" />
+                    </StackPanel>
+                </StackPanel>
+            </Expander>
+            <Button x:Name="ImportButton" Style="{StaticResource SubtleButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                    Click="OnImport" AutomationProperties.AutomationId="ListeningMatchImport" AutomationProperties.Name="{ext:Locale Name=ListeningMatchImport}">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconFolderOpen}" FontSize="16" />
+                    <TextBlock Grid.Column="1" Text="{ext:Locale Name=ListeningMatchImport}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Column="2" Text="LRC · SRT" Style="{StaticResource MatchCaption}" VerticalAlignment="Center" />
+                </Grid>
+            </Button>
+            <Expander x:Name="Calibration" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      Header="{ext:Locale Name=ListeningMatchTiming}" AutomationProperties.AutomationId="ListeningCalibration">
+                <StackPanel Spacing="6">
+                    <Grid Margin="0,6,0,0" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <NumberBox x:Name="Timing" Minimum="-30" Maximum="30" SmallChange="0.1" LargeChange="1"
+                                   SpinButtonPlacementMode="Inline" ValueChanged="OnTimingChanged"
+                                   AutomationProperties.AutomationId="ListeningMatchTiming" AutomationProperties.Name="{ext:Locale Name=ListeningMatchTiming}" />
+                        <Button Grid.Column="1" VerticalAlignment="Bottom" Click="OnResetTiming" Content="{ext:Locale Name=ListeningMatchReset}"
+                                AutomationProperties.AutomationId="ListeningMatchReset" />
+                    </Grid>
+                    <TextBlock Style="{StaticResource MatchCaption}" Text="{ext:Locale Name=ListeningMatchTimingHint}" />
+                </StackPanel>
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
+</local:PlayerControlBase>

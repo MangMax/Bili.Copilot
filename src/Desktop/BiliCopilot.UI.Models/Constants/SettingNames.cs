@@ -93,7 +93,6 @@ public enum SettingNames
     LastMomentSectionIsVideo,
     LastUserSpaceSectionIsVideo,
     ExternalPlayer,
-    LastSelectedAIService,
     AppVersion,
     FilterAISubtitle,
     BewlyExtensionVersion,
@@ -232,4 +231,5 @@ public enum SettingNames
     /// </summary>
     AdaptiveDeviceCapMemory,
     DownloadNamingProfile,
+    AutoIdentifyListeningSong,
 }

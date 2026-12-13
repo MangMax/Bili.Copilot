@@ -3,6 +3,7 @@
 using BiliCopilot.UI.ViewModels.Components;
 using Richasy.BiliKernel.Models.Media;
 using Richasy.WinUIKernel.Share.Base;
+using System.ComponentModel;
 
 namespace BiliCopilot.UI.Controls.Player;
 
@@ -11,91 +12,68 @@ namespace BiliCopilot.UI.Controls.Player;
 /// </summary>
 public sealed partial class VideoPartsSection : VideoPartsSectionBase
 {
+    private Action? _requestScroll;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="VideoPartsSection"/> class.
     /// </summary>
-    public VideoPartsSection() => InitializeComponent();
-
-    /// <inheritdoc/>
-    protected override void OnControlLoaded()
+    public VideoPartsSection()
     {
-        if (ViewModel is null)
-        {
-            return;
-        }
-
-        UpdateSelection();
-        InitializeLayoutAsync();
+        InitializeComponent();
+        View.Loaded += OnViewLoaded;
+        View.Unloaded += OnViewUnloaded;
     }
 
-    /// <inheritdoc/>
-    protected override void OnControlUnloaded()
+    private void OnViewLoaded(object sender, RoutedEventArgs e)
     {
-        View.ItemsSource = default;
-        if (ViewModel is not null)
-        {
-            ViewModel.PartChanged -= OnPartChanged;
-        }
+        _requestScroll = PlayerSectionScroll.TrackParts<VideoPart>(this, View, part => part.Equals(ViewModel?.SelectedPart));
+        ViewModel?.PropertyChanged += OnPartPropertyChanged;
+        UpdatePartLayout();
+    }
+
+    private void OnViewUnloaded(object sender, RoutedEventArgs e)
+    {
+        _requestScroll = null;
+        ViewModel?.PropertyChanged -= OnPartPropertyChanged;
     }
 
     /// <inheritdoc/>
     protected override void OnViewModelChanged(VideoPlayerPartSectionDetailViewModel? oldValue, VideoPlayerPartSectionDetailViewModel? newValue)
     {
-        if (oldValue is not null)
+        oldValue?.PropertyChanged -= OnPartPropertyChanged;
+        if (_requestScroll is not null)
         {
-            oldValue.PartChanged -= OnPartChanged;
+            newValue?.PropertyChanged += OnPartPropertyChanged;
+            UpdatePartLayout();
         }
+    }
 
-        if (newValue is null)
+    private void OnPartPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(VideoPlayerPartSectionDetailViewModel.OnlyIndex))
         {
-            return;
+            UpdatePartLayout();
         }
-
-        newValue.PartChanged += OnPartChanged;
-        UpdateSelection();
-        InitializeLayoutAsync();
+        else if (e.PropertyName == nameof(VideoPlayerPartSectionDetailViewModel.SelectedPart))
+        {
+            _requestScroll?.Invoke();
+        }
     }
 
     private void OnPartSelectionChanged(ItemsView sender, ItemsViewSelectionChangedEventArgs args)
     {
-        if (IsLoaded && sender.SelectedItem is VideoPart part && part != ViewModel.SelectedPart)
+        if (IsLoaded && ViewModel is { } model && sender.SelectedItem is VideoPart part && !part.Equals(model.SelectedPart))
         {
-            ViewModel.SelectPartCommand.Execute(part);
+            model.SelectPartCommand.Execute(part);
         }
     }
 
-    private void OnPartChanged(object? sender, EventArgs e)
-        => UpdateSelection();
-
-    private async void OnIndexToggledAsync(object sender, RoutedEventArgs e)
+    private void UpdatePartLayout()
     {
-        await Task.Delay(100);
-        InitializeLayoutAsync();
-    }
-
-    private void UpdateSelection()
-    {
-        if (ViewModel?.SelectedPart is VideoPart part)
-        {
-            View.Select(ViewModel.Parts.ToList().IndexOf(part));
-        }
-    }
-
-    private async void InitializeLayoutAsync()
-    {
-        if (ViewModel.OnlyIndex)
-        {
-            View.Layout = IndexLayout;
-            View.ItemTemplate = IndexTemplate;
-        }
-        else
-        {
-            View.Layout = DefaultLayout;
-            View.ItemTemplate = DefaultTemplate;
-        }
-
-        await Task.Delay(100);
-        View.StartBringItemIntoView(ViewModel.Parts.ToList().IndexOf(ViewModel.SelectedPart), new BringIntoViewOptions { VerticalAlignmentRatio = 0.5 });
+        var onlyIndex = ViewModel?.OnlyIndex == true;
+        View.Layout = onlyIndex ? IndexLayout : DefaultLayout;
+        View.ItemTemplate = onlyIndex ? IndexTemplate : DefaultTemplate;
+        _requestScroll?.Invoke();
     }
 }
 

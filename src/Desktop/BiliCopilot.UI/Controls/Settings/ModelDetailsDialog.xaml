@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentDialog
+    x:Class="BiliCopilot.UI.Controls.Settings.ModelDetailsDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ext="using:BiliCopilot.UI.Extensions"
+    Title="{ext:Locale Name=ModelSettingsDetails}"
+    AutomationProperties.AutomationId="ModelDetailsDialog"
+    CloseButtonText="{ext:Locale Name=Cancel}"
+    DefaultButton="Primary"
+    PrimaryButtonClick="OnPrimaryClick"
+    PrimaryButtonText="{ext:Locale Name=ModelSettingsAssign}"
+    SecondaryButtonClick="OnEditClick"
+    SecondaryButtonText="{ext:Locale Name=ModelSettingsAnnotate}"
+    Style="{StaticResource DefaultContentDialogStyle}">
+
+    <ContentDialog.Resources>
+        <Style x:Key="ColumnHeading" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="IconTile" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource ControlFillColorSecondaryBrush}" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Margin" Value="0,2,6,2" />
+        </Style>
+        <Style x:Key="DeclaredAbility" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+        </Style>
+        <Style x:Key="InactiveAbility" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
+    </ContentDialog.Resources>
+
+    <Grid MaxWidth="460" RowDefinitions="Auto,*,Auto" RowSpacing="14">
+        <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconSparkle}" FontSize="18"
+                          Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                <TextBlock x:Name="Source" Grid.Column="1" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+            </Grid>
+            <TextBox x:Name="Identifier" AutomationProperties.AutomationId="ModelDetailsId"
+                     Header="{ext:Locale Name=ModelId}" IsSpellCheckEnabled="False" TextWrapping="Wrap" />
+            <TextBlock x:Name="Note" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+            <TextBlock x:Name="Conflict" Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                       Text="{ext:Locale Name=ModelSettingsConflict}" TextWrapping="Wrap" Visibility="Collapsed" />
+        </StackPanel>
+        <StackPanel x:Name="Supported" Grid.Row="1" Spacing="6" />
+        <Grid x:Name="AnnotationEditor" Grid.Row="1" RowDefinitions="Auto,*" CornerRadius="7" Visibility="Collapsed"
+              Background="{ThemeResource ControlAltFillColorSecondaryBrush}"
+              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+            <Grid Padding="12,9,16,9" ColumnDefinitions="*,1.2*,*" ColumnSpacing="8"
+                  Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                <TextBlock Style="{StaticResource ColumnHeading}" Text="{ext:Locale Name=ModelSettingsModelVariants}" />
+                <TextBlock x:Name="EvidenceLabel" Grid.Column="1" Style="{StaticResource ColumnHeading}"
+                           Text="{ext:Locale Name=ModelSettingsSource}" />
+                <TextBlock x:Name="CurrentLabel" Grid.Column="2" Style="{StaticResource ColumnHeading}"
+                           Text="{ext:Locale Name=ModelSettingsCurrent}" />
+            </Grid>
+            <ScrollViewer Grid.Row="1" MaxHeight="320" HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="Abilities" Padding="12,0,16,8" />
+            </ScrollViewer>
+        </Grid>
+        <StackPanel Grid.Row="2" Spacing="6">
+            <ComboBox x:Name="Purpose" HorizontalAlignment="Stretch"
+                      AutomationProperties.AutomationId="ModelDetailsRole" Header="{ext:Locale Name=ModelSettingsRole}" />
+            <ComboBox x:Name="Effort" HorizontalAlignment="Stretch" Visibility="Collapsed"
+                      AutomationProperties.AutomationId="ModelDefaultEffort" Header="{ext:Locale Name=ModelEffort}"
+                      ToolTipService.ToolTip="{ext:Locale Name=ModelEffortHint}" />
+            <TextBlock x:Name="NoRole" Text="{ext:Locale Name=ModelSettingsNoRole}" TextWrapping="Wrap" Visibility="Collapsed" />
+            <Button x:Name="Restore" AutomationProperties.AutomationId="ModelDetailsReset"
+                    Content="{ext:Locale Name=ModelSettingsReset}" Style="{StaticResource SubtleButtonStyle}" Visibility="Collapsed" />
+            <TextBlock x:Name="ErrorMessage" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Visibility="Collapsed" />
+        </StackPanel>
+    </Grid>
+</ContentDialog>

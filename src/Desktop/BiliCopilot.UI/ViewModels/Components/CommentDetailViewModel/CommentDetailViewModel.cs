@@ -52,7 +52,8 @@ public sealed partial class CommentDetailViewModel : ViewModelBase<CommentItemVi
         await LoadItemsAsync();
     }
 
-    [RelayCommand]
+    // 首次请求期间仍允许收起和重新展开，LoadItemsAsync 会拦截重复加载。
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ToggleRepliesAsync()
     {
         IsExpanded = !IsExpanded;

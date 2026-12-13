@@ -6,6 +6,7 @@
     xmlns:animations="using:CommunityToolkit.WinUI.Animations"
     xmlns:base="using:Richasy.WinUIKernel.Share.Base"
     xmlns:components="using:BiliCopilot.UI.Controls.Components"
+    xmlns:core="using:BiliCopilot.UI.Controls.Core"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:ext="using:BiliCopilot.UI.Extensions"
     xmlns:local="using:BiliCopilot.UI.Controls"
@@ -32,6 +33,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
             <RowDefinition />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <base:AppTitleBar
@@ -99,6 +101,13 @@
                 </Grid>
             </Grid>
         </NavigationView>
+
+        <core:ListeningMiniBar
+            x:Name="ListeningBar"
+            Grid.Row="2"
+            AutomationProperties.AutomationId="ListeningMiniBar"
+            ExpandRequested="OnOpenListeningWorkspace"
+            Visibility="Collapsed" />
 
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup x:Name="CommonStates">

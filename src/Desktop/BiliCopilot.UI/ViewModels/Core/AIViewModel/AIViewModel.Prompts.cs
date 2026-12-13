@@ -47,14 +47,14 @@ public sealed partial class AIViewModel
 
         var articleSummaryItem = new AIQuickItemViewModel(
             IconGlyph.DocumentOnePageSparkle,
-            "文章总结",
+            ResourceToolkit.GetLocalizedString(StringNames.ArticleSummarize),
             "根据文章内容总结文章",
             "总结《{0}》的内容",
             articleSummarizePrompt,
             SummaryArticleAsync);
         var articleEvaluationItem = new AIQuickItemViewModel(
             IconGlyph.ChatSparkle,
-            "文章评价",
+            ResourceToolkit.GetLocalizedString(StringNames.ArticleEvaluation),
             "根据文章内容及热门评论评价文章",
             "评价《{0}》的内容",
             articleEvaluationPrompt,

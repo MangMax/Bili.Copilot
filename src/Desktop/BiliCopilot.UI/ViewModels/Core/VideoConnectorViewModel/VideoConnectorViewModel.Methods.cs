@@ -136,6 +136,9 @@ public sealed partial class VideoConnectorViewModel
     {
         if (Sections.OfType<VideoPlayerPartSectionDetailViewModel>().FirstOrDefault() is { } parts)
         {
+            if (Parent.UseListeningPartOrder)
+                return Parent.GetAdjacentListeningPart(parts.Parts, CurrentPartId, offset);
+
             var index = parts.Parts.ToList().IndexOf(_part) + offset;
             if (index >= 0 && index < parts.Parts.Count)
                 return parts.Parts[index];

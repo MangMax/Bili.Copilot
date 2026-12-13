@@ -20,6 +20,7 @@
         </Grid.RowDefinitions>
 
         <ComboBox
+            AutomationProperties.AutomationId="SeasonComboBox"
             x:Name="SeasonComboBox"
             Margin="12,8,12,0"
             HorizontalAlignment="Stretch"
@@ -39,7 +40,7 @@
             ViewModel="{x:Bind ViewModel.Page.Parent, Mode=OneWay, FallbackValue={x:Null}}"
             Visibility="{x:Bind ViewModel.Page.Parent.HasPlaylist, Mode=OneWay, FallbackValue=Collapsed}" />
 
-        <ScrollView x:Name="View" Grid.Row="2">
+        <ScrollView x:Name="View" Grid.Row="2" Loaded="OnSeasonViewLoaded">
             <repeater:AppRepeater Margin="12,0,12,12" ItemsSource="{x:Bind local:VideoSeasonSection.GetOrderedVideos(ViewModel.Items, ViewModel.Page.Parent.PlaylistSortIndex), Mode=OneWay}">
                 <repeater:AppRepeater.ItemTemplate>
                     <DataTemplate x:DataType="items:VideoItemViewModel">

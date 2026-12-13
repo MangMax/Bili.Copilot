@@ -425,6 +425,7 @@ public partial class VideoCardControl : LayoutControlBase<VideoItemViewModel>
     private void CreateContextFlyout()
     {
         var menuFlyout = new MenuFlyout() { ShouldConstrainToRootBounds = false };
+        menuFlyout.Items.Add(CardTemplate.ListenItem(nameof(ViewModel.ListenCommand)));
         menuFlyout.Items.Add(CardTemplate.MenuItem(StringNames.PlayInPrivate, IconGlyph.EyeOff, nameof(ViewModel.PlayInPrivateCommand)));
         if (ShowUserSpaceEntry && ViewModel.Style != VideoCardStyle.Moment && ViewModel.CanOpenUserSpace)
         {
@@ -486,6 +487,9 @@ public partial class VideoCardControl : LayoutControlBase<VideoItemViewModel>
             {
                 case nameof(ViewModel.SubmitRecommendationFeedbackCommand):
                     item.Command = ViewModel.SubmitRecommendationFeedbackCommand;
+                    break;
+                case nameof(ViewModel.ListenCommand):
+                    item.Command = ViewModel.ListenCommand;
                     break;
                 case nameof(ViewModel.PlayInPrivateCommand):
                     item.Command = ViewModel.PlayInPrivateCommand;

@@ -192,6 +192,7 @@ public sealed partial class MomentCardControl : LayoutControlBase<MomentItemView
         var menuFlyout = new MenuFlyout() { ShouldConstrainToRootBounds = false };
         if (ViewModel.VideoCover is not null)
         {
+            menuFlyout.Items.Add(CardTemplate.ListenItem(nameof(ViewModel.ListenCommand)));
             menuFlyout.Items.Add(CardTemplate.MenuItem(StringNames.PlayInPrivate, IconGlyph.EyeOff, nameof(ViewModel.PlayInPrivateCommand)));
             menuFlyout.Items.Add(CardTemplate.MenuItem(StringNames.OpenInBrowser, IconGlyph.Globe, nameof(ViewModel.OpenInBroswerCommand)));
             if (ShowUserSpaceEntry)
@@ -227,6 +228,9 @@ public sealed partial class MomentCardControl : LayoutControlBase<MomentItemView
         {
             switch (item.Tag?.ToString())
             {
+                case nameof(ViewModel.ListenCommand):
+                    item.Command = ViewModel.ListenCommand;
+                    break;
                 case nameof(ViewModel.PlayInPrivateCommand):
                     item.Command = ViewModel.PlayInPrivateCommand;
                     break;

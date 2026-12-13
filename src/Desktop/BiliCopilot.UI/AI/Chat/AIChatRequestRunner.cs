@@ -1,5 +1,6 @@
 // Copyright (c) Bili Copilot. All rights reserved.
 
+using BiliCopilot.UI.AI.Models;
 using BiliCopilot.UI.Toolkits;
 
 namespace BiliCopilot.UI.AI.Chat;
@@ -37,6 +38,7 @@ internal sealed class AIChatRequestRunner
     /// <param name="prompt">发送给模型的提示词.</param>
     /// <param name="target">流式结果发布目标.</param>
     /// <param name="onChatStarted">快照读取与初始化成功、即将请求模型时执行的回调，可为空.</param>
+    /// <param name="route">采集上下文前确认的目标.</param>
     /// <returns>发布给界面的最终全文.</returns>
     /// <exception cref="OperationCanceledException">请求被取消.</exception>
     /// <exception cref="AIChatInitializationException">模型服务初始化失败.</exception>
@@ -45,7 +47,8 @@ internal sealed class AIChatRequestRunner
         AIGeneration generation,
         string prompt,
         AIChatStreamTarget target,
-        Action? onChatStarted = null)
+        Action? onChatStarted = null,
+        VideoTaskRoute? route = null)
     {
         ArgumentNullException.ThrowIfNull(generation);
         ArgumentNullException.ThrowIfNull(target);
@@ -54,7 +57,7 @@ internal sealed class AIChatRequestRunner
         token.ThrowIfCancellationRequested();
 
         // 快照在请求开始时捕获一次，请求全程使用同一份配置。
-        var snapshot = await _snapshotReader.ReadAsync(token).ConfigureAwait(false);
+        var snapshot = await _snapshotReader.ReadAsync(route, token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
 
         try

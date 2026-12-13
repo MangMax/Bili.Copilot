@@ -37,8 +37,7 @@ internal sealed partial class VideoMediaHistoryResolver(IPlayerService playerSer
             return Task.FromResult(0d);
         }
 
-        var progress = _snapshot.StartPosition == null ? _view.Progress?.Progress ?? 0d : _snapshot.StartPosition.Value;
-        return Task.FromResult(progress >= _view.Information.Duration - 5 ? 0d : progress);
+        return Task.FromResult(VideoPartSelection.StartPosition(_part, _view.Progress, _snapshot.StartPosition, _view.Information.Duration));
     }
 
     public async Task SaveHistoryAsync(double position, double duration, MpvPlayerState state, bool isExiting = false)

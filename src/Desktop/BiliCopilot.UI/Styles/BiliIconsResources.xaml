@@ -109,4 +109,8 @@
     <x:String x:Key="IconZoomOut">&#xE096;</x:String>
     <x:String x:Key="IconWindowPushpin">&#xE099;</x:String>
     <x:String x:Key="IconWindowPushpinFilled">&#xE09A;</x:String>
+    <x:String x:Key="IconEnterCompactOverlay">&#xE097;</x:String>
+    <x:String x:Key="IconMusicNote2">&#xE058;</x:String>
+    <x:String x:Key="IconChevronUp">&#xE021;</x:String>
+    <x:String x:Key="IconPlayFilled">&#xE068;</x:String>
 </ResourceDictionary>

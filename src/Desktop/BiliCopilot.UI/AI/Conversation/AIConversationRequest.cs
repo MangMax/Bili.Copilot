@@ -1,5 +1,6 @@
 // Copyright (c) Bili Copilot. All rights reserved.
 
+using BiliCopilot.UI.AI.Models;
 using BiliCopilot.UI.AI.Prompts;
 
 namespace BiliCopilot.UI.AI.Conversation;
@@ -13,6 +14,9 @@ namespace BiliCopilot.UI.AI.Conversation;
 /// </remarks>
 public sealed record AIConversationRequest
 {
+    /// <summary>获取本次发送前用户确认过的目标，不含服务密钥。</summary>
+    public VideoTaskRoute? Route { get; init; }
+
     /// <summary>
     /// 获取请求类型，决定上下文采集范围与提示词占位符.
     /// </summary>

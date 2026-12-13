@@ -17,6 +17,13 @@ public sealed partial class BlurCoverImage : ReloadableCoverImage
 
     public bool ShouldAppendOffsetHeight { get; set; } = true;
 
+    /// <summary>
+    /// Blur the whole backdrop when text and controls sit on top of the image.
+    /// </summary>
+    public bool IsFullyBlurred { get; set; }
+
+    internal event Action<CanvasBitmap>? CoverDrawn;
+
     private static readonly BlurCanvasEffect _blurEffect = new();
 
     /// <summary>
@@ -61,6 +68,7 @@ public sealed partial class BlurCoverImage : ReloadableCoverImage
         var destRect = new Rect(0, 0, DecodeWidth, DecodeHeight);
         var sourceRect = new Rect(0, 0, width, height);
         DrawBlurImage(canvasBitmap, destRect, sourceRect);
+        CoverDrawn?.Invoke(canvasBitmap);
     }
 
     protected override string GetCacheSubFolder()
@@ -81,7 +89,7 @@ public sealed partial class BlurCoverImage : ReloadableCoverImage
 
         _blurEffect.Source = canvasBitmap;
         _blurEffect.BlurAmount = CanvasImageSource.ConvertDipsToPixels(28, CanvasDpiRounding.Round);
-        _blurEffect.CrossfadeVerticalOffset = crossfadeOffset;
+        _blurEffect.CrossfadeVerticalOffset = IsFullyBlurred ? -crossfadeLength : crossfadeOffset;
         _blurEffect.CrossfadeVerticalLength = crossfadeLength;
         _blurEffect.SourceRectangle = sourceRect;
         _blurEffect.DestinationRectangle = destinationRect;

@@ -349,11 +349,40 @@ public sealed partial class PlayerViewModel
 
     private void OnConnectorPropertiesUpdated(object? sender, PlayerInformationUpdatedEventArgs e)
     {
-        var updater = _smtc!.DisplayUpdater;
-        //updater.AppMediaId = GetSnapshotItemId();
-        updater.Type = MediaPlaybackType.Video;
-        updater.VideoProperties.Title = e.Title;
-        updater.VideoProperties.Subtitle = e.Subtitle;
+        _mediaMetadata = e;
+        ListeningCover = e.Cover as Uri;
+        var video = sender as VideoConnectorViewModel;
+        ListeningPartTitle = video?.ListeningPartTitle;
+        ListeningPartDuration = video?.ListeningPartDuration ?? 0;
+        var author = video is null ? e.Subtitle : video.ListeningAuthor;
+        ListeningAuthor = author;
+        ListeningSubtitle = ListeningPartTitle is null ? author
+            : string.IsNullOrWhiteSpace(author) ? ListeningPartTitle : $"{author} · {ListeningPartTitle}";
+        UpdateSystemMediaMetadata();
+    }
+
+    private void UpdateSystemMediaMetadata()
+    {
+        if (_smtc is null || _mediaMetadata is not { } e)
+        {
+            return;
+        }
+
+        var updater = _smtc.DisplayUpdater;
+        if (IsAudioOnly)
+        {
+            // 听视频时系统媒体浮层按「音乐」展示，标题、作者与封面仍然来自当前稿件。
+            updater.Type = MediaPlaybackType.Music;
+            updater.MusicProperties.Title = e.Title ?? string.Empty;
+            updater.MusicProperties.Artist = ListeningSubtitle ?? string.Empty;
+        }
+        else
+        {
+            updater.Type = MediaPlaybackType.Video;
+            updater.VideoProperties.Title = e.Title;
+            updater.VideoProperties.Subtitle = e.Subtitle;
+        }
+
         if (e.Cover is RandomAccessStreamReference streamRef)
         {
             updater.Thumbnail = streamRef;
@@ -799,7 +828,22 @@ public sealed partial class PlayerViewModel
     {
         args.Cancel = true;
         // Start teardown after the native close notification returns.
-        queue.TryEnqueue(Close);
+        queue.TryEnqueue(CloseOrCollapse);
+    }
+
+    internal void CloseOrCollapse()
+    {
+        if (IsAudioOnly && IsSessionCurrent() && !this.Get<AppViewModel>().IsClosed)
+        {
+            if (!IsListeningCollapsed)
+            {
+                _ = BiliCopilot.UI.Controls.Core.ListeningSession.CollapseAsync(this);
+            }
+
+            return;
+        }
+
+        Close();
     }
 
     private async void OnPlayerPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -817,6 +861,14 @@ public sealed partial class PlayerViewModel
         if (e.PropertyName == nameof(Player.IsPlaybackInitialized))
         {
             UpdateTaskbarPlayback();
+            OnPropertyChanged(nameof(CanListen));
+            if (Player.IsPlaybackInitialized && !_playbackRefresh.IsRefreshing && !IsLive
+                && IsAudioOnly && _sourceResolver is not DashMediaSourceResolver { IsAudioOnly: true })
+            {
+                IsAudioOnly = false;
+                UpdateSystemMediaMetadata();
+            }
+
             OnPropertyChanged(nameof(IsPlaybackRefreshAvailable));
             RefreshPlaybackCommand.NotifyCanExecuteChanged();
         }
@@ -841,15 +893,7 @@ public sealed partial class PlayerViewModel
             // 按“当前时间落在哪个章节区间”判定正在播放的章节.
             // 旧实现用 |Position - 章节起点| < 2，只在经过起点前后两秒内为真，
             // 因此播放推进到章节中段时高亮会消失.
-            var currentPosition = Player.Position;
-            foreach (var chapter in Chapters)
-            {
-                var chapterEnd = chapter.EndPosition > chapter.Position
-                    ? chapter.EndPosition
-                    : Player.Duration;
-                chapter.IsPlaying = currentPosition >= chapter.Position && currentPosition < chapterEnd;
-                chapter.IsPlayed = chapterEnd > chapter.Position && currentPosition >= chapterEnd;
-            }
+            UpdateChapterPosition();
 
             if (Player.Duration > 5)
             {
@@ -858,13 +902,9 @@ public sealed partial class PlayerViewModel
                 var endSec = isShowTip ? 2 : 0.1;
                 if (Math.Abs(Player.Position - Player.Duration) < endSec)
                 {
-                    IsHoldingSpeedChanging = false;
-                    if (Math.Abs(_lastSpeed - Player.PlaybackRate) > 0.01)
+                    if (IsHoldingSpeedChanging && !await EndSpeedHoldAsync())
                     {
-                        if (!await ChangeSpeedAsync(_lastSpeed))
-                        {
-                            return;
-                        }
+                        return;
                     }
 
                     if (_isTlsFailed)
@@ -1071,6 +1111,7 @@ public sealed partial class PlayerViewModel
             return;
         }
 
+        ResetVideoTasks();
         _mediaDisplaySource?.Suspend();
         _danmakuPlaybackVersion++;
         _isDanmakuInitialized = true;
@@ -1084,6 +1125,12 @@ public sealed partial class PlayerViewModel
 
     private void OnConnectorPlaylistInitialized(object? sender, PlaylistInitializedEventArgs e)
     {
+        if (!e.CanNext && IsNextTipShown)
+        {
+            RequestHideNextTip?.Invoke(this, EventArgs.Empty);
+            IsNextTipShownInThisMedia = false;
+        }
+
         IsPrevButtonEnabled = e.CanPrev;
         IsNextButtonEnabled = e.CanNext;
         PrevButtonToolTip = string.Format(ResourceToolkit.GetLocalizedString(StringNames.PrevVideoTemplate), e.PrevTitle);
@@ -1136,6 +1183,11 @@ public sealed partial class PlayerViewModel
             return;
         }
 
+        ReleaseRightKey();
+    }
+
+    private void ReleaseRightKey()
+    {
         _rightKeyLongPressTimer?.Stop();
         if (_isRightKeyTripleSpeed)
         {
@@ -1146,14 +1198,31 @@ public sealed partial class PlayerViewModel
         _isRightKeyDown = false;
     }
 
+    private bool DeferWindowKey(InputKeyboardSource sender, KeyEventArgs args, bool keyDown)
+    {
+        if (IsAudioOnly && sender != _keyboardSource)
+        {
+            return true;
+        }
+
+        ReconcileRightKeyState(args.VirtualKey);
+        if (!IsAudioOnly || Window?.DeferListeningKey(this, args, keyDown) == false)
+        {
+            return IsPopupVisible || IsExtraPanelVisible || Window?.IsTextInputFocused == true;
+        }
+
+        // 长按中切到滑块或抽屉时，只结束加速，不再触发快进。
+        if (_isRightKeyDown && args.VirtualKey == Windows.System.VirtualKey.Right)
+        {
+            ReleaseRightKey();
+        }
+
+        return true;
+    }
+
     private void OnWindowKeyDown(InputKeyboardSource sender, KeyEventArgs args)
     {
-        // KeyUp 可能永远到不了（按键期间窗口失焦、长按中点开弹幕输入框、弹层开合等），
-        // 此后右方向键永久失效。长按状态机不能靠事件计数：任何按键事件到达时，
-        // 只要右方向键实际已松开，就按 KeyUp 的收尾语义先结清状态。
-        ReconcileRightKeyState(args.VirtualKey);
-
-        if (IsControlsVisible || IsPopupVisible || IsExtraPanelVisible || Window?.IsTextInputFocused == true)
+        if (DeferWindowKey(sender, args, keyDown: true) || IsControlsVisible)
         {
             return;
         }
@@ -1179,10 +1248,7 @@ public sealed partial class PlayerViewModel
 
     private async void OnWindowKeyUp(InputKeyboardSource sender, KeyEventArgs args)
     {
-        // 当前事件的 KeyUp 本身就是收尾信号，不能提前对账吞掉它。
-        ReconcileRightKeyState(args.VirtualKey);
-
-        if (IsPopupVisible || IsExtraPanelVisible || Window?.IsTextInputFocused == true)
+        if (DeferWindowKey(sender, args, keyDown: false))
         {
             return;
         }
@@ -1349,23 +1415,16 @@ public sealed partial class PlayerViewModel
 
         // 章节数据来自 B 站播放接口的 view_points 字段，
         // 而不是 mpv 的 chapter-list（B 站的 DASH 流不含内嵌章节，该属性恒为空）.
+        var isCurrent = CapturePlaybackValidity();
         var chapters = await videoResolver.GetChaptersAsync();
-        _isChapterInitialized = true;
-        if (chapters.Count == 0)
+        if (!isCurrent() || _isChapterInitialized)
         {
             return;
         }
 
-        Chapters.Clear();
-        var index = 0;
-        foreach (var chapter in chapters)
-        {
-            Chapters.Add(new ChapterItemViewModel(index, chapter.Title, chapter.StartTime, chapter.EndTime, SelectChapterAsync));
-            index++;
-        }
-
-        IsChapterListAvailable = Chapters.Count > 0;
-        ChapterInitialized?.Invoke(this, EventArgs.Empty);
+        _isChapterInitialized = true;
+        SetPlatformChapters(chapters.Select((chapter, index) =>
+            new ChapterItemViewModel(index, chapter.Title, chapter.StartTime, chapter.EndTime, SelectChapterAsync)).ToArray());
     }
 
     /// <summary>
@@ -1377,7 +1436,7 @@ public sealed partial class PlayerViewModel
     {
         // 第一个章节的 Position 就是 0，用 > 0 判断会把它当成“无效位置”而直接返回，
         // 表现为点击第一个章节无法跳转.
-        return chapter.Position >= 0
+        return chapter.Position >= 0 && Chapters.Contains(chapter)
             ? ChangePositionAsync(chapter.Position)
             : Task.CompletedTask;
     }
@@ -1487,6 +1546,8 @@ public sealed partial class PlayerViewModel
         }
     }
 
+    internal string? ListeningSubtitleKey { get; private set; }
+
     private async Task LoadSubtitlesAsync()
     {
         try
@@ -1498,6 +1559,10 @@ public sealed partial class PlayerViewModel
                 var aid = videoVM._view.Information.Identifier.Id;
                 var cid = videoVM._part.Identifier.Id;
                 var metas = await service.GetSubtitleMetasAsync(aid, cid);
+                if (Connector != videoVM || videoVM.CurrentPartId != cid || videoVM.AvId != aid)
+                {
+                    return;
+                }
 
                 // 字幕轨集合按播放会话重建，上一会话记住的轨不再有意义。
                 _rememberedSubtitleId = null;
@@ -1511,6 +1576,8 @@ public sealed partial class PlayerViewModel
                     }
                 }
 
+                ListeningSubtitleKey = $"video:{aid}:{cid}";
+                OnPropertyChanged(nameof(ListeningSubtitleKey));
                 SelectSubtitleByPreference();
 
                 IsSubtitleEmpty = Subtitles.Count == 0;

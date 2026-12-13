@@ -13,7 +13,7 @@ public class AIChatRequestRunnerTests
     [Fact]
     public async Task RunAsync_EmptyResponse_ThrowsTypedExceptionWithProviderAndModel()
     {
-        var snapshot = new AIChatConfigSnapshot("OpenAI", "gpt-test", new object(), useStreaming: false);
+        var snapshot = FakeSnapshotReader.Create("OpenAI", "gpt-test", useStreaming: false);
         var runner = CreateRunner(snapshot, (_, _, _, _) => Task.FromResult(string.Empty));
         var stream = new QueueStreamTarget();
         using var generation = new AIGenerationCoordinator().Begin();
@@ -29,7 +29,7 @@ public class AIChatRequestRunnerTests
     [Fact]
     public async Task RunAsync_InitializationFailure_ThrowsTypedExceptionWithInnerError()
     {
-        var snapshot = new AIChatConfigSnapshot("DeepSeek", "deepseek-chat", new object(), useStreaming: false);
+        var snapshot = FakeSnapshotReader.Create("DeepSeek", "deepseek-chat", useStreaming: false);
         var stream = new QueueStreamTarget();
         using var generation = new AIGenerationCoordinator().Begin();
         var client = new FakeChatModelClient((_, _, _, _) => Task.FromResult("不应调用"))
@@ -51,7 +51,7 @@ public class AIChatRequestRunnerTests
     [Fact]
     public async Task RunAsync_Cancellation_PropagatesAndNeverPublishesFinal()
     {
-        var snapshot = new AIChatConfigSnapshot("OpenAI", "gpt-test", new object(), useStreaming: true);
+        var snapshot = FakeSnapshotReader.Create("OpenAI", "gpt-test", useStreaming: true);
         var stream = new QueueStreamTarget();
         using var generation = new AIGenerationCoordinator().Begin();
         var client = new FakeChatModelClient((_, _, onDelta, cancellationToken) =>
@@ -73,7 +73,7 @@ public class AIChatRequestRunnerTests
     [Fact]
     public async Task RunAsync_StreamingDeltas_PublishInOrderAndFinalTextImmediately()
     {
-        var snapshot = new AIChatConfigSnapshot("OpenAI", "gpt-test", new object(), useStreaming: true);
+        var snapshot = FakeSnapshotReader.Create("OpenAI", "gpt-test", useStreaming: true);
         var stream = new QueueStreamTarget();
         using var generation = new AIGenerationCoordinator().Begin();
         var client = new FakeChatModelClient((_, _, onDelta, _) =>
@@ -99,7 +99,7 @@ public class AIChatRequestRunnerTests
     [Fact]
     public async Task RunAsync_EmptyDeltas_DoNotScheduleOrPublishAndCountAsEmptyResponse()
     {
-        var snapshot = new AIChatConfigSnapshot("OpenAI", "gpt-test", new object(), useStreaming: true);
+        var snapshot = FakeSnapshotReader.Create("OpenAI", "gpt-test", useStreaming: true);
         var stream = new QueueStreamTarget();
         using var generation = new AIGenerationCoordinator().Begin();
         var client = new FakeChatModelClient((_, _, onDelta, _) =>
@@ -120,7 +120,7 @@ public class AIChatRequestRunnerTests
     [Fact]
     public async Task RunAsync_NonStreaming_PublishesSingleFinalAndPassesNoDeltaCallback()
     {
-        var snapshot = new AIChatConfigSnapshot("OpenAI", "gpt-test", new object(), useStreaming: false);
+        var snapshot = FakeSnapshotReader.Create("OpenAI", "gpt-test", useStreaming: false);
         var stream = new QueueStreamTarget();
         using var generation = new AIGenerationCoordinator().Begin();
         var client = new FakeChatModelClient((_, _, _, _) => Task.FromResult("完整回答"));
@@ -138,7 +138,7 @@ public class AIChatRequestRunnerTests
     [Fact]
     public async Task RunAsync_ReplacedGeneration_DropsLateChunksAndKeepsNewFinal()
     {
-        var snapshot = new AIChatConfigSnapshot("OpenAI", "gpt-test", new object(), useStreaming: true);
+        var snapshot = FakeSnapshotReader.Create("OpenAI", "gpt-test", useStreaming: true);
         var stream = new QueueStreamTarget();
         var coordinator = new AIGenerationCoordinator();
         var firstStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -180,8 +180,8 @@ public class AIChatRequestRunnerTests
     [Fact]
     public async Task RunAsync_ConfigSwitchMidRequest_UsesSnapshotCapturedAtStart()
     {
-        var original = new AIChatConfigSnapshot("OpenAI", "gpt-start", new object(), useStreaming: false);
-        var switched = new AIChatConfigSnapshot("DeepSeek", "deepseek-chat", new object(), useStreaming: true);
+        var original = FakeSnapshotReader.Create("OpenAI", "gpt-start", useStreaming: false);
+        var switched = FakeSnapshotReader.Create("DeepSeek", "deepseek-chat", useStreaming: true);
         var reader = new FakeSnapshotReader(original);
         var stream = new QueueStreamTarget();
         using var generation = new AIGenerationCoordinator().Begin();

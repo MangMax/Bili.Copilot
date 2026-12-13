@@ -77,6 +77,42 @@ public sealed partial class PlayerViewModel
         }
     }
 
+    [RelayCommand]
+    private async Task ToggleAudioOnlyAsync()
+    {
+        if (!CanRefreshPlayback() || _playbackCoreGate.IsCoreDead || _sourceResolver is not DashMediaSourceResolver { CanListen: true } resolver)
+        {
+            return;
+        }
+
+        var audioOnly = !IsAudioOnly;
+        var isCurrent = CapturePlaybackValidity();
+        bool StillCurrent() => isCurrent() && ReferenceEquals(resolver, _sourceResolver);
+        var operation = _playbackRefresh.RefreshAsync(
+            token => resolver.PrepareRefreshAsync(audioOnly, token),
+            async (prepared, token) =>
+            {
+                if (await ReopenPlaybackAsync(prepared.Source, token, StillCurrent, explicitStartPosition: null)
+                    && StillCurrent())
+                {
+                    prepared.Commit();
+                    IsAudioOnly = resolver.IsAudioOnly;
+                    UpdateSystemMediaMetadata();
+                }
+            },
+            StillCurrent,
+            ReportPlaybackRefreshFailure);
+        RefreshPlaybackCommand.NotifyCanExecuteChanged();
+        try
+        {
+            await operation;
+        }
+        finally
+        {
+            RefreshPlaybackCommand.NotifyCanExecuteChanged();
+        }
+    }
+
     private Task RefreshRecordedPlaybackAsync(MediaSourceResolverBase resolver, Func<bool> isCurrent)
         => _playbackRefresh.RefreshAsync(
             resolver.RefreshSourceAsync,

@@ -72,6 +72,8 @@
                 <DropDownButton
                     HorizontalAlignment="Left"
                     HorizontalContentAlignment="Left"
+                    AutomationProperties.AutomationId="LiveQualityPicker"
+                    AutomationProperties.Name="{ext:Locale Name=Quality}"
                     ToolTipService.ToolTip="{ext:Locale Name=Quality}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon
@@ -97,6 +99,7 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:LiveQualityOption">
                                         <Button
+                                            AutomationProperties.AutomationId="LiveQualityOption"
                                             HorizontalAlignment="Left"
                                             Click="OnLiveQualityItemClick"
                                             Style="{StaticResource ItemButtonStyle}">
@@ -134,6 +137,8 @@
                 <DropDownButton
                     HorizontalAlignment="Left"
                     HorizontalContentAlignment="Left"
+                    AutomationProperties.AutomationId="LivePlayLinePicker"
+                    AutomationProperties.Name="{ext:Locale Name=PlayLine}"
                     ToolTipService.ToolTip="{ext:Locale Name=PlayLine}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon
@@ -159,6 +164,7 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:LiveLineOption">
                                         <Button
+                                            AutomationProperties.AutomationId="LiveLineOption"
                                             HorizontalAlignment="Left"
                                             Click="OnLiveLineItemClick"
                                             Style="{StaticResource ItemButtonStyle}">
@@ -307,6 +313,8 @@
                     VerticalAlignment="Stretch"
                     Fill="Transparent"
                     Visibility="{x:Bind ViewModel.IsWindowDeactivated, Mode=OneWay}" />
+                <local:ListeningSurface x:Name="AudioSurface" x:Load="{x:Bind ViewModel.IsAudioOnly, Mode=OneWay}"
+                                        ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
                 <components:LoadingWidget
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
@@ -322,6 +330,7 @@
                     <Grid Grid.Row="1">
                         <local:OverlayTransportControls
                             x:Name="TransportControls"
+                            Visibility="{x:Bind ViewModel.IsAudioOnly, Mode=OneWay, Converter={StaticResource BoolToVisibilityReverseConverter}}"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Stretch"
                             PlaybackLayoutToggleRequested="OnLayoutToggleRequested"
@@ -458,12 +467,12 @@
                         CornerRadius="20"
                         Orientation="Horizontal"
                         Visibility="{x:Bind ViewModel.IsProgressChanging, Mode=OneWay}">
-                        <TextBlock VerticalAlignment="Center" Text="{x:Bind GetTimeText(ViewModel.Player.Position), Mode=OneWay}" />
+                        <TextBlock VerticalAlignment="Center" Text="{x:Bind GetTimeText(ViewModel.Player.Position, ViewModel.IsAudioOnly), Mode=OneWay}" />
                         <TextBlock
                             Margin="8,0"
                             VerticalAlignment="Center"
                             Text="/" />
-                        <TextBlock VerticalAlignment="Center" Text="{x:Bind GetTimeText(ViewModel.Player.Duration), Mode=OneWay}" />
+                        <TextBlock VerticalAlignment="Center" Text="{x:Bind GetDurationText(ViewModel.Player.Duration, ViewModel.IsAudioOnly, ViewModel.ListeningPartDuration), Mode=OneWay}" />
                         <animations:Implicit.ShowAnimations>
                             <animations:OpacityAnimation
                                 From="0.0"
@@ -541,18 +550,19 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <Grid
-                            x:Name="VolumeContainer"
                             Width="4"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Stretch"
                             Background="{ThemeResource ProgressBarBackgroundThemeBrush}"
                             CornerRadius="2">
                             <Border
-                                x:Name="VolumeThumb"
-                                Width="4"
-                                VerticalAlignment="Bottom"
                                 Background="{ThemeResource AccentFillColorDefaultBrush}"
-                                CornerRadius="2" />
+                                CornerRadius="2"
+                                RenderTransformOrigin="0.5,1">
+                                <Border.RenderTransform>
+                                    <ScaleTransform ScaleY="{x:Bind local:PlayerOverlay.GetVolumeScale(ViewModel.CurrentVolume, ViewModel.MaxVolume), Mode=OneWay}" />
+                                </Border.RenderTransform>
+                            </Border>
                         </Grid>
                         <TextBlock
                             Grid.Row="1"
@@ -798,6 +808,7 @@
                     <Grid x:Name="HeaderNavigation">
                         <Grid x:Name="HeaderBackHost" Visibility="Collapsed">
                             <Button
+                                AutomationProperties.AutomationId="PlayerBack"
                                 Command="{x:Bind ViewModel.BackCommand, Mode=OneWay}"
                                 Style="{StaticResource LeftEdgeButtonStyle}"
                                 AutomationProperties.Name="{ext:Locale Name=Back}"
@@ -858,7 +869,7 @@
                                 Margin="12,0,0,0"
                                 HorizontalContentAlignment="Stretch"
                                 VerticalContentAlignment="Center"
-                                x:Load="{x:Bind ViewModel.IsSourceSelectable, Mode=OneWay}">
+                                x:Load="{x:Bind ViewModel.CanSelectVideoSource, Mode=OneWay}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon
                                         FontFamily="{StaticResource BiliIconsFontFamily}"
@@ -959,6 +970,7 @@
                                     <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconArrowSync}" FontSize="14" />
                                 </Button>
                                 <Button
+                                    AutomationProperties.AutomationId="HeaderTopMostButton"
                                     x:Name="HeaderTopMostButton"
                                     Style="{StaticResource IndependentHeaderButtonStyle}"
                                     VerticalAlignment="Center"
