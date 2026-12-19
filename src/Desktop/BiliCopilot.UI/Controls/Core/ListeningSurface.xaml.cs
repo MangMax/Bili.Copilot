@@ -1,6 +1,5 @@
 // Copyright (c) Bili Copilot. All rights reserved.
 
-using BiliCopilot.UI.Icons;
 using BiliCopilot.UI.Models.Constants;
 using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Core;
@@ -202,6 +201,7 @@ public sealed partial class ListeningSurface : PlayerControlBase
         _player?.PropertyChanged -= OnPlayerChanged;
         _session?.Changed -= OnSessionChanged;
         _player = player;
+        UpdatePin();
         UpdateMiniSize();
         _session = player is null ? null : ListeningSession.For(player);
         _session?.RefreshMedia();
@@ -229,6 +229,9 @@ public sealed partial class ListeningSurface : PlayerControlBase
     {
         switch (e.PropertyName)
         {
+            case nameof(PlayerViewModel.IsTopMost):
+                UpdatePin();
+                break;
             case nameof(PlayerViewModel.IsControlsVisible):
                 UpdateHeader();
                 break;
@@ -415,11 +418,12 @@ public sealed partial class ListeningSurface : PlayerControlBase
             UpdateHeader();
             Modes.SelectedItem = Modes.Items[(int)mode];
             var full = _source?.IsFullScreen == true;
-            FullScreenIcon.Glyph = ScreenOptionIcon.Glyph = full ? IconGlyph.FullScreenMinimize : IconGlyph.FullScreenMaximize;
-            var tip = ResourceToolkit.GetLocalizedString(full ? StringNames.ExitFullScreen : StringNames.EnterFullScreen);
-            ScreenOption.Text = tip;
-            ToolTipService.SetToolTip(FullScreen, tip);
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(FullScreen, tip);
+            PinWindow.Visibility = Visible(!IsWorkspace && !full);
+            CloseWindow.Visibility = Visible(!IsWorkspace && full);
+            ExpandWindow.Visibility = Visible(IsWorkspace);
+            EnterScreenMark.Visibility = Visible(!full);
+            ExitScreenMark.Visibility = Visible(full);
+            SetActionLabel(FullScreen, full ? StringNames.ExitFullScreen : StringNames.EnterFullScreen);
             // One transport stays bound during resizing, drawer transitions and mode switches.
             ContentArea.Margin = _floating ? new Thickness(0) : new Thickness(margin, 0, margin, 0);
             ContentArea.ColumnSpacing = split ? 34 : 0;
@@ -578,12 +582,12 @@ public sealed partial class ListeningSurface : PlayerControlBase
     private void UpdateHeaderLayout()
     {
         var chrome = ListeningPresentation.Header(Root.ActualWidth, _captionLeft, _captionRight);
-        Header.Margin = new Thickness(chrome.Left, chrome.Top, chrome.Right, 0);
+        Header.Height = chrome.Stacked ? 90 : 56;
+        Header.Margin = new Thickness(chrome.Left, 0, chrome.Right, 0);
+        Grid.SetRow(Modes, chrome.Stacked ? 1 : 0);
         WindowTools.Margin = new Thickness(0, 0, chrome.ToolsInset, 0);
-        Drawer.Margin = new Thickness(0, _floating || IsClean ? IsWorkspace ? 0 : 46 : chrome.Top + Header.Height, 0, 0);
-        VideoLabel.Visibility = BackdropLabel.Visibility = Visible(chrome.Labels);
-        ExpandWindow.Visibility = Visible(IsWorkspace && chrome.Labels);
-        FloatButton.Visibility = FullScreen.Visibility = Visible(chrome.WindowButtons);
+        Drawer.Margin = new Thickness(0, _floating || IsClean ? IsWorkspace ? 0 : 46 : Header.Height, 0, 0);
+        VideoLabel.Visibility = BackdropLabel.Visibility = ToolsDivider.Visibility = Visible(chrome.Labels);
         foreach (var tab in Modes.Items)
         {
             tab.Padding = new Thickness(chrome.Labels ? 20 : 10, 6, chrome.Labels ? 20 : 10, 6);
@@ -604,17 +608,19 @@ public sealed partial class ListeningSurface : PlayerControlBase
         }
     }
 
-    private void OnOptionsOpening()
+    private void UpdatePin()
     {
-        var full = _source?.IsFullScreen == true;
-        FloatOption.Visibility = Visible(FloatButton.Visibility == Visibility.Collapsed);
-        ScreenOption.Visibility = Visible(FullScreen.Visibility == Visibility.Collapsed);
-        ExpandOption.Visibility = Visible(IsWorkspace && ExpandWindow.Visibility == Visibility.Collapsed);
-        PinOption.Visibility = Visible(!IsWorkspace && !full);
-        PinOption.IsChecked = ViewModel.IsTopMost;
-        ReloadOption.Visibility = Visible(ViewModel.IsPlaybackRefreshAvailable);
-        BackOption.Visibility = Visible(ViewModel.UseIntegrationOperation);
-        CloseOption.Visibility = Visible(!IsWorkspace && full);
+        var pinned = _player?.IsTopMost == true;
+        PinMark.Rotation = pinned ? 0 : 35;
+        PinMark.Fill = pinned ? PinMark.Stroke : null;
+        SetActionLabel(PinWindow, pinned ? StringNames.ListeningUnpin : StringNames.TopWindow);
+    }
+
+    private static void SetActionLabel(Button button, StringNames name)
+    {
+        var text = ResourceToolkit.GetLocalizedString(name);
+        ToolTipService.SetToolTip(button, text);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, text);
     }
 
     private void OnCloseWindow() => ViewModel.CloseOrCollapse();

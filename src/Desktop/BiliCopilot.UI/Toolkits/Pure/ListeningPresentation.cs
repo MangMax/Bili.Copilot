@@ -13,7 +13,7 @@ internal readonly record struct ListeningStart(double Position)
 
 internal enum VerseEntranceKind { Rise, Duet, Focus, Fade }
 
-internal readonly record struct ListeningHeader(double Left, double Top, double Right, double ToolsInset, bool Labels, bool WindowButtons);
+internal readonly record struct ListeningHeader(double Left, double Right, double ToolsInset, bool Labels, bool Stacked);
 
 internal readonly record struct ListeningPresentation(double Inset, double Margin, double CoverWidth)
 {
@@ -32,18 +32,14 @@ internal readonly record struct ListeningPresentation(double Inset, double Margi
         return new(inset, margin, side);
     }
 
-    // Keep the mode selector centred on wide windows. If the native caption leaves too
-    // little room, put the whole strip below it so its hit targets remain reachable.
+    // Keep the tabs centred across the window when both tool groups clear the native caption.
+    // At narrow widths only the tabs move down, leaving the window controls in the title bar.
     internal static ListeningHeader Header(double width, double left, double right)
     {
         var available = width - left - right;
-        if (available < 390 && left + right > 0)
-        {
-            return new(8, 48, 8, 0, false, width >= 500);
-        }
-
-        var centered = available >= 760;
-        return new(left + 10, 0, centered ? 10 : right + 10, centered ? right : 0, available >= 650, available >= 500);
+        var stacked = available < 528;
+        var centered = stacked || width - (2 * Math.Max(left, right)) >= 660;
+        return new(left + 8, centered ? 8 : right + 8, centered ? right : 0, available >= 650, stacked);
     }
 
     internal bool CanDock(double width, double height)

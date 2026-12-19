@@ -5,13 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Width="20" Height="20" IsHitTestVisible="False" IsTabStop="False">
     <UserControl.Resources>
-        <Style TargetType="Path">
-            <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
-            <Setter Property="StrokeThickness" Value="1.65" />
-            <Setter Property="StrokeStartLineCap" Value="Round" />
-            <Setter Property="StrokeEndLineCap" Value="Round" />
-            <Setter Property="StrokeLineJoin" Value="Round" />
-        </Style>
+        <Style TargetType="Path" BasedOn="{StaticResource ListeningMarkStyle}" />
     </UserControl.Resources>
     <Grid>
         <Path x:Name="SequentialMark" Visibility="Collapsed" Data="M2.5,4 H14 M2.5,10 H11 M2.5,16 H9 M15.5,7 V16 M12.5,13 L15.5,16 L18.5,13" />

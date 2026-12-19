@@ -7,22 +7,25 @@ namespace BiliCopilot.UI.Tests;
 public sealed class ListeningPresentationTests
 {
     [Theory]
-    [InlineData(1280, 144, true, true, true)]
-    [InlineData(920, 144, true, true, true)]
-    [InlineData(820, 144, false, true, true)]
-    [InlineData(700, 144, false, false, true)]
-    [InlineData(560, 144, false, false, false)]
-    [InlineData(446, 144, true, false, false)]
-    [InlineData(430, 0, true, false, false)]
+    [InlineData(1280, 144, true, true, false)]
+    [InlineData(948, 144, true, true, false)]
+    [InlineData(920, 144, false, true, false)]
+    [InlineData(794, 144, false, true, false)]
+    [InlineData(672, 144, false, false, false)]
+    [InlineData(671, 144, true, false, true)]
+    [InlineData(480, 144, true, false, true)]
+    [InlineData(430, 0, true, false, true)]
     public void HeaderKeepsWindowCommandsClearOfSystemButtons(
-        double width, double caption, bool centered, bool labels, bool windowButtons)
+        double width, double caption, bool centered, bool labels, bool stacked)
     {
         var header = ListeningPresentation.Header(width, 0, caption);
         Assert.Equal(centered, header.Left == header.Right);
         Assert.Equal(labels, header.Labels);
-        Assert.Equal(windowButtons, header.WindowButtons);
-        Assert.True(header.Top >= 48 || header.Right + header.ToolsInset >= caption);
-        Assert.True(header.Top == 0 || width - caption < 390);
+        Assert.Equal(stacked, header.Stacked);
+        Assert.True(header.Right + header.ToolsInset >= caption);
+        var tabs = stacked ? 0 : labels ? 216 : 156;
+        var tools = labels ? 200 : 142;
+        Assert.True(width - header.Left - header.Right - header.ToolsInset >= (tools * 2) + tabs);
     }
 
     [Theory]
