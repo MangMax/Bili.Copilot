@@ -2,6 +2,7 @@
 
 using BiliCopilot.UI.Controls.Core;
 using BiliCopilot.UI.Player;
+using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Core;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -14,6 +15,9 @@ namespace BiliCopilot.UI.Forms;
 public sealed partial class PlayerWindow
 {
     private readonly PlayerWindowListeningKeys<VirtualKey> _listeningKeys = new(VirtualKey.Escape);
+
+    internal void SetListeningLayout(ListeningMiniLayout? layout)
+        => _presentation.SetListeningLayout(layout);
 
     internal bool DeferListeningKey(PlayerViewModel player, KeyEventArgs args, bool keyDown)
     {
@@ -32,7 +36,7 @@ public sealed partial class PlayerWindow
         {
             target = ListeningKeyTarget.Control;
         }
-        else if (surface.HasOpenDrawer)
+        else if (surface.HasOpenDrawer || (surface.IsClean && args.VirtualKey == VirtualKey.Escape))
         {
             target = ListeningKeyTarget.Drawer;
         }

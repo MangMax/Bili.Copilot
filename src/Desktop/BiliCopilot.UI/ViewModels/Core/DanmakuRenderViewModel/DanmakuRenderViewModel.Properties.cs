@@ -10,6 +10,7 @@ namespace BiliCopilot.UI.ViewModels.Core;
 
 public sealed partial class DanmakuRenderViewModel
 {
+    private const string DefaultFontFamily = "Segoe UI";
     private int _position;
     private IList<DanmakuInformation>? _cachedDanmakus;
 
@@ -23,7 +24,7 @@ public sealed partial class DanmakuRenderViewModel
     public partial double DanmakuFontSize { get; set; }
 
     [ObservableProperty]
-    public partial string DanmakuFontFamily { get; set; }
+    public partial string DanmakuFontFamily { get; set; } = DefaultFontFamily;
 
     [ObservableProperty]
     public partial double DanmakuArea { get; set; }

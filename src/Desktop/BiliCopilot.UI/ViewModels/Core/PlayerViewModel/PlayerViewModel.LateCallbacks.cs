@@ -13,9 +13,14 @@ internal enum SmtcPlayerAction
     None,
 
     /// <summary>
-    /// 播放/暂停。
+    /// 播放。
     /// </summary>
-    PlayPause,
+    Play,
+
+    /// <summary>
+    /// 暂停。
+    /// </summary>
+    Pause,
 
     /// <summary>
     /// 下一集。

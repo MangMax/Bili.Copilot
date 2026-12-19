@@ -89,7 +89,8 @@ public sealed partial class FollowsPageViewModel : LayoutPageViewModelBase
     private async Task LoadUsersAsync()
     {
         var isSearch = SearchKeyword.Length > 0;
-        if (IsUserLoading || (isSearch ? !_searchHasMore : SelectedGroup is null || Users.Count >= SelectedGroup.TotalCount))
+        var group = isSearch ? null : SelectedGroup;
+        if (IsUserLoading || (isSearch ? !_searchHasMore : group is null || Users.Count >= group.TotalCount))
         {
             return;
         }
@@ -100,7 +101,7 @@ public sealed partial class FollowsPageViewModel : LayoutPageViewModelBase
         try
         {
             IReadOnlyList<UserCard> users;
-            if (isSearch)
+            if (group is null)
             {
                 var (matches, hasMore) = await _service.SearchMyFollowingsAsync(SearchKeyword, _searchPage, load.Token);
                 load.Token.ThrowIfCancellationRequested();
@@ -110,7 +111,6 @@ public sealed partial class FollowsPageViewModel : LayoutPageViewModelBase
             }
             else
             {
-                var group = SelectedGroup;
                 var (members, nextOffset) = await _service.GetMyFollowUserGroupDetailAsync(group.Id, _offsetCache.GetValueOrDefault(group), load.Token);
                 load.Token.ThrowIfCancellationRequested();
                 users = members;

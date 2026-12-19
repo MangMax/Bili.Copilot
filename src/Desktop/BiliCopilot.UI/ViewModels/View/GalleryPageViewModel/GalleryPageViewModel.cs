@@ -105,7 +105,12 @@ public sealed partial class GalleryPageViewModel : ViewModelBase
         // 新选择器在构造时就绑定窗口标识，不再需要 InitializeWithWindow 把 UWP 选择器挂到 HWND 上.
         // 默认文件名带扩展名、类型过滤只留图片扩展名，和旧版行为一致；不额外设 DefaultFileExtension，
         // 免得用户改名时不带扩展名的情况出现两套补全规则.
-        var hwnd = this.Get<AppViewModel>().ActivatedWindow.GetWindowHandle();
+        if (this.Get<AppViewModel>().ActivatedWindow is not { } window)
+        {
+            return;
+        }
+
+        var hwnd = window.GetWindowHandle();
         var savePicker = new FileSavePicker(Win32Interop.GetWindowIdFromWindow(hwnd))
         {
             SuggestedStartLocation = PickerLocationId.PicturesLibrary,

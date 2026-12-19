@@ -304,7 +304,7 @@ public sealed partial class DownloadViewModel : ViewModelBase
     /// 该清晰度是否需要大会员且当前用户不是大会员.
     /// </summary>
     public bool IsVipLocked(PlayerFormatInformation format)
-        => format.NeedVip && this.Get<AccountViewModel>().MyProfile.IsVip != true;
+        => format.NeedVip && this.Get<AccountViewModel>().MyProfile?.IsVip != true;
 
     /// <summary>
     /// 该清晰度是否需要登录且当前用户未登录.

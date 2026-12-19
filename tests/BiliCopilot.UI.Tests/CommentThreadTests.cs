@@ -194,7 +194,7 @@ public sealed class CommentThreadTests : IDisposable
 
         var draft = detail ? thread.Draft : main.Draft;
         var command = detail ? thread.SendReplyCommand : main.SendReplyCommand;
-        string Target() => detail ? thread.ReplyTarget : main.ReplyTarget;
+        string? Target() => detail ? thread.ReplyTarget : main.ReplyTarget;
         draft.Text = "first";
         _service.Send = Task.FromException(new IOException());
         await command.ExecuteAsync(draft.Text);

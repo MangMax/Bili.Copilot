@@ -104,12 +104,9 @@ public sealed partial class UserSpacePageViewModel : ViewModelBase
         CancelAndDispose(cancellation);
 
         // 该页面代次同时拥有动态分区、投稿分页与搜索模块的在途加载。
-        if (Sections is not null)
+        foreach (var section in Sections)
         {
-            foreach (var section in Sections)
-            {
-                section.CancelLoad(section.CurrentLoadGeneration);
-            }
+            section.CancelLoad(section.CurrentLoadGeneration);
         }
 
         VideoFeed.CancelLoad(VideoFeed.CurrentLoadGeneration);
@@ -164,7 +161,7 @@ public sealed partial class UserSpacePageViewModel : ViewModelBase
         HomeMoments.Clear();
         SubmissionMoments.Clear();
 
-        if (Sections is null)
+        if (Sections.Count == 0)
         {
             var momentSection = this.Get<UserMomentDetailViewModel>();
             momentSection.SetIsVideo(false);

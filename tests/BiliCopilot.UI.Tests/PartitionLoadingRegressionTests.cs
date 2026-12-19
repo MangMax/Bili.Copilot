@@ -29,6 +29,24 @@ public sealed class PartitionLoadingRegressionTests : IDisposable
     }
 
     [Fact]
+    public async Task LoadingBeforeSelectionDoesNotConsumeTheFirstRecommendationPage()
+    {
+        var service = new Discovery();
+        var root = new PartitionViewModel(new Partition("13", "Anime"));
+        var detail = new VideoPartitionDetailViewModel(root, service);
+
+        await detail.RefreshCommand.ExecuteAsync(null);
+        await detail.LoadVideosCommand.ExecuteAsync(null);
+        Assert.Null(detail.CurrentPartition);
+        Assert.Empty(service.Offsets);
+
+        await detail.InitializeCommand.ExecuteAsync(null);
+        Assert.Same(Assert.Single(detail.Children), detail.CurrentPartition);
+        Assert.Equal(0, Assert.Single(service.Offsets));
+        Assert.Equal("original", Assert.Single(detail.Videos).Data.Identifier.Id);
+    }
+
+    [Fact]
     public async Task SidebarSelectionEchoPreservesFirstPendingResponseAndRepeatedInitialization()
     {
         var response = new TaskCompletionSource<(IReadOnlyList<VideoInformation>, long)>();

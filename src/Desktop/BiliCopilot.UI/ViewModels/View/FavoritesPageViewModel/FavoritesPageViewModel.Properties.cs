@@ -17,7 +17,7 @@ public sealed partial class FavoritesPageViewModel
     private readonly ILogger<FavoritesPageViewModel> _logger;
 
     [ObservableProperty]
-    public partial IFavoriteSectionDetailViewModel CurrentSection { get; set; }
+    public partial IFavoriteSectionDetailViewModel? CurrentSection { get; set; }
 
     [ObservableProperty]
     public partial bool IsLoading { get; set; }

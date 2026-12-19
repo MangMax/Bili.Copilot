@@ -19,7 +19,7 @@ public sealed partial class PlaylistMediaViewModel : ViewModelBase<MediaSnapshot
     }
 
     [ObservableProperty]
-    public partial string Name { get; set; }
+    public partial string? Name { get; set; }
 
     [ObservableProperty]
     public partial bool IsPlaying { get; set; }

@@ -7,6 +7,25 @@ namespace BiliCopilot.UI.Tests;
 public sealed class ListeningPresentationTests
 {
     [Theory]
+    [InlineData(1280, 144, true, true, true)]
+    [InlineData(920, 144, true, true, true)]
+    [InlineData(820, 144, false, true, true)]
+    [InlineData(700, 144, false, false, true)]
+    [InlineData(560, 144, false, false, false)]
+    [InlineData(446, 144, true, false, false)]
+    [InlineData(430, 0, true, false, false)]
+    public void HeaderKeepsWindowCommandsClearOfSystemButtons(
+        double width, double caption, bool centered, bool labels, bool windowButtons)
+    {
+        var header = ListeningPresentation.Header(width, 0, caption);
+        Assert.Equal(centered, header.Left == header.Right);
+        Assert.Equal(labels, header.Labels);
+        Assert.Equal(windowButtons, header.WindowButtons);
+        Assert.True(header.Top >= 48 || header.Right + header.ToolsInset >= caption);
+        Assert.True(header.Top == 0 || width - caption < 390);
+    }
+
+    [Theory]
     [InlineData(90.11, 91, 91)]
     [InlineData(154.99, 156, 156)]
     [InlineData(0, 120, 0)]
@@ -33,6 +52,111 @@ public sealed class ListeningPresentationTests
         Assert.Equal(workspace ? 0 : 46, layout.Inset);
         Assert.True(layout.CoverWidth * (album ? 1.19 : 1) <= (width - 2 * layout.Margin - 34) / 2);
         Assert.True(!visible || layout.CoverWidth + (album ? 190 : 250) <= height - layout.Inset);
+    }
+
+    [Theory]
+    [InlineData(760, 546, false, true)]
+    [InlineData(759, 720, true, false)]
+    [InlineData(980, 545, false, false)]
+    [InlineData(980, 500, true, true)]
+    [InlineData(1080 - 360, 720, false, false)]
+    [InlineData(1280 - 360, 720, false, true)]
+    public void DockReservesRoomForControlsAndWindowChrome(double width, double height, bool workspace, bool expected)
+    {
+        var layout = ListeningPresentation.Measure(width, height, workspace, album: false);
+        Assert.Equal(expected, layout.CanDock(width, height));
+        if (expected)
+        {
+            Assert.True(Math.Max(330, layout.CoverWidth) <= (width - 2 * layout.Margin - 34) / 2);
+            Assert.True(layout.CoverWidth + 250 <= height - layout.Inset);
+        }
+    }
+
+    [Theory]
+    [InlineData(290, 200)]
+    [InlineData(360, 600)]
+    [InlineData(680, 910)]
+    [InlineData(1280, 2160)]
+    public void BilingualCuesGetExtraRoomWithoutChangingTheScrollStridePerLine(double width, double height)
+    {
+        var plain = ListeningPresentation.LyricRowHeight(width, height, multiline: false);
+        var bilingual = ListeningPresentation.LyricRowHeight(width, height, multiline: true);
+        Assert.InRange(plain, 48, 96);
+        Assert.InRange(bilingual, 64, 116);
+        Assert.True(bilingual > plain);
+        Assert.Equal(Math.Round(bilingual), bilingual);
+    }
+
+    [Theory]
+    [InlineData(933, 116)]
+    [InlineData(512, 70)]
+    [InlineData(100, 64)]
+    public void RollKeepsCenterBrightAndHidesClippedEdges(double height, double rowHeight)
+    {
+        Assert.Equal(1, ListeningPresentation.LineOpacity(0, height, rowHeight));
+        Assert.Equal(0, ListeningPresentation.LineOpacity(height / 2 + rowHeight, height, rowHeight));
+        if (height > 3 * rowHeight)
+        {
+            Assert.Equal(0, ListeningPresentation.LineOpacity(height / 2 - rowHeight * 0.3, height, rowHeight));
+            Assert.InRange(ListeningPresentation.LineOpacity(height / 2 - rowHeight, height, rowHeight), 0.3, 0.7);
+        }
+    }
+
+    [Theory]
+    [InlineData(4, 1, 680)]
+    [InlineData(0.6, 1, 480)]
+    [InlineData(0.6, 2, 240)]
+    [InlineData(0.3, 2, 0)]
+    [InlineData(0, 1, 0)]
+    public void LineTravelSettlesBeforeTheNextCue(double remaining, double speed, double expected)
+        => Assert.Equal(expected, ListeningPresentation.LineTravelMs(remaining, speed), 5);
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(250, 250)]
+    [InlineData(1200, 800)]
+    public void UserTravelLimitStillRespectsPlaybackSpeed(double limit, double expected)
+        => Assert.Equal(expected, ListeningPresentation.LineTravelMs(2, 2, limit), 5);
+
+    [Theory]
+    [InlineData(120, true, false, false)]
+    [InlineData(121, false, false, false)]
+    [InlineData(121, true, true, false)]
+    [InlineData(121, true, false, true)]
+    [InlineData(0, true, false, true)]
+    public void StartCompletesOnlyWhenThePlayingClockMoves(double position, bool playing, bool buffering, bool expected)
+        => Assert.Equal(expected, new ListeningStart(120).HasProgress(position, playing, buffering));
+
+    [Fact]
+    public void LinesGlideInSequenceWithoutOvershooting()
+    {
+        for (var row = -6; row <= 6; row++)
+        {
+            var previous = 0.0;
+            for (var frame = 0; frame <= 60; frame++)
+            {
+                var elapsed = frame / 60.0;
+                var position = ListeningPresentation.LineTravelProgress(elapsed, row);
+                Assert.InRange(position, previous, 1);
+                Assert.True(position <= ListeningPresentation.LineTravelProgress(elapsed, row - 1));
+                previous = position;
+            }
+
+            Assert.Equal(1, previous);
+        }
+
+        Assert.InRange(ListeningPresentation.LineTravelProgress(0.5, 0), 0.65, 0.85);
+        Assert.Equal(0, ListeningPresentation.LineTravelProgress(0.1, 2));
+    }
+
+    [Fact]
+    public void RowsStartInOrderAndKeepMostOfTheTransitionForTravel()
+    {
+        var delays = Enumerable.Range(-6, 13).Select(ListeningPresentation.LineDelayFraction).ToArray();
+        Assert.Equal(0f, delays[0]);
+        Assert.True(delays.SequenceEqual(delays.Order()));
+        Assert.True(delays[5] < delays[6] && delays[6] < delays[7]);
+        Assert.InRange(delays[^1], 0.1f, 0.2f);
     }
 
     [Theory]

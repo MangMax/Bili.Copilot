@@ -6,10 +6,12 @@ using System.Text.Json.Serialization;
 
 namespace BiliCopilot.UI.Toolkits;
 
-internal enum ListeningOrigin { Saved, Manual, File, Rule, AI }
+public enum ListeningOrigin { Saved, Manual, File, Rule, AI }
 
 internal sealed record ListeningMatch(ListeningTrack? Track, double Offset)
 {
+    public ListeningProgram? Program { get; init; }
+
     public ListeningOrigin Origin { get; init; }
 
     public string? AppliedRule { get; init; }
@@ -48,8 +50,7 @@ internal sealed class ListeningMatchStore(string folder)
 
             await using var input = File.OpenRead(file);
             var item = await JsonSerializer.DeserializeAsync(input, ListeningMatchJson.Default.ListeningMatch, token).ConfigureAwait(false);
-            if (item?.Track is { } track && (string.IsNullOrEmpty(track.Title) || track.Lines is not { Count: > 0 }
-                || track.Lines.Any(l => l?.Text is null || l.Words is null || l.Words.Any(w => w?.Text is null))))
+            if (!ValidTrack(item?.Track) || item?.Program is { Valid: false })
             {
                 return null;
             }
@@ -65,6 +66,10 @@ internal sealed class ListeningMatchStore(string folder)
             _gate.Release();
         }
     }
+
+    internal static bool ValidTrack(ListeningTrack? track) => track is null ||
+        (!string.IsNullOrEmpty(track.Title) && track.Lines is { Count: > 0 }
+        && track.Lines.All(l => l?.Text is not null && l.Words?.All(w => w?.Text is not null) == true));
 
     public async Task SaveAsync(string key, ListeningMatch item)
     {

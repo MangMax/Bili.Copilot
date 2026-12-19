@@ -74,7 +74,7 @@ public sealed partial class MomentPageViewModel : ViewModelBase
     private async Task RefreshNewMomentsAsync()
     {
         var accountId = _updatesAccountId;
-        if (!HasNewMoments || Sections?.Count is not > 0)
+        if (!HasNewMoments || Sections.Count == 0)
         {
             return;
         }
@@ -199,7 +199,7 @@ public sealed partial class MomentPageViewModel : ViewModelBase
 
     internal void ShowNotificationSummary(bool videoOnly)
     {
-        if (Sections?.Count is not > 0)
+        if (Sections.Count == 0)
         {
             InitializeSections(videoOnly);
             return;
@@ -224,7 +224,7 @@ public sealed partial class MomentPageViewModel : ViewModelBase
 
     private void InitializeSections(bool? videoOnly = null)
     {
-        if (Sections?.Count > 0)
+        if (Sections.Count > 0)
         {
             return;
         }

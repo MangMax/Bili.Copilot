@@ -40,13 +40,13 @@ public sealed partial class LivePartitionPageViewModel
     public partial bool IsFollowRoomsEmpty { get; set; }
 
     [ObservableProperty]
-    public partial PartitionViewModel SelectedMainSection { get; set; }
+    public partial PartitionViewModel? SelectedMainSection { get; set; }
 
     [ObservableProperty]
-    public partial PartitionViewModel SelectedSubSection { get; set; }
+    public partial PartitionViewModel? SelectedSubSection { get; set; }
 
     [ObservableProperty]
-    public partial LivePartitionDetailViewModel SelectedDetail { get; set; }
+    public partial LivePartitionDetailViewModel? SelectedDetail { get; set; }
 
     /// <summary>
     /// 分区加载完成.

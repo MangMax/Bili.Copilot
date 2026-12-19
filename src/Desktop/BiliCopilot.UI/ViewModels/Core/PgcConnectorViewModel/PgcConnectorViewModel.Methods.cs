@@ -63,13 +63,13 @@ public sealed partial class PgcConnectorViewModel
         IsFavorited = false;
         IsCoinAlsoLike = true;
         FavoriteFolders = default;
-        Sections?.Clear();
+        Sections.Clear();
         SelectedSection = default;
     }
 
     private void InitializeSections()
     {
-        if (Sections?.Count > 0)
+        if (Sections.Count > 0)
         {
             return;
         }
@@ -149,12 +149,7 @@ public sealed partial class PgcConnectorViewModel
 
     private EpisodeInformation? FindNextEpisode()
     {
-        if (Sections is null)
-        {
-            return default;
-        }
-
-        if (Sections.OfType<PgcPlayerEpisodeSectionDetailViewModel>().FirstOrDefault() is PgcPlayerEpisodeSectionDetailViewModel episodeSection)
+        if (ListeningQueue is PgcPlayerEpisodeSectionDetailViewModel episodeSection)
         {
             var index = episodeSection.Episodes.ConvertAll(p => p.Data).IndexOf(_episode);
             if (index < episodeSection.Episodes.Count - 1)
@@ -168,12 +163,7 @@ public sealed partial class PgcConnectorViewModel
 
     private EpisodeInformation? FindPreviousEpisode()
     {
-        if (Sections is null)
-        {
-            return default;
-        }
-
-        if (Sections.OfType<PgcPlayerEpisodeSectionDetailViewModel>().FirstOrDefault() is PgcPlayerEpisodeSectionDetailViewModel episodeSection)
+        if (ListeningQueue is PgcPlayerEpisodeSectionDetailViewModel episodeSection)
         {
             var index = episodeSection.Episodes.ConvertAll(p => p.Data).IndexOf(_episode);
             if (index > 0)

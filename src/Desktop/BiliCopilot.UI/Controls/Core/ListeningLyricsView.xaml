@@ -9,11 +9,24 @@
     Unloaded="OnUnloaded"
     SizeChanged="OnSizeChanged">
     <UserControl.Resources>
-        <SolidColorBrush x:Key="LyricHighlight" Color="#FFFBEE" />
-        <SolidColorBrush x:Key="LyricBody" Color="#F3F5FD" />
         <Storyboard x:Name="VerseEntrance">
-            <DoubleAnimation Storyboard.TargetName="Stage" Storyboard.TargetProperty="Opacity" From="0.2" To="1" Duration="0:0:0.26" />
-            <DoubleAnimation Storyboard.TargetName="StageOffset" Storyboard.TargetProperty="Y" From="18" To="0" Duration="0:0:0.38">
+            <DoubleAnimation x:Name="VerseFade" Storyboard.TargetName="Verse" Storyboard.TargetProperty="Opacity" From="0.1" To="1" Duration="0:0:0.26" />
+            <DoubleAnimation x:Name="VerseTranslateX" Storyboard.TargetName="StageOffset" Storyboard.TargetProperty="TranslateX" To="0" Duration="0:0:0.46">
+                <DoubleAnimation.EasingFunction>
+                    <CubicEase EasingMode="EaseOut" />
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <DoubleAnimation x:Name="VerseTranslateY" Storyboard.TargetName="StageOffset" Storyboard.TargetProperty="TranslateY" To="0" Duration="0:0:0.46">
+                <DoubleAnimation.EasingFunction>
+                    <CubicEase EasingMode="EaseOut" />
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <DoubleAnimation x:Name="VerseScaleX" Storyboard.TargetName="StageOffset" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.46">
+                <DoubleAnimation.EasingFunction>
+                    <CubicEase EasingMode="EaseOut" />
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <DoubleAnimation x:Name="VerseScaleY" Storyboard.TargetName="StageOffset" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.46">
                 <DoubleAnimation.EasingFunction>
                     <CubicEase EasingMode="EaseOut" />
                 </DoubleAnimation.EasingFunction>
@@ -21,8 +34,8 @@
         </Storyboard>
         <DataTemplate x:Key="TimedWord">
             <Grid>
-                <TextBlock AutomationProperties.AccessibilityView="Raw" CharacterSpacing="72" FontWeight="Bold" Foreground="{StaticResource LyricBody}" Opacity="0.53" />
-                <TextBlock AutomationProperties.AccessibilityView="Raw" CharacterSpacing="72" FontWeight="Bold" Foreground="{StaticResource LyricHighlight}">
+                <TextBlock AutomationProperties.AccessibilityView="Raw" CharacterSpacing="72" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" Opacity="0.78" />
+                <TextBlock AutomationProperties.AccessibilityView="Raw" CharacterSpacing="72" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}">
                     <TextBlock.Clip>
                         <RectangleGeometry />
                     </TextBlock.Clip>
@@ -50,7 +63,7 @@
                 x:Name="Rows"
                 ElementPrepared="OnLinePrepared"
                 ElementClearing="OnLineClearing"
-                SizeChanged="OnRowsSizeChanged">
+                SizeChanged="{x:Bind OnRowsSizeChanged}">
                 <ItemsRepeater.Layout>
                     <StackLayout Orientation="Vertical" />
                 </ItemsRepeater.Layout>
@@ -59,17 +72,16 @@
                         <Button
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Stretch"
-                            Padding="4,0"
+                            CornerRadius="12" Padding="12,2"
                             AutomationProperties.AutomationId="ListeningLyricLine"
                             Click="OnLineClick"
                             Style="{StaticResource SubtleButtonStyle}">
                             <Viewbox HorizontalAlignment="Left" SizeChanged="OnLineSizeChanged" StretchDirection="DownOnly">
-                                <TextBlock
-                                    CharacterSpacing="20"
-                                    FontWeight="SemiBold"
-                                    MaxLines="2"
-                                    TextTrimming="CharacterEllipsis"
-                                    TextWrapping="Wrap" />
+                                <Grid RowDefinitions="Auto,Auto" RowSpacing="3">
+                                    <TextBlock Foreground="{ThemeResource TextFillColorPrimaryBrush}" FontWeight="Bold" MaxLines="2" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                                    <TextBlock Grid.Row="1" FontWeight="SemiBold" Opacity="0.8"
+                                               MaxLines="2" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                                </Grid>
                             </Viewbox>
                         </Button>
                     </DataTemplate>
@@ -94,25 +106,25 @@
             </StackPanel>
         </Button>
         <Grid x:Name="Stage" VerticalAlignment="Center" Visibility="Collapsed">
-            <Grid.RenderTransform>
-                <TranslateTransform x:Name="StageOffset" />
-            </Grid.RenderTransform>
             <Grid.RowDefinitions>
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <Viewbox x:Name="Verse" Margin="8,4" StretchDirection="DownOnly"
+            <Viewbox x:Name="Verse" Margin="8,4" RenderTransformOrigin="0.5,0.5" StretchDirection="DownOnly"
                      AutomationProperties.AccessibilityView="Content" AutomationProperties.LiveSetting="Polite">
-                <Grid AutomationProperties.AccessibilityView="Raw">
+                <Viewbox.RenderTransform>
+                    <CompositeTransform x:Name="StageOffset" />
+                </Viewbox.RenderTransform>
+                <Grid x:Name="StageLine" AutomationProperties.AccessibilityView="Raw">
                     <TextBlock
                         x:Name="PlainLine"
                         AutomationProperties.AccessibilityView="Raw"
                         CharacterSpacing="72"
                         FontWeight="Bold"
-                        Foreground="{StaticResource LyricHighlight}"
+                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                         TextAlignment="Center"
                         TextWrapping="Wrap" />
-                    <StackPanel x:Name="WordPanel" Orientation="Horizontal" />
+                    <StackPanel x:Name="WordPanel" Orientation="Horizontal" VerticalAlignment="Center" />
                 </Grid>
             </Viewbox>
             <Button
@@ -126,9 +138,9 @@
                 <TextBlock
                     x:Name="NextLine"
                     CharacterSpacing="72"
-                    Foreground="{StaticResource LyricBody}"
+                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                     MaxLines="2"
-                    Opacity="0.83"
+                    Opacity="0.64"
                     TextAlignment="Center"
                     TextTrimming="CharacterEllipsis"
                     TextWrapping="Wrap" />

@@ -168,6 +168,7 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
     private async Task ReleasePlaybackEventsAsync()
     {
         // 关闭前把仍在去抖中的音量落盘，避免最后一次调整丢失.
+        FinishListeningStart();
         FlushPendingVolume();
         Danmaku.ClearAll();
         if (_sponsorBlockLoadSource is not null)
@@ -191,14 +192,7 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
             _tripleTimer = null;
         }
 
-        if (_smtc != null)
-        {
-            _smtc.ButtonPressed -= OnSmtcButtonPressed;
-            _smtc = null;
-        }
-
-        _nativeMp?.Dispose();
-        _nativeMp = null;
+        ReleaseSystemMediaControls();
 
         if (_pointerSource is not null)
         {
@@ -785,7 +779,7 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
         {
             // 启动播放模式：按用户偏好（记忆上次/总是普通/总是全屏/总是小窗）决定初始呈现方式.
             var presenterPreference = SettingsToolkit.ReadLocalSetting(SettingNames.PlayerPresenterModePreference, PlayerPresenterModePreference.Remember);
-            var lastPresenter = SettingsToolkit.ReadLocalSetting(SettingNames.LastPlayerPresenterMode, PlayerPresenterMode.Default);
+            var lastPresenter = SettingsToolkit.ReadLocalSetting(IsAudioOnly ? SettingNames.LastListeningPresenterMode : SettingNames.LastPlayerPresenterMode, PlayerPresenterMode.Default);
             var startupPresenter = PlayerWindowPreferenceResolver.ResolveStartupPresenter(presenterPreference, lastPresenter);
             if (startupPresenter == PlayerPresenterMode.FullScreen)
             {
@@ -914,6 +908,7 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
 
     partial void OnIsAudioOnlyChanged(bool value)
     {
+        FinishListeningStart();
         Window?.SetCaptionButtonVisibility(value || IsControlsVisible);
         if (Connector is VideoConnectorViewModel { Sections.Count: > 0, HasMultipleParts: true })
             UpdatePlaylistNavigation();

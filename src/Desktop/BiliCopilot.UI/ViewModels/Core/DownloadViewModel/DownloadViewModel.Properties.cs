@@ -39,7 +39,7 @@ public sealed partial class DownloadViewModel
     private int _currentPartIndex;
 
     [ObservableProperty]
-    public partial List<PlayerFormatInformation> Formats { get; set; }
+    public partial List<PlayerFormatInformation>? Formats { get; set; }
 
     [ObservableProperty]
     public partial List<VideoPart>? Parts { get; set; }

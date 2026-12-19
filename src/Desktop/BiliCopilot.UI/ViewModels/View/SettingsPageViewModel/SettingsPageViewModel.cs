@@ -311,7 +311,7 @@ public sealed partial class SettingsPageViewModel : ViewModelBase
         }
 
         await new CustomPromptDialog("video_summarize", ResourceToolkit.GetLocalizedString(StringNames.VideoSummarize))
-        { XamlRoot = this.Get<AppViewModel>().ActivatedWindow.Content.XamlRoot }.ShowAsync();
+        { XamlRoot = this.Get<IXamlRootProvider>().XamlRoot }.ShowAsync();
     }
 
     [RelayCommand]
@@ -323,7 +323,7 @@ public sealed partial class SettingsPageViewModel : ViewModelBase
         }
 
         await new CustomPromptDialog("video_evaluation", ResourceToolkit.GetLocalizedString(StringNames.VideoEvaluation))
-        { XamlRoot = this.Get<AppViewModel>().ActivatedWindow.Content.XamlRoot }.ShowAsync();
+        { XamlRoot = this.Get<IXamlRootProvider>().XamlRoot }.ShowAsync();
     }
 
     [RelayCommand]
@@ -335,7 +335,7 @@ public sealed partial class SettingsPageViewModel : ViewModelBase
         }
 
         await new CustomPromptDialog("article_summarize", ResourceToolkit.GetLocalizedString(StringNames.ArticleSummarize))
-        { XamlRoot = this.Get<AppViewModel>().ActivatedWindow.Content.XamlRoot }.ShowAsync();
+        { XamlRoot = this.Get<IXamlRootProvider>().XamlRoot }.ShowAsync();
     }
 
     [RelayCommand]
@@ -347,7 +347,7 @@ public sealed partial class SettingsPageViewModel : ViewModelBase
         }
 
         await new CustomPromptDialog("article_evaluation", ResourceToolkit.GetLocalizedString(StringNames.ArticleEvaluation))
-        { XamlRoot = this.Get<AppViewModel>().ActivatedWindow.Content.XamlRoot }.ShowAsync();
+        { XamlRoot = this.Get<IXamlRootProvider>().XamlRoot }.ShowAsync();
     }
 
     [RelayCommand]

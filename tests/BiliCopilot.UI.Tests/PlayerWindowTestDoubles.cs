@@ -173,12 +173,33 @@ internal sealed class FakeWindowStateStore : IPlayerWindowStateStore
 
     public List<string> Writes { get; } = [];
 
-    public WindowRect? ReadOrdinaryBounds() => Ordinary;
+    private readonly Dictionary<ListeningMiniMode, WindowPoint> _listening = new();
+    private WindowRect? _listeningBounds;
+    private bool _listeningMaximized;
 
-    public bool ReadOrdinaryMaximized() => Maximized;
+    public WindowPoint? ReadListeningPosition(ListeningMiniMode mode)
+        => _listening.TryGetValue(mode, out var point) ? point : null;
 
-    public void WriteOrdinaryBounds(WindowRect bounds, bool maximized)
+    public void WriteListeningPosition(ListeningMiniMode mode, WindowPoint point)
+        => _listening[mode] = point;
+
+    public WindowRect? ReadOrdinaryBounds(bool listening) => listening ? _listeningBounds : Ordinary;
+
+    public bool ReadOrdinaryMaximized(bool listening) => listening ? _listeningMaximized : Maximized;
+
+    public void WriteOrdinaryBounds(WindowRect bounds, bool maximized, bool listening)
     {
+        if (listening)
+        {
+            _listeningMaximized = maximized;
+            if (!maximized)
+            {
+                _listeningBounds = bounds;
+            }
+
+            return;
+        }
+
         Writes.Add($"ordinary:{bounds}:{maximized}");
         if (!maximized)
         {

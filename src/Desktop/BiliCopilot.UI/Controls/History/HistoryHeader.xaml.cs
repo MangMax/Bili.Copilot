@@ -60,18 +60,11 @@ public sealed partial class HistoryHeader : HistoryPageControlBase
 
     private void InitializeChildPartitions()
     {
-        var items = new List<SelectorBarItem>();
-        if (ViewModel.Sections is not null)
+        var items = ViewModel.Sections.ConvertAll(item => new SelectorBarItem
         {
-            foreach (var item in ViewModel.Sections)
-            {
-                items.Add(new SelectorBarItem()
-                {
-                    Text = GetSectionName(item.Type),
-                    Tag = item,
-                });
-            }
-        }
+            Text = GetSectionName(item.Type),
+            Tag = item,
+        });
 
         Selector.SetItems(items, ViewModel.SelectedSection);
     }

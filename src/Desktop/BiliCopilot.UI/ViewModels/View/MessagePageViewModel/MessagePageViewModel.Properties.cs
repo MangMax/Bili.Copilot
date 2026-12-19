@@ -20,7 +20,7 @@ public sealed partial class MessagePageViewModel
     private long? _chatSessionOffset;
 
     [ObservableProperty]
-    public partial IMessageSectionDetailViewModel CurrentSection { get; set; }
+    public partial IMessageSectionDetailViewModel? CurrentSection { get; set; }
 
     [ObservableProperty]
     public partial bool IsLoading { get; set; }

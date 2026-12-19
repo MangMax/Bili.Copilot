@@ -297,11 +297,16 @@ public sealed partial class AppViewModel : ViewModelBase
             {
                 this.Get<Microsoft.UI.Dispatching.DispatcherQueue>().TryEnqueue(async () =>
                 {
+                    if (ActivatedWindow?.Content?.XamlRoot is not { } root)
+                    {
+                        return;
+                    }
+
                     var dialog = new ContentDialog
                     {
                         Title = ResourceToolkit.GetLocalizedString(StringNames.Tip),
                         Content = ResourceToolkit.GetLocalizedString(StringNames.AmdGpuWarning),
-                        XamlRoot = ActivatedWindow.Content.XamlRoot,
+                        XamlRoot = root,
                         CloseButtonText = ResourceToolkit.GetLocalizedString(StringNames.Confirm),
                         DefaultButton = ContentDialogButton.Close,
                     };

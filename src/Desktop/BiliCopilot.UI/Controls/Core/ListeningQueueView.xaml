@@ -6,6 +6,7 @@
     xmlns:ext="using:BiliCopilot.UI.Extensions"
     xmlns:local="using:BiliCopilot.UI.Controls.Core"
     xmlns:media="using:Richasy.BiliKernel.Models.Media"
+    xmlns:toolkits="using:BiliCopilot.UI.Toolkits"
     xmlns:items="using:BiliCopilot.UI.ViewModels.Items"
     xmlns:player="using:BiliCopilot.UI.Controls.Player"
     xmlns:sections="using:BiliCopilot.UI.ViewModels.Components">
@@ -30,7 +31,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <Grid x:Name="SourceBar" Margin="4,0" ColumnSpacing="12">
+        <Grid x:Name="SourceBar" Margin="12,12,12,0" ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -40,12 +41,15 @@
                           AutomationProperties.AutomationId="ListeningSources" AutomationProperties.Name="{ext:Locale Name=ListeningSources}" />
                 <TextBlock x:Name="SourceName" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
+            <TextBlock x:Name="MatchCount" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+                       Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       TextTrimming="CharacterEllipsis" />
             <TextBox x:Name="Filter" Grid.Column="1" MaxWidth="272" HorizontalAlignment="Stretch"
                      AutomationProperties.AutomationId="ListeningFindPart" AutomationProperties.Name="{ext:Locale Name=ListeningFindPart}"
                      PlaceholderText="{ext:Locale Name=ListeningFindPart}" Visibility="Collapsed" TextChanged="OnFilterChanged" />
         </Grid>
         <Grid Grid.Row="1">
-            <ListView x:Name="Parts" AutomationProperties.AutomationId="ListeningParts"
+            <ListView x:Name="Parts" Padding="8,0,8,12" AutomationProperties.AutomationId="ListeningParts"
                       AutomationProperties.Name="{ext:Locale Name=Parts}" IsItemClickEnabled="True"
                       ItemClick="OnPartClick" SelectionMode="Single">
                 <ListView.ItemTemplate>
@@ -73,28 +77,47 @@
                        Visibility="Collapsed" Text="{ext:Locale Name=ListeningNotFound}" />
             <ContentControl x:Name="Section" ContentTemplateSelector="{StaticResource ListeningQueueSelector}"
                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
-            <ListView x:Name="ChapterList" SelectionMode="None" ItemsSource="{x:Bind ViewModel.Chapters, Mode=OneWay}"
+            <ListView x:Name="Songs" Padding="8,0,8,12" SelectionMode="Single" IsItemClickEnabled="True"
+                      AutomationProperties.AutomationId="ListeningSongs" AutomationProperties.Name="{ext:Locale Name=ListeningSongs}">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="toolkits:ListeningSegment">
+                        <Grid Padding="0,6" ColumnSpacing="12" ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource BodyTextBlockStyle}" TextTrimming="CharacterEllipsis"
+                                           ToolTipService.ToolTip="{x:Bind local:ListeningQueueView.SongTitle(Query, Track), Mode=OneTime}"
+                                           Text="{x:Bind local:ListeningQueueView.SongTitle(Query, Track), Mode=OneTime}" />
+                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           Text="{x:Bind local:ListeningQueueView.SongByline(Track), Mode=OneTime}" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                       Text="{x:Bind local:ListeningNowPlaying.FormatTime(Start), Mode=OneTime}" />
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+            <ListView x:Name="ChapterList" Padding="8,0,8,12" SelectionMode="None" ItemsSource="{x:Bind ViewModel.Chapters, Mode=OneWay}"
                       AutomationProperties.AutomationId="ListeningChapters" AutomationProperties.Name="{ext:Locale Name=ChapterList}">
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="items:ChapterItemViewModel">
                         <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Style="{StaticResource SubtleButtonStyle}"
                                 AutomationProperties.AutomationId="ListeningSelectChapter" AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
                                 Command="{x:Bind SelectCommand, Mode=OneWay}">
-                            <Grid ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <TextBlock VerticalAlignment="Center" Style="{StaticResource BodyTextBlockStyle}"
+                                           FontWeight="{x:Bind IsPlaying, Mode=OneWay, Converter={StaticResource ChapterFontWeightConverter}}"
+                                           Foreground="{x:Bind IsPlaying, Mode=OneWay, Converter={StaticResource ChapterForegroundConverter}}"
+                                           Text="{x:Bind Title, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                            Text="{x:Bind Position, Mode=OneWay, Converter={StaticResource PlayerPositionConverter}}" />
-                                <TextBlock Grid.Column="1" Text="{x:Bind Title, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
                             </Grid>
                         </Button>
                     </DataTemplate>
                 </ListView.ItemTemplate>
             </ListView>
-            <Grid x:Name="SingleTrack" VerticalAlignment="Top" Padding="14,12" ColumnSpacing="10"
-                  Background="#14FFFFFF" CornerRadius="10">
+            <Grid x:Name="SingleTrack" VerticalAlignment="Top" Padding="12,4" ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />

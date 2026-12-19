@@ -41,6 +41,9 @@ public enum SettingsSection
     /// AI 服务（流式响应、提示词模板与模型服务配置）.
     /// </summary>
     AIService,
+
+    /// <summary>听视频。</summary>
+    Listening,
 }
 
 /// <summary>

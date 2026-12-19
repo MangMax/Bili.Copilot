@@ -50,6 +50,26 @@ public sealed class ArticlePaginationTests : IDisposable
         return vm;
     }
 
+    [Fact]
+    public async Task UnselectedPartitionIgnoresRefreshAndLoadsItsOwnFeedAfterInitialization()
+    {
+        var service = new Discovery();
+        var root = new PartitionViewModel(new Partition("1", "Root"));
+        var vm = new ArticlePartitionDetailViewModel(root, service);
+
+        vm.RefreshCommand.Execute(null);
+        await vm.LoadArticlesCommand.ExecuteAsync(null);
+        _dispatcher.Drain();
+        Assert.Null(vm.CurrentPartition);
+        Assert.Empty(service.Calls);
+
+        vm.InitializeCommand.Execute(null);
+        _dispatcher.Drain();
+        Assert.Equal("1", Assert.Single(service.Calls).Id);
+        Assert.Equal("initial", Assert.Single(vm.Articles).Data.Identifier.Id);
+        Assert.Empty(_errors.Exceptions);
+    }
+
     [Theory]
     [InlineData("recommend")]
     [InlineData("main")]
@@ -148,6 +168,7 @@ public sealed class ArticlePaginationTests : IDisposable
     {
         var service = new Discovery();
         var vm = Create("main", service);
+        Assert.NotNull(vm.Children);
         service.Page = (id, page) => Task.FromResult<(IReadOnlyList<ArticleInformation>, int)>(([Article(id)], page + 1));
         vm.ChangeChildPartitionCommand.Execute(vm.Children[1]);
         _dispatcher.Drain();
@@ -178,6 +199,7 @@ public sealed class ArticlePaginationTests : IDisposable
     {
         var service = new Discovery();
         var vm = Create("main", service);
+        Assert.NotNull(vm.Children);
         service.Page = (id, page) => Task.FromResult<(IReadOnlyList<ArticleInformation>, int)>(([Article(id)], page + 1));
         if (cachedChild)
         {
@@ -209,6 +231,7 @@ public sealed class ArticlePaginationTests : IDisposable
     {
         var service = new Discovery();
         var vm = Create("main", service);
+        Assert.NotNull(vm.Children);
         var pending = new TaskCompletionSource<(IReadOnlyList<ArticleInformation>, int)>();
         service.Page = (_, _) => pending.Task;
         var calls = service.Calls.Count;
@@ -239,6 +262,7 @@ public sealed class ArticlePaginationTests : IDisposable
     {
         var service = new Discovery();
         var vm = Create("main", service);
+        Assert.NotNull(vm.Children);
         service.Page = (_, page) => Task.FromResult<(IReadOnlyList<ArticleInformation>, int)>(([Article("child")], page + 1));
         vm.ChangeChildPartitionCommand.Execute(vm.Children[1]);
         _dispatcher.Drain();
@@ -298,6 +322,7 @@ public sealed class ArticlePaginationTests : IDisposable
     {
         var service = new Discovery();
         var vm = Create("child", service);
+        Assert.NotNull(vm.Children);
         var oldPage = new TaskCompletionSource<(IReadOnlyList<ArticleInformation>, int)>();
         service.Page = (_, _) => oldPage.Task;
         var oldLoad = vm.LoadArticlesCommand.ExecuteAsync(null);
@@ -342,6 +367,7 @@ public sealed class ArticlePaginationTests : IDisposable
     {
         var service = new Discovery();
         var vm = Create(outgoingChild ? "child" : "main", service);
+        Assert.NotNull(vm.Children);
         var outgoing = vm.Children[outgoingChild ? 1 : 0];
         var incoming = vm.Children[outgoingChild ? 0 : 1];
         service.Page = (id, page) => Task.FromResult<(IReadOnlyList<ArticleInformation>, int)>(([Article($"{id}-{page}")], page + 1));

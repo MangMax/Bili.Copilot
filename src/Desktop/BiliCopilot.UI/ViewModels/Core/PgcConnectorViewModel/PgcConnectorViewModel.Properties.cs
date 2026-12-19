@@ -103,11 +103,11 @@ public sealed partial class PgcConnectorViewModel
     public partial IPlayerSectionDetailViewModel? SelectedSection { get; set; }
 
     public IPlayerSectionDetailViewModel? ListeningQueue =>
-        Sections?.OfType<PgcPlayerEpisodeSectionDetailViewModel>().FirstOrDefault();
+        Sections.OfType<PgcPlayerEpisodeSectionDetailViewModel>().FirstOrDefault();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ListeningQueue))]
-    public partial List<IPlayerSectionDetailViewModel> Sections { get; set; }
+    public partial List<IPlayerSectionDetailViewModel> Sections { get; set; } = [];
 
     [ObservableProperty]
     public partial List<PlayerFavoriteFolderViewModel>? FavoriteFolders { get; set; }

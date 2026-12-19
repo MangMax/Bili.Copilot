@@ -16,10 +16,19 @@ public sealed partial class ListeningQueueView : PlayerControlBase
     private INotifyPropertyChanged? _connector;
     private VideoPlayerPartSectionDetailViewModel? _parts;
     private bool _refreshing;
+    private ListeningSession? _session;
+    private ListeningProgram? _program;
 
     public ListeningQueueView()
     {
         InitializeComponent();
+        Songs.ItemClick += (_, args) =>
+        {
+            if (args.ClickedItem is ListeningSegment song)
+            {
+                ViewModel?.SeekToTimestampCommand.Execute(song.Start);
+            }
+        };
         Loaded += (_, _) => Observe(ViewModel);
         Unloaded += (_, _) =>
         {
@@ -44,6 +53,9 @@ public sealed partial class ListeningQueueView : PlayerControlBase
     {
         _player?.PropertyChanged -= OnPlayerChanged;
         _connector?.PropertyChanged -= OnConnectorChanged;
+        _session?.Changed -= OnSessionChanged;
+        _session = player is null ? null : ListeningSession.For(player);
+        _session?.Changed += OnSessionChanged;
         _player = player;
         _connector = player?.Connector as INotifyPropertyChanged;
         _player?.PropertyChanged += OnPlayerChanged;
@@ -77,6 +89,15 @@ public sealed partial class ListeningQueueView : PlayerControlBase
         var previous = (Sources.SelectedItem as ComboBoxItem)?.Tag?.GetType();
         _refreshing = true;
         Sources.Items.Clear();
+        _program = _session?.Program;
+        if (_program is not null)
+        {
+            var label = ResourceToolkit.GetLocalizedString(_program.Estimated ? StringNames.ListeningEstimated : StringNames.ListeningSongs);
+            Sources.Items.Add(new ComboBoxItem { Content = label, Tag = _program });
+            MatchCount.Text = string.Format(ResourceToolkit.GetLocalizedString(StringNames.ListeningMatchedCount),
+                _program.Songs.Count(s => s.Track is not null), _program.Songs.Length);
+        }
+
         if (_connector is VideoConnectorViewModel video)
         {
             var primary = video.ListeningQueue;
@@ -132,6 +153,10 @@ public sealed partial class ListeningQueueView : PlayerControlBase
         SourceName.Visibility = multiple ? Visibility.Collapsed : Visibility.Visible;
         SourceName.Text = item?.Content as string ?? ResourceToolkit.GetLocalizedString(StringNames.ListeningCurrent);
         SingleTrack.Visibility = item is null ? Visibility.Visible : Visibility.Collapsed;
+        Songs.Visibility = item?.Tag is ListeningProgram ? Visibility.Visible : Visibility.Collapsed;
+        MatchCount.Visibility = Songs.Visibility;
+        Songs.ItemsSource = _program?.Songs;
+        SelectSong();
         ChapterList.Visibility = item is not null && item.Tag == _player?.Chapters ? Visibility.Visible : Visibility.Collapsed;
         Section.Content = _parts is null ? item?.Tag as IPlayerSectionDetailViewModel : null;
         Section.Visibility = Section.Content is null ? Visibility.Collapsed : Visibility.Visible;
@@ -184,6 +209,36 @@ public sealed partial class ListeningQueueView : PlayerControlBase
         if (_parts is { } section && args.ClickedItem is VideoPart part && section.SelectedPart != part)
         {
             section.SelectPartCommand.Execute(part);
+        }
+    }
+
+    private static string SongTitle(string query, ListeningTrack? track) => track?.Title ?? query;
+
+    private static string SongByline(ListeningTrack? track) =>
+        track is null ? ResourceToolkit.GetLocalizedString(StringNames.ListeningNoLyrics)
+            : ListeningMatchPanel.Byline(track.Artist, track.Album);
+
+    private void OnSessionChanged(object? sender, EventArgs args)
+    {
+        if (_program != _session?.Program)
+        {
+            RefreshSources();
+        }
+        else
+        {
+            SelectSong();
+        }
+    }
+
+    private void SelectSong()
+    {
+        if (Songs.Visibility == Visibility.Visible && _session?.SongIndex is int index && Songs.SelectedIndex != index)
+        {
+            Songs.SelectedIndex = index;
+            if (Songs.SelectedItem is { } current)
+            {
+                Songs.ScrollIntoView(current);
+            }
         }
     }
 

@@ -35,6 +35,14 @@ public sealed class ListeningMatchStoreTests
         }
     }
 
+    [Fact]
+    public void LineOnlyLyricsAllowEmptyWordsButRejectMissingWordData()
+    {
+        Assert.True(ListeningMatchStore.ValidTrack(Song with { Lines = [new(0, 2, "Hello", [])] }));
+        Assert.False(ListeningMatchStore.ValidTrack(Song with { Lines = [new(0, 2, "Hello", null!)] }));
+        Assert.False(ListeningMatchStore.ValidTrack(Song with { Lines = [new(0, 2, "Hello", [null!])] }));
+    }
+
     [Theory]
     [InlineData("Blue Ocean", 153, true)]
     [InlineData("ocean blue", 149, true)]

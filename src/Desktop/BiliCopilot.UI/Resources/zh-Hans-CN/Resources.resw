@@ -4105,6 +4105,7 @@
   <data name="ListeningLyricsSeek" xml:space="preserve"><value>从 {0} 播放</value></data>
   <data name="ListeningLyricsBrowse" xml:space="preserve"><value>点击歌词跳转播放</value></data>
   <data name="ListeningLyricsTab" xml:space="preserve"><value>歌词</value></data>
+  <data name="ListeningCompact" xml:space="preserve"><value>收起为紧凑模式</value></data>
   <data name="ListeningFloat" xml:space="preserve"><value>悬浮</value></data>
   <data name="ListeningCollapse" xml:space="preserve"><value>收起</value></data>
   <data name="ListeningAlbum" xml:space="preserve"><value>专辑</value></data>
@@ -4114,13 +4115,17 @@
   <data name="ListeningNoLyrics" xml:space="preserve"><value>还没有同步歌词</value></data>
   <data name="ListeningMatchSource" xml:space="preserve"><value>搜索歌曲或导入 LRC、SRT 文件</value></data>
   <data name="ListeningClean" xml:space="preserve"><value>纯净模式</value></data>
-  <data name="ListeningMotion" xml:space="preserve"><value>舞台动效</value></data>
+  <data name="ListeningMotion" xml:space="preserve"><value>歌词演出</value></data>
   <data name="ListeningAurora" xml:space="preserve"><value>流光</value></data>
   <data name="ListeningNight" xml:space="preserve"><value>星夜</value></data>
-  <data name="ListeningStill" xml:space="preserve"><value>静谧</value></data>
+  <data name="ListeningStill" xml:space="preserve"><value>静态</value></data>
   <data name="ListeningExitClean" xml:space="preserve"><value>退出纯净模式</value></data>
   <data name="ListeningFloatLyrics" xml:space="preserve"><value>桌面歌词</value></data>
-  <data name="ListeningAmbient" xml:space="preserve"><value>舞台背景</value></data>
+  <data name="ListeningAmbient" xml:space="preserve"><value>播放背景</value></data>
+  <data name="ListeningRise" xml:space="preserve"><value>轻盈上浮</value></data>
+  <data name="ListeningDuet" xml:space="preserve"><value>左右交替</value></data>
+  <data name="ListeningFocus" xml:space="preserve"><value>聚焦放大</value></data>
+  <data name="ListeningFade" xml:space="preserve"><value>柔和渐显</value></data>
   <data name="ListeningMatchShort" xml:space="preserve"><value>匹配歌词</value></data>
   <data name="ListeningNow" xml:space="preserve"><value>正在播放</value></data>
   <data name="ListeningMatchVideo" xml:space="preserve"><value>视频来源</value></data>
@@ -4131,6 +4136,7 @@
   <data name="ListeningMatchResults" xml:space="preserve"><value>未能确认歌曲或时长，请选择</value></data>
   <data name="ListeningMatchNone" xml:space="preserve"><value>未找到同步歌词。试试其他歌名，或导入本地文件。</value></data>
   <data name="ListeningMatchError" xml:space="preserve"><value>无法获取歌词，请稍后重试。</value></data>
+  <data name="ListeningImportShort" xml:space="preserve"><value>导入 LRC / SRT</value></data>
   <data name="ListeningMatchImport" xml:space="preserve"><value>导入本地歌词或字幕</value></data>
   <data name="ListeningMatchFileError" xml:space="preserve"><value>无法读取时间轴。请选择带时间标记的 LRC 或 SRT 文件，大小不超过 2 MB。</value></data>
   <data name="ListeningMatchLocal" xml:space="preserve"><value>本地文件</value></data>
@@ -4304,7 +4310,10 @@
   <data name="ModelEffortHint" xml:space="preserve"><value>更高的思考程度可能增加用时和费用。</value></data>
   <data name="ListeningStop" xml:space="preserve"><value>结束收听</value></data>
   <data name="ListeningIdentify" xml:space="preserve"><value>AI 识别并匹配</value></data>
-  <data name="ListeningAIHint" xml:space="preserve"><value>将标题、作者和前 8 句字幕发给默认模型，使用 LRCLIB 匹配歌词。</value></data>
+  <data name="ListeningSongs" xml:space="preserve"><value>视频内曲目</value></data>
+  <data name="ListeningEstimated" xml:space="preserve"><value>按时长估算</value></data>
+  <data name="ListeningMatchedCount" xml:space="preserve"><value>已匹配 {0} / {1} 首</value></data>
+  <data name="ListeningAIHint" xml:space="preserve"><value>默认模型会根据标题、作者、时长及允许的识别信息从 LRCLIB 候选中选版。可在「设置 › 听视频」调整简介、章节和字幕权限。多曲会分批处理。</value></data>
   <data name="ListeningRules" xml:space="preserve"><value>合集命名规则</value></data>
   <data name="ListeningRuleHint" xml:space="preserve"><value>用 title 或第一组提取歌名，artist 提取歌手。应用后每集自动搜索 LRCLIB，无需开启 AI。AI 生成会发送最多 8 个标题。</value></data>
   <data name="ListeningGenerate" xml:space="preserve"><value>AI 生成正则</value></data>
@@ -4320,7 +4329,7 @@
   <data name="ListeningRuleSaved" xml:space="preserve"><value>已应用到本合集，未匹配的标题保留原样</value></data>
   <data name="ListeningRuleCleared" xml:space="preserve"><value>已清除本合集规则</value></data>
   <data name="ListeningAutoIdentify" xml:space="preserve"><value>听视频时自动识别歌曲</value></data>
-  <data name="ListeningAutoIdentifyHint" xml:space="preserve"><value>优先使用本地匹配和合集规则。需要识别时，将标题、作者和最多 8 行字幕发送给默认文本模型，可能消耗额度。歌名和歌手会用于搜索 LRCLIB，匹配结果保存在本机。</value></data>
+  <data name="ListeningAutoIdentifyHint" xml:space="preserve"><value>优先使用本地匹配和合集规则。识别时会将标题、作者、时长和候选版本发给默认文本模型。可在听视频设置中控制简介、章节和字幕样本的使用。曲名和歌手用于搜索 LRCLIB。多曲会分批调用模型，结果保存在本机。</value></data>
   <data name="ListeningRuleStrategy" xml:space="preserve"><value>切集时优先使用合集规则</value></data>
   <data name="ListeningAIStrategy" xml:space="preserve"><value>切集时自动识别歌曲</value></data>
   <data name="ListeningCaptionStrategy" xml:space="preserve"><value>切集时默认使用视频字幕</value></data>
@@ -4330,10 +4339,100 @@
   <data name="ListeningManualOrigin" xml:space="preserve"><value>正在使用 · 手动选择</value></data>
   <data name="ListeningSavedOrigin" xml:space="preserve"><value>正在使用 · 本地记录</value></data>
   <data name="ListeningIdentifying" xml:space="preserve"><value>正在识别歌曲…</value></data>
+  <data name="ListeningRanking" xml:space="preserve"><value>AI 正在选择歌词版本…</value></data>
   <data name="ListeningFinding" xml:space="preserve"><value>正在匹配同步歌词…</value></data>
   <data name="ListeningFileOrigin" xml:space="preserve"><value>正在使用 · 导入文件</value></data>
   <data name="ListeningCaptionOrigin" xml:space="preserve"><value>正在使用 · 视频字幕</value></data>
   <data name="ListeningManualResults" xml:space="preserve"><value>选择歌词版本</value></data>
   <data name="ListeningFallback" xml:space="preserve"><value>未匹配时使用视频字幕</value></data>
   <data name="ListeningSwapVersion" xml:space="preserve"><value>换版本</value></data>
+  <data name="SettingsCategoryListeningDescription" xml:space="preserve"><value>播放与进度、歌词、背景与舞台、悬浮窗和歌曲识别</value></data>
+  <data name="ListenLast" xml:space="preserve"><value>记住上次选择</value></data>
+  <data name="ListenCompactName" xml:space="preserve"><value>紧凑</value></data>
+  <data name="ListenAdaptive" xml:space="preserve"><value>自动</value></data>
+  <data name="ListenLeft" xml:space="preserve"><value>左对齐</value></data>
+  <data name="ListenCenter" xml:space="preserve"><value>居中</value></data>
+  <data name="ListenReset" xml:space="preserve"><value>恢复听视频默认设置</value></data>
+  <data name="ListenResetHint" xml:space="preserve"><value>保留歌曲匹配、单曲时间偏移、识别规则和窗口位置</value></data>
+  <data name="ListenResetButton" xml:space="preserve"><value>恢复默认设置</value></data>
+  <data name="ListenResetConfirm" xml:space="preserve"><value>将恢复听视频的所有选项并关闭自动识别。已匹配的歌曲、单曲时间偏移、识别规则和窗口位置会保留。</value></data>
+  <data name="ListenFineTune" xml:space="preserve"><value>详细设置</value></data>
+  <data name="ListenStartViewLabel" xml:space="preserve"><value>默认视图</value></data>
+  <data name="ListenStartViewHint" xml:space="preserve"><value>新建收听会话时使用</value></data>
+  <data name="ListenStartMiniLabel" xml:space="preserve"><value>悬浮窗默认形态</value></data>
+  <data name="ListenStartMiniHint" xml:space="preserve"><value>下次进入悬浮窗时使用</value></data>
+  <data name="ListenSegmentsLabel" xml:space="preserve"><value>按歌曲分段</value></data>
+  <data name="ListenSegmentsHint" xml:space="preserve"><value>合集按每首歌的时长显示分隔，单曲保留连续进度条</value></data>
+  <data name="ListenSongHintLabel" xml:space="preserve"><value>悬停预览歌曲</value></data>
+  <data name="ListenSongHintHint" xml:space="preserve"><value>在合集进度条上显示歌名和起始时间</value></data>
+  <data name="ListenSeekButtonsLabel" xml:space="preserve"><value>显示快进和快退按钮</value></data>
+  <data name="ListenSeekButtonsHint" xml:space="preserve"><value>播放区域足够宽时显示</value></data>
+  <data name="ListenBackwardLabel" xml:space="preserve"><value>快退秒数</value></data>
+  <data name="ListenBackwardHint" xml:space="preserve"><value>设为 0 时沿用播放设置</value></data>
+  <data name="ListenForwardLabel" xml:space="preserve"><value>快进秒数</value></data>
+  <data name="ListenForwardHint" xml:space="preserve"><value>设为 0 时沿用播放设置</value></data>
+  <data name="ListenSystemSongLabel" xml:space="preserve"><value>向 Windows 提供单曲信息</value></data>
+  <data name="ListenSystemSongHint" xml:space="preserve"><value>向系统和桌面歌词工具提供歌名、歌手、专辑和曲内进度。关闭后只提供视频信息和整段进度</value></data>
+  <data name="ListenTransportTitle" xml:space="preserve"><value>播放与进度</value></data>
+  <data name="ListenTransportTitleHint" xml:space="preserve"><value>快进快退、歌曲分段、悬停提示和 Windows 媒体信息</value></data>
+  <data name="ListenFontScaleLabel" xml:space="preserve"><value>歌词字号（%）</value></data>
+  <data name="ListenFontScaleHint" xml:space="preserve"><value>相对于窗口自适应字号，长句会自动缩小</value></data>
+  <data name="ListenLineSpacingLabel" xml:space="preserve"><value>行距（%）</value></data>
+  <data name="ListenLineSpacingHint" xml:space="preserve"><value>调整歌词页每一行的高度</value></data>
+  <data name="ListenAlignmentLabel" xml:space="preserve"><value>歌词对齐</value></data>
+  <data name="ListenAlignmentHint" xml:space="preserve"><value>自动模式在宽窗左对齐，在窄窗居中</value></data>
+  <data name="ListenInactiveOpacityLabel" xml:space="preserve"><value>非当前行不透明度（%）</value></data>
+  <data name="ListenSecondaryLabel" xml:space="preserve"><value>显示第二行歌词</value></data>
+  <data name="ListenSecondaryHint" xml:space="preserve"><value>适用于包含翻译或双语文本的歌词</value></data>
+  <data name="ListenWordHighlightLabel" xml:space="preserve"><value>逐词高亮</value></data>
+  <data name="ListenWordHighlightHint" xml:space="preserve"><value>有逐词时间信息时跟随演唱进度点亮文字</value></data>
+  <data name="ListenTypesettingTitle" xml:space="preserve"><value>歌词排版</value></data>
+  <data name="ListenTypesettingTitleHint" xml:space="preserve"><value>字号、行距、对齐方式和非当前行亮度</value></data>
+  <data name="ListenOffsetLabel" xml:space="preserve"><value>全局歌词偏移（秒）</value></data>
+  <data name="ListenOffsetHint" xml:space="preserve"><value>正值让歌词提前，负值让歌词延后。与每首歌单独设置的偏移叠加</value></data>
+  <data name="ListenTravelLabel" xml:space="preserve"><value>换句动画（毫秒）</value></data>
+  <data name="ListenTravelHint" xml:space="preserve"><value>快句和倍速播放会自动缩短过渡。设为 0 时直接换行</value></data>
+  <data name="ListenFollowDelayLabel" xml:space="preserve"><value>恢复跟随（秒）</value></data>
+  <data name="ListenFollowDelayHint" xml:space="preserve"><value>手动滚动后等待多久回到当前句。设为 0 时仅手动恢复</value></data>
+  <data name="ListenTapSeekLabel" xml:space="preserve"><value>点击歌词跳转</value></data>
+  <data name="ListenTapSeekHint" xml:space="preserve"><value>点击歌词或舞台的下一句，从对应位置播放</value></data>
+  <data name="ListenSwitchAfterMatchLabel" xml:space="preserve"><value>匹配后切换到歌词</value></data>
+  <data name="ListenSwitchAfterMatchHint" xml:space="preserve"><value>在专辑页手动选定歌曲后自动打开歌词页</value></data>
+  <data name="ListenTimingTitle" xml:space="preserve"><value>歌词同步与交互</value></data>
+  <data name="ListenTimingTitleHint" xml:space="preserve"><value>全局时间偏移、滚动节奏、自动跟随和点击跳转</value></data>
+  <data name="ListenBackdropLabel" xml:space="preserve"><value>播放背景</value></data>
+  <data name="ListenDimmingLabel" xml:space="preserve"><value>背景压暗（%）</value></data>
+  <data name="ListenDimmingHint" xml:space="preserve"><value>额外降低背景亮度，保留文字和封面的亮度</value></data>
+  <data name="ListenDriftLabel" xml:space="preserve"><value>背景随播放流动</value></data>
+  <data name="ListenDriftHint" xml:space="preserve"><value>暂停时定格，静态背景和悬浮窗不流动</value></data>
+  <data name="ListenEntranceLabel" xml:space="preserve"><value>舞台演出</value></data>
+  <data name="ListenStageScaleLabel" xml:space="preserve"><value>舞台字号（%）</value></data>
+  <data name="ListenNextLineLabel" xml:space="preserve"><value>舞台显示下一句</value></data>
+  <data name="ListenMotionLabel" xml:space="preserve"><value>启用动态效果</value></data>
+  <data name="ListenMotionHint" xml:space="preserve"><value>控制视图切换、歌词和背景动画。始终遵循 Windows 动画设置</value></data>
+  <data name="ListenAtmosphereTitle" xml:space="preserve"><value>背景与舞台</value></data>
+  <data name="ListenAtmosphereTitleHint" xml:space="preserve"><value>封面氛围、背景明暗、舞台演出和动态效果</value></data>
+  <data name="ListenMiniWidthLabel" xml:space="preserve"><value>悬浮窗宽度</value></data>
+  <data name="ListenMiniWidthHint" xml:space="preserve"><value>紧凑、歌词和列表形态共用宽度，各自记住位置</value></data>
+  <data name="ListenMiniFontLabel" xml:space="preserve"><value>悬浮歌词字号</value></data>
+  <data name="ListenQueueHeightLabel" xml:space="preserve"><value>列表窗口高度</value></data>
+  <data name="ListenBarTimeLabel" xml:space="preserve"><value>底部播放条显示时间</value></data>
+  <data name="ListenBarTimeHint" xml:space="preserve"><value>在歌手旁显示播放进度和总时长</value></data>
+  <data name="ListenMiniTitle" xml:space="preserve"><value>悬浮窗与底部播放条</value></data>
+  <data name="ListenMiniTitleHint" xml:space="preserve"><value>小窗宽度、歌词字号、列表高度和播放时间</value></data>
+  <data name="ListenAutoIdentifyLabel" xml:space="preserve"><value>听视频时自动识别歌曲</value></data>
+  <data name="ListenIdentifyDelayLabel" xml:space="preserve"><value>自动识别等待（秒）</value></data>
+  <data name="ListenIdentifyDelayHint" xml:space="preserve"><value>跳过短暂停留的视频，减少模型调用。手动识别不等待</value></data>
+  <data name="ListenUseDescriptionLabel" xml:space="preserve"><value>识别时使用视频简介</value></data>
+  <data name="ListenUseDescriptionHint" xml:space="preserve"><value>关闭后不向模型发送简介，也不从简介提取时间戳</value></data>
+  <data name="ListenUseChaptersLabel" xml:space="preserve"><value>识别时使用视频章节</value></data>
+  <data name="ListenUseChaptersHint" xml:space="preserve"><value>允许将视频的章节标题和起始时间用于划分歌曲</value></data>
+  <data name="ListenUseCaptionsLabel" xml:space="preserve"><value>识别时使用字幕样本</value></data>
+  <data name="ListenUseCaptionsHint" xml:space="preserve"><value>允许将最多 8 行字幕发送给模型作为识别线索</value></data>
+  <data name="ListenCaptionFallbackLabel" xml:space="preserve"><value>用视频字幕补充歌词</value></data>
+  <data name="ListenCaptionFallbackHint" xml:space="preserve"><value>没有匹配到歌词时，显示可用的视频字幕</value></data>
+  <data name="ListenTimeoutLabel" xml:space="preserve"><value>识别超时（分钟）</value></data>
+  <data name="ListenTimeoutHint" xml:space="preserve"><value>适用于下一次识别，长合集可以适当增加等待时间</value></data>
+  <data name="ListenRecognitionTitle" xml:space="preserve"><value>歌曲识别与字幕</value></data>
+  <data name="ListenRecognitionTitleHint" xml:space="preserve"><value>自动匹配、识别所用信息和字幕回退</value></data>
 </root>

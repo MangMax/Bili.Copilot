@@ -16,7 +16,7 @@ public sealed partial class AppViewModel : ViewModelBase
     private readonly PlaybackSessionFactory<PlayerViewModel> _playerSessions;
 
     [ObservableProperty]
-    public partial Window ActivatedWindow { get; set; }
+    public partial Window? ActivatedWindow { get; set; }
 
     [ObservableProperty]
     public partial bool IsInitialLoading { get; set; }

@@ -50,7 +50,7 @@ public sealed partial class ListeningMatchPanel : PlayerControlBase
         }
     }
 
-    private static string Byline(string artist, string album)
+    internal static string Byline(string artist, string album)
         => string.IsNullOrWhiteSpace(album) ? artist : string.IsNullOrWhiteSpace(artist) ? album : $"{artist} · {album}";
 
     private static string Describe(string title, string artist, string album)
@@ -114,7 +114,7 @@ public sealed partial class ListeningMatchPanel : PlayerControlBase
         }
     }
 
-    private void UpdateSelection()
+    internal void UpdateSelection()
     {
         if (_session is not { } session)
         {
@@ -123,14 +123,18 @@ public sealed partial class ListeningMatchPanel : PlayerControlBase
 
         static string Label(StringNames name) => ResourceToolkit.GetLocalizedString(name);
         var track = session.LyricsTrack;
+        var captions = ListeningPreferences.Current.CaptionFallback;
+        var autoIdentify = ListeningSession.AutoIdentify;
         var strategy = session.Pattern.Length > 0 ? StringNames.ListeningRuleStrategy
-            : session.AutoIdentify ? StringNames.ListeningAIStrategy : StringNames.ListeningCaptionStrategy;
-        Strategy.Text = session.Pattern.Length > 0 || session.AutoIdentify ? Byline(Label(strategy), Label(StringNames.ListeningFallback)) : Label(strategy);
+            : autoIdentify ? StringNames.ListeningAIStrategy
+            : captions ? StringNames.ListeningCaptionStrategy : StringNames.ListeningMatchSource;
+        Strategy.Text = captions && (session.Pattern.Length > 0 || autoIdentify)
+            ? Byline(Label(strategy), Label(StringNames.ListeningFallback)) : Label(strategy);
         Rules.Header = Label(session.Pattern.Length > 0 ? StringNames.ListeningRuleEnabled : StringNames.ListeningRules);
         ClearTrack.Visibility = session.Track is null ? Visibility.Collapsed : Visibility.Visible;
-        ClearTrack.Content = Label(session.Subtitles is null ? StringNames.ListeningMatchClear : StringNames.ListeningRestoreCaptions);
+        ClearTrack.Content = Label(!captions || session.Subtitles is null ? StringNames.ListeningMatchClear : StringNames.ListeningRestoreCaptions);
         Calibration.Visibility = track is null ? Visibility.Collapsed : Visibility.Visible;
-        SelectedTitle.Text = session.Track?.Title ?? track?.Album ?? Label(StringNames.ListeningNoLyrics);
+        SelectedTitle.Text = session.Track?.Title ?? session.Segment?.Query ?? track?.Album ?? Label(StringNames.ListeningNoLyrics);
         var source = session.Track is null ? StringNames.ListeningCaptionOrigin : session.Origin switch
         {
             ListeningOrigin.Rule => StringNames.ListeningRuleOrigin,
@@ -140,12 +144,19 @@ public sealed partial class ListeningMatchPanel : PlayerControlBase
             _ => StringNames.ListeningSavedOrigin,
         };
         SourceLabel.Text = track is null ? Label(StringNames.ListeningMatchActive) : Label(source);
+        if (session.Program is { } album)
+        {
+            var count = string.Format(Label(StringNames.ListeningMatchedCount), album.Songs.Count(s => s.Track is not null), album.Songs.Length);
+            SourceLabel.Text = Byline(SourceLabel.Text, count);
+        }
+
         SelectedAlbum.Text = track is null ? Label(StringNames.ListeningMatchSource) : session.Track is null
             ? Byline(track.Artist, ListeningNowPlaying.FormatTime(track.Duration))
             : Byline(Byline(track.Artist, track.Album), ListeningNowPlaying.FormatTime(track.Duration));
         VersionLabel.Text = session.Track is null ? session.SubtitleVersion ?? string.Empty : track?.LibraryId is long id ? $"LRCLIB #{id}" : string.Empty;
         VersionLabel.Visibility = VersionLabel.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         SwapVersion.Visibility = session.Track?.LibraryId is null ? Visibility.Collapsed : Visibility.Visible;
+        TrackTools.Visibility = session.Track is not null || VersionLabel.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         Timing.Value = session.Offset;
         UpdateButtons();
         if (_showingSessionStatus && session.MatchStatus is null)
@@ -157,7 +168,7 @@ public sealed partial class ListeningMatchPanel : PlayerControlBase
         {
             _showingSessionStatus = true;
             Results.ItemsSource = session.Candidates;
-            Status.Text = Label(state);
+            Status.Text = Byline(Label(state), session.ProgressText ?? string.Empty);
             Status.Visibility = Visibility.Visible;
         }
     }
@@ -226,6 +237,12 @@ public sealed partial class ListeningMatchPanel : PlayerControlBase
         SearchButton.Content = ResourceToolkit.GetLocalizedString(busy ? StringNames.Cancel : StringNames.Search);
         SearchButton.IsEnabled = _session is not null && (busy || !string.IsNullOrWhiteSpace(Query.Text));
         SwapVersion.IsEnabled = ImportButton.IsEnabled = Identify.IsEnabled = Generate.IsEnabled = _session is not null && !busy;
+        if (_session is { Program: not null, Segment: null })
+        {
+            SwapVersion.IsEnabled = ImportButton.IsEnabled = false;
+            SearchButton.IsEnabled = busy;
+        }
+
         Rules.IsEnabled = !busy;
         Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -364,7 +381,7 @@ public sealed partial class ListeningMatchPanel : PlayerControlBase
         }
 
         var actual = _player.Player?.Duration ?? 0;
-        var duration = actual > 0 && double.IsFinite(actual) ? actual : _player.ListeningPartDuration;
+        var duration = _session.Segment?.Duration ?? (actual > 0 && double.IsFinite(actual) ? actual : _player.ListeningPartDuration);
         using var pending = new CancellationTokenSource();
         _operation = pending;
         ClearResults();

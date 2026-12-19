@@ -263,17 +263,34 @@ public sealed partial class PlayerWindow
     /// <summary>Persisted ordinary geometry and compact origin for one player window.</summary>
     private sealed class PlayerWindowState(PlayerWindow owner) : IPlayerWindowStateStore
     {
-        public WindowRect? ReadOrdinaryBounds()
+        public WindowRect? ReadOrdinaryBounds(bool listening)
         {
-            var left = SettingsToolkit.ReadLocalSetting(SettingNames.PlayerWindowPositionLeft, 0);
-            var top = SettingsToolkit.ReadLocalSetting(SettingNames.PlayerWindowPositionTop, 0);
+            var position = listening
+                ? ReadPosition(SettingNames.ListeningWindowPosition)
+                : new WindowPoint(SettingsToolkit.ReadLocalSetting(SettingNames.PlayerWindowPositionLeft, 0),
+                    SettingsToolkit.ReadLocalSetting(SettingNames.PlayerWindowPositionTop, 0));
+            if (position is not { } origin)
+            {
+                return null;
+            }
+
+            var (left, top) = origin;
             var scale = Scale;
-            var width = Convert.ToInt32(SettingsToolkit.ReadLocalSetting(SettingNames.PlayerWindowWidth, 1120d) * scale);
-            var height = Convert.ToInt32(SettingsToolkit.ReadLocalSetting(SettingNames.PlayerWindowHeight, 740d) * scale);
+            var width = Convert.ToInt32(SettingsToolkit.ReadLocalSetting(listening ? SettingNames.ListeningWindowWidth : SettingNames.PlayerWindowWidth, 1120d) * scale);
+            var height = Convert.ToInt32(SettingsToolkit.ReadLocalSetting(listening ? SettingNames.ListeningWindowHeight : SettingNames.PlayerWindowHeight, 740d) * scale);
             var display = DisplayArea.GetFromPoint(new PointInt32(left, top), DisplayAreaFallback.Primary)
                 ?? DisplayArea.Primary;
             var area = display.WorkArea;
             height = Math.Min(height, Math.Max(WindowMinHeight, area.Height - 20));
+            if (listening)
+            {
+                var screen = display.OuterBounds;
+                width = Math.Min(width, area.Width);
+                height = Math.Min(height, area.Height);
+                return new WindowRect(Math.Clamp(left, screen.X + area.X, screen.X + area.X + area.Width - width),
+                    Math.Clamp(top, screen.Y + area.Y, screen.Y + area.Y + area.Height - height), width, height);
+            }
+
             var isZeroPoint = left == 0 && top == 0;
             var isValidPosition = left >= area.X && top >= area.Y
                 && left + width <= area.X + area.Width
@@ -287,33 +304,54 @@ public sealed partial class PlayerWindow
             return new WindowRect(x, y, width, height);
         }
 
-        public bool ReadOrdinaryMaximized()
-            => SettingsToolkit.ReadLocalSetting(SettingNames.IsPlayerWindowMaximized, false);
+        public bool ReadOrdinaryMaximized(bool listening)
+            => SettingsToolkit.ReadLocalSetting(listening ? SettingNames.IsListeningWindowMaximized : SettingNames.IsPlayerWindowMaximized, false);
 
-        public void WriteOrdinaryBounds(WindowRect bounds, bool maximized)
+        public void WriteOrdinaryBounds(WindowRect bounds, bool maximized, bool listening)
         {
-            SettingsToolkit.WriteLocalSetting(SettingNames.IsPlayerWindowMaximized, maximized);
+            SettingsToolkit.WriteLocalSetting(listening ? SettingNames.IsListeningWindowMaximized : SettingNames.IsPlayerWindowMaximized, maximized);
             if (maximized)
             {
                 return;
             }
 
-            SettingsToolkit.WriteLocalSetting(SettingNames.PlayerWindowPositionLeft, bounds.X);
-            SettingsToolkit.WriteLocalSetting(SettingNames.PlayerWindowPositionTop, bounds.Y);
+            if (listening)
+            {
+                SettingsToolkit.WriteLocalSetting(SettingNames.ListeningWindowPosition, new WindowPoint(bounds.X, bounds.Y).ToSetting());
+            }
+            else
+            {
+                SettingsToolkit.WriteLocalSetting(SettingNames.PlayerWindowPositionLeft, bounds.X);
+                SettingsToolkit.WriteLocalSetting(SettingNames.PlayerWindowPositionTop, bounds.Y);
+            }
+
             var scale = Scale;
             var width = bounds.Width / scale;
             var height = bounds.Height / scale;
             if (height >= WindowMinHeight && width >= WindowMinWidth)
             {
-                SettingsToolkit.WriteLocalSetting(SettingNames.PlayerWindowHeight, height);
-                SettingsToolkit.WriteLocalSetting(SettingNames.PlayerWindowWidth, width);
+                SettingsToolkit.WriteLocalSetting(listening ? SettingNames.ListeningWindowHeight : SettingNames.PlayerWindowHeight, height);
+                SettingsToolkit.WriteLocalSetting(listening ? SettingNames.ListeningWindowWidth : SettingNames.PlayerWindowWidth, width);
             }
         }
+
+        public WindowPoint? ReadListeningPosition(ListeningMiniMode mode)
+            => ReadPosition(ListeningPositionSetting(mode));
+
+        public void WriteListeningPosition(ListeningMiniMode mode, WindowPoint point)
+            => SettingsToolkit.WriteLocalSetting(ListeningPositionSetting(mode), point.ToSetting());
+
+        private static SettingNames ListeningPositionSetting(ListeningMiniMode mode) => mode switch
+        {
+            ListeningMiniMode.Lyrics => SettingNames.ListeningLyricsPosition,
+            ListeningMiniMode.Queue => SettingNames.ListeningQueuePosition,
+            _ => SettingNames.ListeningCompactPosition,
+        };
 
         public WindowPoint? ReadCompactPosition(bool portrait)
         {
             MigrateCompactPosition();
-            return ReadCompactPosition(CompactPositionSetting(portrait));
+            return ReadPosition(CompactPositionSetting(portrait));
         }
 
         public void WriteCompactPosition(bool portrait, WindowPoint point)
@@ -330,11 +368,11 @@ public sealed partial class PlayerWindow
                 return;
             }
 
-            if (ReadCompactPosition(legacy) is { } position)
+            if (ReadPosition(legacy) is { } position)
             {
                 foreach (var setting in new[] { SettingNames.CompactOverlayLandscapePosition, SettingNames.CompactOverlayPortraitPosition })
                 {
-                    if (ReadCompactPosition(setting) is null)
+                    if (ReadPosition(setting) is null)
                     {
                         SettingsToolkit.WriteLocalSetting(setting, position.ToSetting());
                     }
@@ -344,7 +382,7 @@ public sealed partial class PlayerWindow
             SettingsToolkit.DeleteLocalSetting(legacy);
         }
 
-        private static WindowPoint? ReadCompactPosition(SettingNames setting)
+        private static WindowPoint? ReadPosition(SettingNames setting)
         {
             // One scalar setting keeps the coordinate pair atomic and permits (0, 0).
             var value = SettingsToolkit.ReadLocalSetting(setting, string.Empty);

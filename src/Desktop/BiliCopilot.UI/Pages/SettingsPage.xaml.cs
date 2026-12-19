@@ -165,6 +165,12 @@ public sealed partial class SettingsPage : SettingsPageBase, IParameterPage, IIn
     private void UpdateContainerVisibility(SettingsSection target)
     {
         RootContainer.Visibility = target == SettingsSection.Root ? Visibility.Visible : Visibility.Collapsed;
+        if (target == SettingsSection.Listening)
+        {
+            ListeningContainer.Content ??= new Controls.Settings.ListeningSettingControl();
+        }
+
+        ListeningContainer.Visibility = target == SettingsSection.Listening ? Visibility.Visible : Visibility.Collapsed;
         PlaybackContainer.Visibility = target == SettingsSection.Playback ? Visibility.Visible : Visibility.Collapsed;
         AppearanceNavigationContainer.Visibility = target == SettingsSection.AppearanceAndNavigation ? Visibility.Visible : Visibility.Collapsed;
         StorageDownloadContainer.Visibility = target == SettingsSection.StorageAndDownload ? Visibility.Visible : Visibility.Collapsed;
@@ -176,6 +182,7 @@ public sealed partial class SettingsPage : SettingsPageBase, IParameterPage, IIn
     private ScrollView GetContainer(SettingsSection section)
         => section switch
         {
+            SettingsSection.Listening => ListeningContainer,
             SettingsSection.Playback => PlaybackContainer,
             SettingsSection.AppearanceAndNavigation => AppearanceNavigationContainer,
             SettingsSection.StorageAndDownload => StorageDownloadContainer,
@@ -188,6 +195,7 @@ public sealed partial class SettingsPage : SettingsPageBase, IParameterPage, IIn
     private static string GetSectionTitle(SettingsSection section)
         => section switch
         {
+            SettingsSection.Listening => ResourceToolkit.GetLocalizedString(StringNames.ListeningMode),
             SettingsSection.Playback => ResourceToolkit.GetLocalizedString(StringNames.SettingsCategoryPlayback),
             SettingsSection.AppearanceAndNavigation => ResourceToolkit.GetLocalizedString(StringNames.SettingsCategoryAppearanceNavigation),
             SettingsSection.StorageAndDownload => ResourceToolkit.GetLocalizedString(StringNames.SettingsCategoryStorageDownload),

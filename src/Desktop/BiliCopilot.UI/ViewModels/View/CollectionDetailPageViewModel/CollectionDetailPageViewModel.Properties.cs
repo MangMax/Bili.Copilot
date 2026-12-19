@@ -19,13 +19,13 @@ public sealed partial class CollectionDetailPageViewModel
     /// 标题.
     /// </summary>
     [ObservableProperty]
-    public partial string Title { get; set; }
+    public partial string Title { get; set; } = string.Empty;
 
     /// <summary>
     /// 视频数量文案.
     /// </summary>
     [ObservableProperty]
-    public partial string CountText { get; set; }
+    public partial string CountText { get; set; } = string.Empty;
 
     /// <summary>
     /// 封面.

@@ -217,6 +217,7 @@ public sealed class LivePartitionLoadFailureTests : IDisposable
         await page.SelectMainSectionCommand.ExecuteAsync(network);
         PageTestServices.Dispatcher.Drain();
         var failed = page.SelectedDetail;
+        Assert.NotNull(failed);
         await failed.InitializeCommand.ExecutionTask!;
         Assert.Empty(failed.Rooms);
 

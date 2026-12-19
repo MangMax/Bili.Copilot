@@ -164,7 +164,7 @@ public sealed partial class PlayerViewModel
     [RelayCommand]
     private Task SkipBackwardAsync()
     {
-        var backwardSeconds = SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.StepBackwardSecond, 10d);
+        var backwardSeconds = IsAudioOnly ? ListeningPreferences.Current.BackwardSeconds : SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.StepBackwardSecond, 10d);
         IsProgressChanging = true;
         LastProgressChangingTime = DateTimeOffset.Now;
         return ChangePositionAsync(Math.Max(Player.Position - backwardSeconds, 0));
@@ -173,7 +173,7 @@ public sealed partial class PlayerViewModel
     [RelayCommand]
     private Task SkipForwardAsync()
     {
-        var forwardSeconds = SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.StepForwardSecond, 10d);
+        var forwardSeconds = IsAudioOnly ? ListeningPreferences.Current.ForwardSeconds : SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.StepForwardSecond, 10d);
         IsProgressChanging = true;
         LastProgressChangingTime = DateTimeOffset.Now;
         return ChangePositionAsync(Math.Min(Player.Position + forwardSeconds, Player.Duration - 1));
@@ -214,17 +214,80 @@ public sealed partial class PlayerViewModel
         }
     }
 
+    private ListeningStart _listeningStart;
+
+    private void OnListeningStartTimeout(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)
+    {
+        if (sender == _listeningStartTimer)
+        {
+            FinishListeningStart();
+        }
+    }
+
+    partial void OnErrorMessageChanged(string? value)
+    {
+        if (!string.IsNullOrEmpty(value))
+        {
+            FinishListeningStart();
+        }
+    }
+
+    private void FinishListeningStart()
+    {
+        if (_listeningStartTimer is { } timer)
+        {
+            _listeningStartTimer = null;
+            timer.Stop();
+            timer.Tick -= OnListeningStartTimeout;
+            OnPropertyChanged(nameof(IsListeningBusy));
+            UpdateSystemPlaybackStatus();
+        }
+    }
+
     [RelayCommand]
     private async Task PlayPauseAsync()
     {
+        if (IsAudioOnly && Player is { PlaybackState: MpvPlayerState.Paused or MpvPlayerState.End or MpvPlayerState.Idle })
+        {
+            if (_listeningStartTimer is not null)
+            {
+                return;
+            }
+
+            _listeningStart = new ListeningStart(Player.Position);
+            _listeningStartTimer = queue.CreateTimer();
+            _listeningStartTimer.Interval = ListeningStart.Timeout;
+            _listeningStartTimer.IsRepeating = false;
+            _listeningStartTimer.Tick += OnListeningStartTimeout;
+            _listeningStartTimer.Start();
+            OnPropertyChanged(nameof(IsListeningBusy));
+            UpdateSystemPlaybackStatus();
+        }
+
+        var requested = false;
+        try
+        {
+            requested = await TogglePlaybackAsync();
+        }
+        finally
+        {
+            if (!requested)
+            {
+                FinishListeningStart();
+            }
+        }
+    }
+
+    private async Task<bool> TogglePlaybackAsync()
+    {
         if (!await PreparePlaybackIntentAsync(changesPause: true))
         {
-            return;
+            return false;
         }
 
         if (Player is null)
         {
-            return;
+            return false;
         }
 
         // #227：断流后 mpv 处于 Idle，先判断是否走 loadfile 恢复，再走常规 Idle 早退。
@@ -232,32 +295,30 @@ public sealed partial class PlayerViewModel
             Player.PlaybackState, IsSeveredByLongPause, LongPausePendingResumePosition)
             && await ResumeFromLongPauseAsync())
         {
-            return;
+            return true;
         }
 
         if (Player.PlaybackState == MpvPlayerState.Idle)
         {
-            return;
+            return false;
         }
 
         if (Player.PlaybackState == MpvPlayerState.Playing)
         {
             await Client!.PauseAsync();
         }
-        else if (Player.IsStopped)
+        else if (!IsPlaybackCommandBlocked())
         {
-            if (!IsPlaybackCommandBlocked())
+            if (Player.IsStopped)
             {
                 await Player.ReplayAsync();
+                return true;
             }
+
+            return (await Client!.ResumeAsync()).IsSuccess;
         }
-        else
-        {
-            if (!IsPlaybackCommandBlocked())
-            {
-                await Client!.ResumeAsync();
-            }
-        }
+
+        return false;
     }
 
     [RelayCommand]
@@ -289,8 +350,8 @@ public sealed partial class PlayerViewModel
     }
 
     // 记录用户手动选择的窗口模式，供“记忆上次”启动偏好读取。
-    private static void PersistPresenterMode(PlayerPresenterMode mode)
-        => SettingsToolkit.WriteLocalSetting(SettingNames.LastPlayerPresenterMode, mode);
+    private void PersistPresenterMode(PlayerPresenterMode mode)
+        => SettingsToolkit.WriteLocalSetting(IsAudioOnly ? SettingNames.LastListeningPresenterMode : SettingNames.LastPlayerPresenterMode, mode);
 
     [RelayCommand]
     private Task PlayNextAsync(bool? keepMinimized)

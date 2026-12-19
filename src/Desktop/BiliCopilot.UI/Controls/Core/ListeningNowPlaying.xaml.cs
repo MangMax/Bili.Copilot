@@ -2,26 +2,35 @@
 
 using BiliCopilot.UI.Models.Constants;
 using BiliCopilot.UI.Toolkits;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Input;
 using System.Globalization;
 
 namespace BiliCopilot.UI.Controls.Core;
 
-public sealed partial class ListeningNowPlaying : PlayerControlBase
+public sealed partial class ListeningNowPlaying : ListeningTransportBase
 {
-    private bool _scrubbing;
-
     public ListeningNowPlaying()
     {
         InitializeComponent();
-        BackwardLabel.Text = $"−{SettingsToolkit.ReadLocalSetting(SettingNames.StepBackwardSecond, 10d):0.##}s";
-        ForwardLabel.Text = $"+{SettingsToolkit.ReadLocalSetting(SettingNames.StepForwardSecond, 10d):0.##}s";
-        Timeline.AddHandler(PointerPressedEvent, new PointerEventHandler(OnSeekPressed), true);
-        Timeline.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(OnSeekCanceled), true);
-        Timeline.AddHandler(PointerCanceledEvent, new PointerEventHandler(OnSeekCanceled), true);
-        Timeline.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnSeekReleased), true);
-        Timeline.AddHandler(KeyUpEvent, new KeyEventHandler(OnSeekKeyUp), true);
+        BindPlaybackMode(PlaybackMode);
+    }
+
+    internal void ApplyPreferences()
+    {
+        var prefs = ListeningPreferences.Current;
+        var backward = prefs.BackwardSeconds;
+        var forward = prefs.ForwardSeconds;
+        BackwardLabel.Text = $"−{backward:0.##}s";
+        ForwardLabel.Text = $"+{forward:0.##}s";
+        SetStepHint(Backward, StringNames.BackwardTemplate, backward);
+        SetStepHint(Forward, StringNames.ForwardTemplate, forward);
+        UpdateLayoutForWidth(ActualWidth);
+    }
+
+    private static void SetStepHint(Button button, StringNames key, double step)
+    {
+        var text = string.Format(ResourceToolkit.GetLocalizedString(key), step);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, text);
+        ToolTipService.SetToolTip(button, text);
     }
 
     public bool IsFloating
@@ -34,8 +43,12 @@ public sealed partial class ListeningNowPlaying : PlayerControlBase
         }
     }
 
-    internal static string PlayLabel(bool playing)
-        => ResourceToolkit.GetLocalizedString(playing ? StringNames.Pause : StringNames.Play);
+    internal void SetProgram(ListeningProgram? program) => Timeline.Program = program;
+
+    internal void FocusPlayback() => PlayPause.Focus(FocusState.Programmatic);
+
+    internal static string PlayLabel(bool playing, bool busy)
+        => ResourceToolkit.GetLocalizedString(busy ? StringNames.Loading : playing ? StringNames.Pause : StringNames.Play);
 
     internal static string? TrackLabel(string? title, string? partTitle)
         => partTitle?.Contains(' ') == true ? partTitle : title;
@@ -52,7 +65,7 @@ public sealed partial class ListeningNowPlaying : PlayerControlBase
 
     private static string RateLabel(double rate) => $"{(rate > 0 ? rate : 1):0.##}×";
 
-    private static string ModeText(int mode)
+    internal static string ModeText(int mode)
         => ResourceToolkit.GetLocalizedString(mode switch
         {
             PlaybackOrder.Shuffle => StringNames.PlaylistShuffle,
@@ -63,15 +76,24 @@ public sealed partial class ListeningNowPlaying : PlayerControlBase
     internal static string ModeHint(int mode)
         => $"{ResourceToolkit.GetLocalizedString(StringNames.PlaylistPlaybackMode)} · {ModeText(mode)}";
 
-    internal static Visibility ShowSequential(int mode) => mode == PlaybackOrder.Sequential ? Visibility.Visible : Visibility.Collapsed;
+    internal static ListeningSymbol ModeSymbol(int mode) => mode switch
+    {
+        PlaybackOrder.Shuffle => ListeningSymbol.Shuffle,
+        PlaybackOrder.RepeatAll => ListeningSymbol.RepeatAll,
+        _ => ListeningSymbol.Sequential,
+    };
 
-    internal static Visibility ShowShuffle(int mode) => mode == PlaybackOrder.Shuffle ? Visibility.Visible : Visibility.Collapsed;
-
-    internal static Visibility ShowRepeatAll(int mode) => mode == PlaybackOrder.RepeatAll ? Visibility.Visible : Visibility.Collapsed;
+    internal static ListeningSymbol VolumeSymbol(bool muted, double volume) => volume switch
+    {
+        _ when muted || volume <= 0 => ListeningSymbol.Muted,
+        <= 33 => ListeningSymbol.Quiet,
+        <= 66 => ListeningSymbol.Medium,
+        _ => ListeningSymbol.Loud,
+    };
 
     internal static string FormatTime(double seconds)
     {
-        var duration = TimeSpan.FromSeconds(double.IsFinite(seconds) && seconds > 0 ? seconds : 0);
+        var duration = TimeSpan.FromSeconds(double.IsFinite(seconds) && seconds > 0 ? Math.Round(seconds, 3) : 0);
         return duration.TotalHours >= 1
             ? $"{(int)duration.TotalHours}:{duration:mm\\:ss}"
             : duration.ToString(@"mm\:ss", CultureInfo.InvariantCulture);
@@ -82,97 +104,76 @@ public sealed partial class ListeningNowPlaying : PlayerControlBase
 
     private void UpdateLayoutForWidth(double width)
     {
-        var small = IsFloating || width < 420;
-        PlayPause.Width = PlayPause.Height = small ? 38 : 52;
+        var small = IsFloating || width < 310;
+        PlayPause.Width = PlayPause.Height = small ? 38 : 56;
         PlayMark.FontSize = PauseMark.FontSize = small ? 22 : 26;
-        Transport.Spacing = width < 330 ? 0 : 8;
-        Previous.Visibility = Next.Visibility = width >= 136 ? Visibility.Visible : Visibility.Collapsed;
-        Backward.Visibility = Forward.Visibility = !IsFloating && width >= 730 ? Visibility.Visible : Visibility.Collapsed;
-        ModeLabel.Visibility = !IsFloating && width >= 800 ? Visibility.Visible : Visibility.Collapsed;
-        Speed.Visibility = !IsFloating && width >= 540 ? Visibility.Visible : Visibility.Collapsed;
-        Volume.Visibility = width >= 340 ? Visibility.Visible : Visibility.Collapsed;
-        FloatLyrics.Visibility = IsFloating && width >= 340 ? Visibility.Visible : Visibility.Collapsed;
+        Transport.Spacing = width < 350 ? 0 : width < 490 ? 6 : 12;
+        Previous.Visibility = Next.Visibility = width >= (IsFloating ? 300 : 136) ? Visibility.Visible : Visibility.Collapsed;
+        Backward.Visibility = Forward.Visibility = ListeningPreferences.Current.SeekButtons && !IsFloating && width >= 450 ? Visibility.Visible : Visibility.Collapsed;
+        ModeLabel.Visibility = width >= (IsFloating ? 500 : 620) ? Visibility.Visible : Visibility.Collapsed;
+        Speed.Visibility = !IsFloating && width >= 330 ? Visibility.Visible : Visibility.Collapsed;
+        Volume.Visibility = width >= 310 ? Visibility.Visible : Visibility.Collapsed;
+        FloatLyrics.Visibility = IsFloating && width >= 250 ? Visibility.Visible : Visibility.Collapsed;
         Options.Visibility = Tools.Visibility = width < 250 ? Visibility.Collapsed : Visibility.Visible;
         SeekRow.Visibility = Visibility.Visible;
     }
 
-    private double PreviewPosition(double position) => _scrubbing ? Timeline.Value : position;
+    internal event Action<ListeningMiniMode>? MiniModeRequested;
 
-    private void OnSeekPressed(object sender, PointerRoutedEventArgs args) => _scrubbing = true;
+    private ListeningMiniMode _miniMode;
 
-    private void OnSeekCanceled(object sender, PointerRoutedEventArgs args)
+    internal void SetMiniMode(ListeningMiniMode mode)
     {
-        // A slider can release capture before its routed PointerReleased reaches us.
-        // Defer rollback until the release has had a chance to commit the seek.
-        DispatcherQueue.TryEnqueue(() =>
+        if (_miniMode == mode)
         {
-            if (_scrubbing)
-            {
-                _scrubbing = false;
-                Timeline.Value = ViewModel?.Player?.Position ?? 0;
-            }
-        });
-    }
-
-    private void OnSeekReleased(object sender, PointerRoutedEventArgs args)
-    {
-        _scrubbing = false;
-        Seek();
-    }
-
-    private void OnSeekKeyUp(object sender, KeyRoutedEventArgs args)
-    {
-        if (args.Key is Windows.System.VirtualKey.Left or Windows.System.VirtualKey.Right
-            or Windows.System.VirtualKey.Up or Windows.System.VirtualKey.Down or Windows.System.VirtualKey.Home
-            or Windows.System.VirtualKey.End or Windows.System.VirtualKey.PageDown or Windows.System.VirtualKey.PageUp)
-        {
-            Seek();
+            return;
         }
+
+        _miniMode = mode;
+        UpdateModeButton(FloatLyrics, mode == ListeningMiniMode.Lyrics, StringNames.ListeningLyricsTab);
+        UpdateModeButton(OpenQueue, mode == ListeningMiniMode.Queue, StringNames.ListeningQueueTitle);
     }
 
-    private void Seek()
+    private static void UpdateModeButton(Button button, bool selected, StringNames label)
     {
-        if (ViewModel?.Player is { IsPlaybackInitialized: true } player && Math.Abs(player.Position - Timeline.Value) >= 0.5)
+        if (selected)
         {
-            ViewModel.SeekToTimestampCommand.Execute(Timeline.Value);
+            button.Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["ControlFillColorSecondaryBrush"];
         }
+        else
+        {
+            button.ClearValue(Control.BackgroundProperty);
+        }
+
+        var hint = ResourceToolkit.GetLocalizedString(selected ? StringNames.ListeningCompact : label);
+        ToolTipService.SetToolTip(button, hint);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, hint);
     }
 
-    private async void OnOpenQueueClick(object sender, RoutedEventArgs args)
+    private void OnOpenQueueClick()
     {
-        var player = ViewModel;
         if (IsFloating)
         {
-            await ListeningSession.ShowPlayerAsync(player);
+            MiniModeRequested?.Invoke(ListeningMiniMode.Queue);
         }
-
-        player.IsListeningQueueOpen = !player.IsListeningQueueOpen;
-    }
-
-    private async void OnFloatLyrics(object sender, RoutedEventArgs args)
-    {
-        var player = ViewModel;
-        ListeningSession.For(player).Mode = ListeningMode.Lyrics;
-        await ListeningSession.ShowPlayerAsync(player);
-    }
-
-    private void OnModeOpening(object sender, object args)
-    {
-        if (sender is MenuFlyout menu && ViewModel is { } player)
+        else if (ViewModel is { } player)
         {
-            for (var i = 0; i < menu.Items.Count; i++)
-                ((RadioMenuFlyoutItem)menu.Items[i]).IsChecked = i == player.PlaylistModeIndex;
+            player.IsListeningQueueOpen = !player.IsListeningQueueOpen;
         }
     }
 
-    private void OnModeClick(object sender, RoutedEventArgs args)
+    private void OnFloatLyrics()
+        => MiniModeRequested?.Invoke(ListeningMiniMode.Lyrics);
+
+    private void OnSpeedOpening()
     {
-        if (sender is RadioMenuFlyoutItem item && PlaybackMode.Flyout is MenuFlyout menu
-            && ViewModel is { CanSelectListeningMode: true } player)
+        if (Speed.Flyout is MenuFlyout menu && ViewModel?.Player is { } player)
         {
-            var index = menu.Items.IndexOf(item);
-            if (index >= 0)
-                player.PlaylistModeIndex = index;
+            foreach (var item in menu.Items.OfType<RadioMenuFlyoutItem>())
+            {
+                item.IsChecked = item.Tag is string tag && double.TryParse(tag, CultureInfo.InvariantCulture, out var rate)
+                    && rate == player.PlaybackRate;
+            }
         }
     }
 
@@ -182,15 +183,6 @@ public sealed partial class ListeningNowPlaying : PlayerControlBase
             && double.TryParse(tag, CultureInfo.InvariantCulture, out var rate))
         {
             await player.ChangeSpeedAsync(rate);
-        }
-    }
-
-    private async void OnVolumeChanged(object sender, RangeBaseValueChangedEventArgs args)
-    {
-        if (sender is Slider { IsLoaded: true } && ViewModel?.Player is { IsPlaybackInitialized: true } player
-            && Math.Abs(player.Volume - args.NewValue) >= 1)
-        {
-            await ViewModel.ChangeVolumeAsync(args.NewValue);
         }
     }
 }

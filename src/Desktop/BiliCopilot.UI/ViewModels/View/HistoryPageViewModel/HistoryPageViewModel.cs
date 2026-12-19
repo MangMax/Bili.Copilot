@@ -42,7 +42,7 @@ public sealed partial class HistoryPageViewModel : ViewModelBase
             ExitSearch();
         }
 
-        if (Sections is not null)
+        if (Sections.Count > 0)
         {
             return;
         }
@@ -89,20 +89,23 @@ public sealed partial class HistoryPageViewModel : ViewModelBase
             return;
         }
 
-        await SelectedSection?.RefreshCommand.ExecuteAsync(this);
+        if (SelectedSection is { } section)
+        {
+            await section.RefreshCommand.ExecuteAsync(this);
+        }
     }
 
     [RelayCommand]
     private async Task CleanAsync()
     {
-        if (SelectedSection is null)
+        if (SelectedSection is not { } section)
         {
             return;
         }
 
-        await _service.CleanHistoryAsync(SelectedSection.Type);
+        await _service.CleanHistoryAsync(section.Type);
         await Task.Delay(500);
-        await SelectedSection.RefreshCommand.ExecuteAsync(this);
+        await section.RefreshCommand.ExecuteAsync(this);
     }
 
     [RelayCommand]

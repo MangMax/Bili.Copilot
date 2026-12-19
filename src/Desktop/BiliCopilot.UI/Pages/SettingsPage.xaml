@@ -103,6 +103,21 @@
                 </base:SettingsCard>
 
                 <base:SettingsCard
+                    AutomationProperties.AutomationId="SettingsCategoryListeningCard"
+                    Click="OnSectionCardClick"
+                    Description="{ext:Locale Name=SettingsCategoryListeningDescription}"
+                    Header="{ext:Locale Name=ListeningMode}"
+                    IsClickEnabled="True"
+                    Tag="Listening">
+                    <base:SettingsCard.HeaderIcon>
+                        <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconMusicNote2}" />
+                    </base:SettingsCard.HeaderIcon>
+                    <base:SettingsCard.ActionIcon>
+                        <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconChevronRight}" />
+                    </base:SettingsCard.ActionIcon>
+                </base:SettingsCard>
+
+                <base:SettingsCard
                     AutomationProperties.AutomationId="SettingsCategoryAppearanceNavigationCard"
                     Click="OnSectionCardClick"
                     Description="{ext:Locale Name=SettingsCategoryAppearanceNavigationDescription}"
@@ -221,6 +236,15 @@
                 </StackPanel>
             </StackPanel>
         </ScrollView>
+
+        <ScrollView
+            x:Name="ListeningContainer"
+            Grid.Row="2"
+            Padding="16,0"
+            controls:PageTransition.AnimateOnShow="True"
+            controls:PageTransition.Kind="Tab"
+            Style="{StaticResource PageScrollViewStyle}"
+            Visibility="Collapsed" />
 
         <ScrollView
             x:Name="PlaybackContainer"

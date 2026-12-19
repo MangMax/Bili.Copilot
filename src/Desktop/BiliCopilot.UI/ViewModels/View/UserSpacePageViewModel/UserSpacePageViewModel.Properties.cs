@@ -190,16 +190,16 @@ public sealed partial class UserSpacePageViewModel
     public partial bool ShowSubmissionCollections { get; set; }
 
     [ObservableProperty]
-    public partial List<UserMomentDetailViewModel> Sections { get; set; }
+    public partial List<UserMomentDetailViewModel> Sections { get; set; } = [];
 
     [ObservableProperty]
-    public partial UserMomentDetailViewModel SelectedSection { get; set; }
+    public partial UserMomentDetailViewModel? SelectedSection { get; set; }
 
     [ObservableProperty]
     public partial bool IsCommentsOpened { get; set; }
 
     [ObservableProperty]
-    public partial string UserName { get; set; }
+    public partial string UserName { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial bool IsFollowed { get; set; }
@@ -211,14 +211,14 @@ public sealed partial class UserSpacePageViewModel
     public partial bool IsSearchMode { get; set; }
 
     [ObservableProperty]
-    public partial string SearchKeyword { get; set; }
+    public partial string SearchKeyword { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial bool IsSearchEmpty { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsAvatarVip))]
-    public partial UserCard Card { get; set; }
+    public partial UserCard? Card { get; set; }
 
     /// <summary>
     /// 页头头像地址.
@@ -231,7 +231,7 @@ public sealed partial class UserSpacePageViewModel
     [ObservableProperty]
     public partial Uri? AvatarUri { get; private set; }
 
-    partial void OnCardChanged(UserCard value)
+    partial void OnCardChanged(UserCard? value)
     {
         // WinRT 会将同值 URI 重新封送成新对象，重复赋值会令图片控件清空并重载。
         // 只有导航未带图且卡片属于当前用户时，才需要用卡片补图。

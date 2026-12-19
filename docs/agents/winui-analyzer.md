@@ -12,8 +12,7 @@ x:Bind 与布局陷阱、MVVM 旧写法、互操作问题。本文件记录它�
   `TreatWarningsAsErrors=true` 把任何新的 WUI warning 直接变成编译错误 —— 新写的 `x:Bind`
   漏 `Mode`、字段式 `[ObservableProperty]` 之类当场让构建失败，不用等观测 job 或人工比对 SARIF。
 - `WinUIAnalyzerObservation=true` 只剩两个职责：把编译器 `ErrorLog` 指向 SARIF（CI 与人工
-  比对用），以及给它建好父目录。它**不再**关掉 warnings-as-errors，本工程与全仓一致；唯一
-  例外是 CS9264 的"不升级为错误"，理由见下面「CS9264」一节。
+  比对用），并在编译前创建父目录。默认构建和观测构建均启用 warnings-as-errors。
 - 分析器只在 UI 工程引用，`BiliCopilot.UI.Models` 等工程不加载它；不新增任何 `NoWarn`
   抑制（`MVVMTK0046` 除外，见口径）、不写 `#pragma warning disable`、不降级任何规则；
   根 `nuget.config` 只使用 nuget.org，无需抑制 `NU1507`。若新增包源，应配置包源映射。
@@ -91,40 +90,15 @@ dotnet build src/Desktop/BiliCopilot.UI/BiliCopilot.UI.csproj -c Release -p:Plat
   `null`，落盘走 `FileStream`）。该 API 由 `Microsoft.WindowsAppSDK.Foundation 2.6.5`
   提供，已用 `winapp find-api` 核对成员；规则留在表里作为回归项，不再是待清存量。
 
-### CS9264：只在写 SARIF 的构建里出现
+### CS9264 与可观察属性
 
-`[ObservableProperty]` 从字段写法换成 partial property 后，编译器用 `field` 关键字实现属性；
-类有显式构造函数、构造函数里又没给某个非空引用类型属性赋值时，会报 CS9264
-（"退出构造函数时该属性可能为 null"）。字段写法时代报的是 CS8618，而 `src/.editorconfig`
-只把 CS8618 设成 `none`，所以 CS9264 是迁移后才冒出来的新 ID。
-#110 迁移完成后同一棵树、同一份源码的实测结果：
+`[ObservableProperty]` 迁到 partial property 后，生成的访问器使用 C# 的 `field` 关键字。
+如果构造函数结束时非空引用属性没有初值，编译器可能在写入 SARIF 时报告 CS9264。
+同一个属性可能由 `XamlPreCompile` 和 `CoreCompile` 分别报告一次。
 
-| 构建 | CS9264 |
-| --- | --- |
-| 观测构建（`-p:WinUIAnalyzerObservation=true`，会写 SARIF） | 57 个属性；SARIF 里 73 条原始记录 / 45 个不同位置 |
-| 同上，只把 `ErrorLog` 清空（`-p:ErrorLog=`） | **0**（控制台一条都没有） |
-| 默认构建（warnings-as-errors 开，`-t:Rebuild` 全量编译） | **0** |
-| 默认构建（`-p:TreatWarningsAsErrors=false`，`-t:Rebuild`） | **0** |
-
-所以原因不是增量编译、条件编译、editorconfig 降级或 `WarningLevel`：两边都是
-`/warn:11`、`/nullable:enable`、同一份 `/nowarn`、同样三份 `/analyzerconfig`，
-只把 `ErrorLog` 清空后 WUI2010 / WUI1001 照旧上报、CS9264 却全部消失，
-说明"写 SARIF 的那次编译"才会产出这些诊断（用 `-p:RunAnalyzers=false` 复测仍有 CS9264，
-可以排除是分析器加的）。
-
-#114 收紧时的实测（同一棵树）：
-
-- **默认构建（分析器常驻 + warnings-as-errors）仍然绿**：它不写 SARIF，一条 CS9264 都没有。
-- **带 SARIF 的构建必须把 CS9264 从 error 降回 warning**：那次编译同时有 `/warnaserror+` 与
-  `/errorlog`，114 条 CS9264（57 个属性 × `XamlPreCompile` 与 `CoreCompile` 各一遍）会被升成
-  error，先把 `XamlPreCompile` 打挂，再级联出 22 条 WMC0001（`Unknown type '...Converter'`）
-  与 WMC9999（构建 69 个错误）。所以 `BiliCopilot.UI.csproj` 的观测开关里留了
-  `<WarningsNotAsErrors>$(WarningsNotAsErrors);CS9264</WarningsNotAsErrors>`：warnings-as-errors
-  照常开着（WUI 诊断照样能挡住），只这一条"只在 /errorlog 编译里出现"的编译器诊断不升级成
-  错误。这不是 WUI 规则降级，也不影响默认构建。
-- **不要因此把 `ErrorLog` 搬进默认构建**：搬进去这些诊断就会随 warnings-as-errors 变成 57 处
-  构建失败（最小复现工程验证：`/warnaserror+` 下 CS9264 是 error）。
-- CI 的 SARIF 会继续带这些条目（73 条原始记录 / 45 个位置），不要当成新回归。
+观测构建对 CS9264 同样启用 warnings-as-errors。允许暂时缺失或可被清空的值应声明为可空，
+并在使用处处理未就绪状态。对始终可用的文本和集合，按业务语义初始化。不要通过
+`null!`、抑制规则或降低警告级别绕过检查。
 
 ## 已经阻断（历史）
 
@@ -149,7 +123,7 @@ dotnet build src/Desktop/BiliCopilot.UI/BiliCopilot.UI.csproj -c Release -p:Plat
    初值。没有改绑扁平属性 —— 这些中间段在对应页面都是单例注入或构造期就位，拍平反而要把
    派生状态再复制一份。
 4. **收紧为阻断（#114）**：引用移出条件开关常驻；观测开关只保留 SARIF 的 `ErrorLog` 与建目录，
-   不再关 warnings-as-errors（CS9264 那一条例外见上一节）；CI job 去掉 `continue-on-error`、
+   不再关 warnings-as-errors；CI job 去掉 `continue-on-error`、
    去掉 `pull_request.paths` 过滤，纳入分支保护的必需检查。基线从此由构建本身守着：默认构建
    0 警告，新增任何 WUI warning 当场失败。
 
@@ -207,8 +181,7 @@ dotnet build src/Desktop/BiliCopilot.UI/BiliCopilot.UI.csproj -c Release -p:Plat
 1. `BiliCopilot.UI.csproj`：把 `Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer` 的
    `PackageReference` 放回 `Condition="'$(WinUIAnalyzerObservation)' == 'true'"` 的 `ItemGroup`，
    默认构建不再加载分析器；
-2. 同一个开关的 `PropertyGroup` 里加回 `<TreatWarningsAsErrors>false</TreatWarningsAsErrors>`，
-   并清掉 `WarningsNotAsErrors` 里的 CS9264；
+2. 同一个开关的 `PropertyGroup` 里加回 `<TreatWarningsAsErrors>false</TreatWarningsAsErrors>`；
 3. `.github/workflows/winui-analyzer.yml`：job 级与步骤级加回 `continue-on-error: true`，
    `pull_request` 加回 `paths:` 过滤；同时从分支保护的必需检查里移除
    `winui-analyzer-observation`，否则没触发的 PR 会一直停在 pending.
@@ -216,7 +189,7 @@ dotnet build src/Desktop/BiliCopilot.UI/BiliCopilot.UI.csproj -c Release -p:Plat
 ## 不要做
 
 - 不要为了消灭诊断去加 `NoWarn`、`#pragma warning disable` 或降级规则；误报按「误报怎么办」处理。
-- 不要把分析器重新挂回条件开关，也不要把 `ErrorLog` 搬进默认构建（CS9264 会变成 57 处硬错误）。
+- 不要把分析器重新挂回条件开关，也不要把 `ErrorLog` 搬进默认构建。
 - 不要在其他工程里引用这个分析器。
 - 不要为凑数批量补 `Mode` / `FallbackValue`：先判断绑定是否会变化、嵌套路径是否真的可空，
   再决定改法；分析器只是把候选暴露出来，不是要求逐条照改.

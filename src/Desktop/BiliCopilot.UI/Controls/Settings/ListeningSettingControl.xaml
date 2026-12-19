@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<local:SettingsPageControlBase
+    x:Class="BiliCopilot.UI.Controls.Settings.ListeningSettingControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:base="using:Richasy.WinUIKernel.Share.Base"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:ext="using:BiliCopilot.UI.Extensions"
+    xmlns:local="using:BiliCopilot.UI.Controls.Settings"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <StackPanel Margin="0,12" Spacing="4">
+        <base:SettingsCard Header="{ext:Locale Name=ListenStartViewLabel}" Description="{ext:Locale Name=ListenStartViewHint}">
+            <base:SettingsCard.HeaderIcon>
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconMusicNote2}" />
+            </base:SettingsCard.HeaderIcon>
+            <ComboBox MinWidth="152" AutomationProperties.AutomationId="ListenSettingStartView" AutomationProperties.Name="{ext:Locale Name=ListenStartViewLabel}"
+                SelectedIndex="{x:Bind Pref.StartView, Mode=TwoWay}">
+                <ComboBoxItem Content="{ext:Locale Name=ListeningAlbum}" />
+                <ComboBoxItem Content="{ext:Locale Name=ListeningLyricsTab}" />
+                <ComboBoxItem Content="{ext:Locale Name=ListeningStage}" />
+                <ComboBoxItem Content="{ext:Locale Name=ListenLast}" />
+            </ComboBox>
+        </base:SettingsCard>
+        <base:SettingsCard Header="{ext:Locale Name=ListenStartMiniLabel}" Description="{ext:Locale Name=ListenStartMiniHint}">
+            <base:SettingsCard.HeaderIcon>
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconExitCompactOverlay}" />
+            </base:SettingsCard.HeaderIcon>
+            <ComboBox MinWidth="152" AutomationProperties.AutomationId="ListenSettingStartMini" AutomationProperties.Name="{ext:Locale Name=ListenStartMiniLabel}"
+                SelectedIndex="{x:Bind Pref.StartMini, Mode=TwoWay}">
+                <ComboBoxItem Content="{ext:Locale Name=ListenCompactName}" />
+                <ComboBoxItem Content="{ext:Locale Name=ListeningLyricsTab}" />
+                <ComboBoxItem Content="{ext:Locale Name=ListeningQueueTitle}" />
+                <ComboBoxItem Content="{ext:Locale Name=ListenLast}" />
+            </ComboBox>
+        </base:SettingsCard>
+        <TextBlock Margin="0,16,0,4" Text="{ext:Locale Name=ListenFineTune}" />
+        <base:SettingsExpander AutomationProperties.AutomationId="ListenGroupTransport"
+            Header="{ext:Locale Name=ListenTransportTitle}" Description="{ext:Locale Name=ListenTransportTitleHint}">
+            <base:SettingsExpander.HeaderIcon>
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconPlayCircle}" />
+            </base:SettingsExpander.HeaderIcon>
+            <base:SettingsExpander.Items>
+                <base:SettingsCard Header="{ext:Locale Name=ListenSegmentsLabel}" Description="{ext:Locale Name=ListenSegmentsHint}">
+                    <ToggleSwitch AutomationProperties.AutomationId="ListenSettingSegments" AutomationProperties.Name="{ext:Locale Name=ListenSegmentsLabel}"
+                        IsOn="{x:Bind Pref.Segments, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenSongHintLabel}" Description="{ext:Locale Name=ListenSongHintHint}">
+                    <ToggleSwitch AutomationProperties.AutomationId="ListenSettingSongHint" AutomationProperties.Name="{ext:Locale Name=ListenSongHintLabel}"
+                        IsOn="{x:Bind Pref.SongHint, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenSeekButtonsLabel}" Description="{ext:Locale Name=ListenSeekButtonsHint}">
+                    <ToggleSwitch AutomationProperties.AutomationId="ListenSettingSeekButtons" AutomationProperties.Name="{ext:Locale Name=ListenSeekButtonsLabel}"
+                        IsOn="{x:Bind Pref.SeekButtons, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenBackwardLabel}" Description="{ext:Locale Name=ListenBackwardHint}">
+                    <NumberBox Width="152" SpinButtonPlacementMode="Inline"
+                        Minimum="0" Maximum="90" SmallChange="1" LargeChange="5"
+                        AutomationProperties.AutomationId="ListenSettingBackward" AutomationProperties.Name="{ext:Locale Name=ListenBackwardLabel}"
+                        Value="{x:Bind Pref.Backward, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenForwardLabel}" Description="{ext:Locale Name=ListenForwardHint}">
+                    <NumberBox Width="152" SpinButtonPlacementMode="Inline"
+                        Minimum="0" Maximum="90" SmallChange="1" LargeChange="5"
+                        AutomationProperties.AutomationId="ListenSettingForward" AutomationProperties.Name="{ext:Locale Name=ListenForwardLabel}"
+                        Value="{x:Bind Pref.Forward, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenSystemSongLabel}" Description="{ext:Locale Name=ListenSystemSongHint}">
+                    <ToggleSwitch AutomationProperties.AutomationId="ListenSettingSystemSong" AutomationProperties.Name="{ext:Locale Name=ListenSystemSongLabel}"
+                        IsOn="{x:Bind Pref.SystemSong, Mode=TwoWay}" />
+                </base:SettingsCard>
+            </base:SettingsExpander.Items>
+        </base:SettingsExpander>
+        <base:SettingsExpander AutomationProperties.AutomationId="ListenGroupTypesetting"
+            Header="{ext:Locale Name=ListenTypesettingTitle}" Description="{ext:Locale Name=ListenTypesettingTitleHint}">
+            <base:SettingsExpander.HeaderIcon>
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconSubtitles}" />
+            </base:SettingsExpander.HeaderIcon>
+            <base:SettingsExpander.Items>
+                <base:SettingsCard Header="{ext:Locale Name=ListenFontScaleLabel}" Description="{ext:Locale Name=ListenFontScaleHint}">
+                    <NumberBox Width="152" SpinButtonPlacementMode="Inline"
+                        Minimum="70" Maximum="150" SmallChange="5" LargeChange="25"
+                        AutomationProperties.AutomationId="ListenSettingFontScale" AutomationProperties.Name="{ext:Locale Name=ListenFontScaleLabel}"
+                        Value="{x:Bind Pref.FontScale, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenLineSpacingLabel}" Description="{ext:Locale Name=ListenLineSpacingHint}">
+                    <NumberBox Width="152" SpinButtonPlacementMode="Inline"
+                        Minimum="75" Maximum="150" SmallChange="5" LargeChange="25"
+                        AutomationProperties.AutomationId="ListenSettingLineSpacing" AutomationProperties.Name="{ext:Locale Name=ListenLineSpacingLabel}"
+                        Value="{x:Bind Pref.LineSpacing, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenAlignmentLabel}" Description="{ext:Locale Name=ListenAlignmentHint}">
+                    <ComboBox MinWidth="152" AutomationProperties.AutomationId="ListenSettingAlignment" AutomationProperties.Name="{ext:Locale Name=ListenAlignmentLabel}"
+                        SelectedIndex="{x:Bind Pref.Alignment, Mode=TwoWay}">
+                        <ComboBoxItem Content="{ext:Locale Name=ListenAdaptive}" />
+                        <ComboBoxItem Content="{ext:Locale Name=ListenLeft}" />
+                        <ComboBoxItem Content="{ext:Locale Name=ListenCenter}" />
+                    </ComboBox>
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenInactiveOpacityLabel}">
+                    <NumberBox Width="152" SpinButtonPlacementMode="Inline"
+                        Minimum="20" Maximum="95" SmallChange="5" LargeChange="25"
+                        AutomationProperties.AutomationId="ListenSettingInactiveOpacity" AutomationProperties.Name="{ext:Locale Name=ListenInactiveOpacityLabel}"
+                        Value="{x:Bind Pref.InactiveOpacity, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenSecondaryLabel}" Description="{ext:Locale Name=ListenSecondaryHint}">
+                    <ToggleSwitch AutomationProperties.AutomationId="ListenSettingSecondary" AutomationProperties.Name="{ext:Locale Name=ListenSecondaryLabel}"
+                        IsOn="{x:Bind Pref.Secondary, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenWordHighlightLabel}" Description="{ext:Locale Name=ListenWordHighlightHint}">
+                    <ToggleSwitch AutomationProperties.AutomationId="ListenSettingWordHighlight" AutomationProperties.Name="{ext:Locale Name=ListenWordHighlightLabel}"
+                        IsOn="{x:Bind Pref.WordHighlight, Mode=TwoWay}" />
+                </base:SettingsCard>
+            </base:SettingsExpander.Items>
+        </base:SettingsExpander>
+        <base:SettingsExpander AutomationProperties.AutomationId="ListenGroupTiming"
+            Header="{ext:Locale Name=ListenTimingTitle}" Description="{ext:Locale Name=ListenTimingTitleHint}">
+            <base:SettingsExpander.HeaderIcon>
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconClock}" />
+            </base:SettingsExpander.HeaderIcon>
+            <base:SettingsExpander.Items>
+                <base:SettingsCard Header="{ext:Locale Name=ListenOffsetLabel}" Description="{ext:Locale Name=ListenOffsetHint}">
+                    <NumberBox Width="152" SpinButtonPlacementMode="Inline"
+                        Minimum="-10" Maximum="10" SmallChange="0.1" LargeChange="0.5"
+                        AutomationProperties.AutomationId="ListenSettingOffset" AutomationProperties.Name="{ext:Locale Name=ListenOffsetLabel}"
+                        Value="{x:Bind Pref.Offset, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenTravelLabel}" Description="{ext:Locale Name=ListenTravelHint}">
+                    <NumberBox Width="152" SpinButtonPlacementMode="Inline"
+                        Minimum="0" Maximum="1200" SmallChange="40" LargeChange="200"
+                        AutomationProperties.AutomationId="ListenSettingTravel" AutomationProperties.Name="{ext:Locale Name=ListenTravelLabel}"
+                        Value="{x:Bind Pref.Travel, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenFollowDelayLabel}" Description="{ext:Locale Name=ListenFollowDelayHint}">
+                    <NumberBox Width="152" SpinButtonPlacementMode="Inline"
+                        Minimum="0" Maximum="30" SmallChange="1" LargeChange="5"
+                        AutomationProperties.AutomationId="ListenSettingFollowDelay" AutomationProperties.Name="{ext:Locale Name=ListenFollowDelayLabel}"
+                        Value="{x:Bind Pref.FollowDelay, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenTapSeekLabel}" Description="{ext:Locale Name=ListenTapSeekHint}">
+                    <ToggleSwitch AutomationProperties.AutomationId="ListenSettingTapSeek" AutomationProperties.Name="{ext:Locale Name=ListenTapSeekLabel}"
+                        IsOn="{x:Bind Pref.TapSeek, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenSwitchAfterMatchLabel}" Description="{ext:Locale Name=ListenSwitchAfterMatchHint}">
+                    <ToggleSwitch AutomationProperties.AutomationId="ListenSettingSwitchAfterMatch" AutomationProperties.Name="{ext:Locale Name=ListenSwitchAfterMatchLabel}"
+                        IsOn="{x:Bind Pref.SwitchAfterMatch, Mode=TwoWay}" />
+                </base:SettingsCard>
+            </base:SettingsExpander.Items>
+        </base:SettingsExpander>
+        <base:SettingsExpander AutomationProperties.AutomationId="ListenGroupAtmosphere"
+            Header="{ext:Locale Name=ListenAtmosphereTitle}" Description="{ext:Locale Name=ListenAtmosphereTitleHint}">
+            <base:SettingsExpander.HeaderIcon>
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconColor}" />
+            </base:SettingsExpander.HeaderIcon>
+            <base:SettingsExpander.Items>
+                <base:SettingsCard Header="{ext:Locale Name=ListenBackdropLabel}">
+                    <ComboBox MinWidth="152" AutomationProperties.AutomationId="ListenSettingBackdrop" AutomationProperties.Name="{ext:Locale Name=ListenBackdropLabel}"
+                        SelectedIndex="{x:Bind Pref.Backdrop, Mode=TwoWay}">
+                        <ComboBoxItem Content="{ext:Locale Name=ListeningAurora}" />
+                        <ComboBoxItem Content="{ext:Locale Name=ListeningNight}" />
+                        <ComboBoxItem Content="{ext:Locale Name=ListeningStill}" />
+                    </ComboBox>
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenDimmingLabel}" Description="{ext:Locale Name=ListenDimmingHint}">
+                    <NumberBox Width="152" SpinButtonPlacementMode="Inline"
+                        Minimum="0" Maximum="80" SmallChange="5" LargeChange="25"
+                        AutomationProperties.AutomationId="ListenSettingDimming" AutomationProperties.Name="{ext:Locale Name=ListenDimmingLabel}"
+                        Value="{x:Bind Pref.Dimming, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenDriftLabel}" Description="{ext:Locale Name=ListenDriftHint}">
+                    <ToggleSwitch AutomationProperties.AutomationId="ListenSettingDrift" AutomationProperties.Name="{ext:Locale Name=ListenDriftLabel}"
+                        IsOn="{x:Bind Pref.Drift, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenEntranceLabel}">
+                    <ComboBox MinWidth="152" AutomationProperties.AutomationId="ListenSettingEntrance" AutomationProperties.Name="{ext:Locale Name=ListenEntranceLabel}"
+                        SelectedIndex="{x:Bind Pref.Entrance, Mode=TwoWay}">
+                        <ComboBoxItem Content="{ext:Locale Name=ListeningRise}" />
+                        <ComboBoxItem Content="{ext:Locale Name=ListeningDuet}" />
+                        <ComboBoxItem Content="{ext:Locale Name=ListeningFocus}" />
+                        <ComboBoxItem Content="{ext:Locale Name=ListeningFade}" />
+                    </ComboBox>
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenStageScaleLabel}">
+                    <NumberBox Width="152" SpinButtonPlacementMode="Inline"
+                        Minimum="70" Maximum="150" SmallChange="5" LargeChange="25"
+                        AutomationProperties.AutomationId="ListenSettingStageScale" AutomationProperties.Name="{ext:Locale Name=ListenStageScaleLabel}"
+                        Value="{x:Bind Pref.StageScale, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenNextLineLabel}">
+                    <ToggleSwitch AutomationProperties.AutomationId="ListenSettingNextLine" AutomationProperties.Name="{ext:Locale Name=ListenNextLineLabel}"
+                        IsOn="{x:Bind Pref.NextLine, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenMotionLabel}" Description="{ext:Locale Name=ListenMotionHint}">
+                    <ToggleSwitch AutomationProperties.AutomationId="ListenSettingMotion" AutomationProperties.Name="{ext:Locale Name=ListenMotionLabel}"
+                        IsOn="{x:Bind Pref.Motion, Mode=TwoWay}" />
+                </base:SettingsCard>
+            </base:SettingsExpander.Items>
+        </base:SettingsExpander>
+        <base:SettingsExpander AutomationProperties.AutomationId="ListenGroupMini"
+            Header="{ext:Locale Name=ListenMiniTitle}" Description="{ext:Locale Name=ListenMiniTitleHint}">
+            <base:SettingsExpander.HeaderIcon>
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconWindowPushpin}" />
+            </base:SettingsExpander.HeaderIcon>
+            <base:SettingsExpander.Items>
+                <base:SettingsCard Header="{ext:Locale Name=ListenMiniWidthLabel}" Description="{ext:Locale Name=ListenMiniWidthHint}">
+                    <NumberBox Width="152" SpinButtonPlacementMode="Inline"
+                        Minimum="350" Maximum="540" SmallChange="10" LargeChange="50"
+                        AutomationProperties.AutomationId="ListenSettingMiniWidth" AutomationProperties.Name="{ext:Locale Name=ListenMiniWidthLabel}"
+                        Value="{x:Bind Pref.MiniWidth, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenMiniFontLabel}">
+                    <NumberBox Width="152" SpinButtonPlacementMode="Inline"
+                        Minimum="14" Maximum="26" SmallChange="1" LargeChange="5"
+                        AutomationProperties.AutomationId="ListenSettingMiniFont" AutomationProperties.Name="{ext:Locale Name=ListenMiniFontLabel}"
+                        Value="{x:Bind Pref.MiniFont, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenQueueHeightLabel}">
+                    <NumberBox Width="152" SpinButtonPlacementMode="Inline"
+                        Minimum="340" Maximum="720" SmallChange="20" LargeChange="100"
+                        AutomationProperties.AutomationId="ListenSettingQueueHeight" AutomationProperties.Name="{ext:Locale Name=ListenQueueHeightLabel}"
+                        Value="{x:Bind Pref.QueueHeight, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenBarTimeLabel}" Description="{ext:Locale Name=ListenBarTimeHint}">
+                    <ToggleSwitch AutomationProperties.AutomationId="ListenSettingBarTime" AutomationProperties.Name="{ext:Locale Name=ListenBarTimeLabel}"
+                        IsOn="{x:Bind Pref.BarTime, Mode=TwoWay}" />
+                </base:SettingsCard>
+            </base:SettingsExpander.Items>
+        </base:SettingsExpander>
+        <base:SettingsExpander AutomationProperties.AutomationId="ListenGroupRecognition"
+            Header="{ext:Locale Name=ListenRecognitionTitle}" Description="{ext:Locale Name=ListenRecognitionTitleHint}">
+            <base:SettingsExpander.HeaderIcon>
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconSparkle}" />
+            </base:SettingsExpander.HeaderIcon>
+            <base:SettingsExpander.Items>
+                <base:SettingsCard Header="{ext:Locale Name=ListenAutoIdentifyLabel}" Description="{ext:Locale Name=ListeningAutoIdentifyHint}">
+                    <ToggleSwitch AutomationProperties.AutomationId="ListenSettingAutoIdentify" AutomationProperties.Name="{ext:Locale Name=ListenAutoIdentifyLabel}"
+                        IsOn="{x:Bind ViewModel.AutoIdentifyListeningSong, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenIdentifyDelayLabel}" Description="{ext:Locale Name=ListenIdentifyDelayHint}">
+                    <NumberBox Width="152" SpinButtonPlacementMode="Inline"
+                        Minimum="0" Maximum="15" SmallChange="0.1" LargeChange="0.5"
+                        AutomationProperties.AutomationId="ListenSettingIdentifyDelay" AutomationProperties.Name="{ext:Locale Name=ListenIdentifyDelayLabel}"
+                        Value="{x:Bind Pref.IdentifyDelay, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenUseDescriptionLabel}" Description="{ext:Locale Name=ListenUseDescriptionHint}">
+                    <ToggleSwitch AutomationProperties.AutomationId="ListenSettingUseDescription" AutomationProperties.Name="{ext:Locale Name=ListenUseDescriptionLabel}"
+                        IsOn="{x:Bind Pref.UseDescription, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenUseChaptersLabel}" Description="{ext:Locale Name=ListenUseChaptersHint}">
+                    <ToggleSwitch AutomationProperties.AutomationId="ListenSettingUseChapters" AutomationProperties.Name="{ext:Locale Name=ListenUseChaptersLabel}"
+                        IsOn="{x:Bind Pref.UseChapters, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenUseCaptionsLabel}" Description="{ext:Locale Name=ListenUseCaptionsHint}">
+                    <ToggleSwitch AutomationProperties.AutomationId="ListenSettingUseCaptions" AutomationProperties.Name="{ext:Locale Name=ListenUseCaptionsLabel}"
+                        IsOn="{x:Bind Pref.UseCaptions, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenCaptionFallbackLabel}" Description="{ext:Locale Name=ListenCaptionFallbackHint}">
+                    <ToggleSwitch AutomationProperties.AutomationId="ListenSettingCaptionFallback" AutomationProperties.Name="{ext:Locale Name=ListenCaptionFallbackLabel}"
+                        IsOn="{x:Bind Pref.CaptionFallback, Mode=TwoWay}" />
+                </base:SettingsCard>
+                <base:SettingsCard Header="{ext:Locale Name=ListenTimeoutLabel}" Description="{ext:Locale Name=ListenTimeoutHint}">
+                    <NumberBox Width="152" SpinButtonPlacementMode="Inline"
+                        Minimum="1" Maximum="20" SmallChange="1" LargeChange="5"
+                        AutomationProperties.AutomationId="ListenSettingTimeout" AutomationProperties.Name="{ext:Locale Name=ListenTimeoutLabel}"
+                        Value="{x:Bind Pref.Timeout, Mode=TwoWay}" />
+                </base:SettingsCard>
+            </base:SettingsExpander.Items>
+        </base:SettingsExpander>
+        <base:SettingsCard Margin="0,12,0,0" Header="{ext:Locale Name=ListenReset}" Description="{ext:Locale Name=ListenResetHint}">
+            <base:SettingsCard.HeaderIcon>
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconArrowUndo}" />
+            </base:SettingsCard.HeaderIcon>
+            <Button AutomationProperties.AutomationId="ListenReset" Content="{ext:Locale Name=ListenResetButton}" Click="{x:Bind OnReset}" />
+        </base:SettingsCard>
+    </StackPanel>
+</local:SettingsPageControlBase>
