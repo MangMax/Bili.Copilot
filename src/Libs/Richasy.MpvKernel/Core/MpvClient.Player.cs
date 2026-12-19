@@ -185,80 +185,40 @@ public sealed partial class MpvClient
     }
 
     /// <summary>
-    /// 获取当前是否为暂停状态.
+    /// 获取当前播放状态.
     /// </summary>
-    /// <returns>是否暂停.</returns>
-    public async Task<MpvResult<MpvPlayerState>> GetPlayerStateAsync()
+    public Task<MpvResult<MpvPlayerState>> GetPlayerStateAsync() => Task.Run(ReadPlayerState);
+
+    private MpvResult<MpvPlayerState> ReadPlayerState()
     {
         if (_audioResumeRecovery.IsResumeBuffering) return MpvPlayerState.Buffering;
-        var errorCode = MpvError.Success;
-        bool result = default;
-        await Task.Run(() => errorCode = IsDisposed ? MpvError.Uninitialized : _handle.GetProperty(CoreIdle, out result));
-        var stateResult = WrapAsResult(errorCode, "Mpv | get core-idle failed");
-        if (stateResult.IsFailed)
-        {
-            return stateResult;
-        }
 
-        var isCoreIdle = result;
-        if (!isCoreIdle)
-        {
-            return MpvPlayerState.Playing;
-        }
+        var result = Read(CoreIdle, out var idle);
+        if (result.IsFailed) return result;
+        if (!idle) return MpvPlayerState.Playing;
 
-        await Task.Run(() => errorCode = IsDisposed ? MpvError.Uninitialized : _handle.GetProperty(PausedForCache, out result));
-        stateResult = WrapAsResult(errorCode, "Mpv | get paused-for-cache failed");
-        if (stateResult.IsFailed)
-        {
-            return stateResult;
-        }
+        result = Read(PausedForCache, out var buffering);
+        if (result.IsFailed) return result;
+        if (buffering) return MpvPlayerState.Buffering;
 
-        var isBuffering = result;
-        if (isBuffering)
-        {
-            return MpvPlayerState.Buffering;
-        }
+        result = Read(Seeking, out var seeking);
+        if (result.IsFailed) return result;
+        if (seeking) return MpvPlayerState.Seeking;
 
-        await Task.Run(() => errorCode = IsDisposed ? MpvError.Uninitialized : _handle.GetProperty(Seeking, out result));
-        stateResult = WrapAsResult(errorCode, "Mpv | get seeking failed");
-        if (stateResult.IsFailed)
-        {
-            return stateResult;
-        }
+        result = Read(EofReached, out var ended);
+        if (result.IsFailed) return result;
+        if (ended) return MpvPlayerState.End;
 
-        var isSeeking = result;
-        if (isSeeking)
-        {
-            return MpvPlayerState.Seeking;
-        }
+        result = Read(IdleActive, out var inactive);
+        if (result.IsFailed) return result;
+        return PresentAudioRecoveryState(inactive ? MpvPlayerState.Idle : MpvPlayerState.Paused);
 
-        await Task.Run(() => errorCode = IsDisposed ? MpvError.Uninitialized : _handle.GetProperty(EofReached, out result));
-        stateResult = WrapAsResult(errorCode, "Mpv | get eof-reached failed");
-        if (stateResult.IsFailed)
+        MpvResult Read(string name, out bool flag)
         {
-            return stateResult;
+            flag = false;
+            var error = IsDisposed ? MpvError.Uninitialized : _handle.GetProperty(name, out flag);
+            return WrapAsResult(error, $"Mpv | get {name} failed");
         }
-
-        var isEnd = result;
-        if (isEnd)
-        {
-            return MpvPlayerState.End;
-        }
-
-        await Task.Run(() => errorCode = IsDisposed ? MpvError.Uninitialized : _handle.GetProperty(IdleActive, out result));
-        stateResult = WrapAsResult(errorCode, "Mpv | get idle-active failed");
-        if (stateResult.IsFailed)
-        {
-            return stateResult;
-        }
-
-        var isIdle = result;
-        if (isIdle)
-        {
-            return MpvPlayerState.Idle;
-        }
-
-        return PresentAudioRecoveryState(MpvPlayerState.Paused);
     }
 
     /// <summary>

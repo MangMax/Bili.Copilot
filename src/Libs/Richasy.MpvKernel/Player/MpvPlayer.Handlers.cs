@@ -53,6 +53,14 @@ public sealed partial class MpvPlayer
         }, "file-end");
     }
 
+    private void PostPlaybackState(MpvPlayerState state, long version)
+        => PostCounted(_ =>
+        {
+            if (version != Client.StateVersion) return;
+            _isAudioRecoveryResuming = Client.IsPausedAudioOutputRecoveryResuming;
+            PlaybackState = state;
+        });
+
     private void OnDataNotify(object? sender, MpvClientNotifyEventArgs e)
         => RunPlayerCallbackAsync(() => HandleDataNotifyAsync(e), "data-notify");
 
@@ -61,13 +69,7 @@ public sealed partial class MpvPlayer
         switch (e.Id)
         {
             case MpvClientEventId.StateChanged:
-                var recoveringAudio = Client.IsPausedAudioOutputRecoveryResuming;
-                PostCounted(_ =>
-                {
-                    if (e.AudioResumePresentationVersion is { } version && version != Client.AudioResumePresentationVersion) return;
-                    _isAudioRecoveryResuming = recoveringAudio;
-                    PlaybackState = (MpvPlayerState)e.Data!;
-                });
+                PostPlaybackState((MpvPlayerState)e.Data!, e.StateVersion);
                 break;
             case MpvClientEventId.VolumeChanged:
                 PostCounted(_ => Volume = (double)e.Data!);

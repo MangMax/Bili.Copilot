@@ -208,11 +208,15 @@ public sealed partial class MpvClient
         }
     }
 
+    internal long StateVersion => _audioResumeRecovery.PresentationVersion;
+
+    internal long BeginStateRead() => _audioResumeRecovery.BeginStateRead();
+
     private void NotifyPlayerState() => _ = NotifyPlayerStateAsync();
 
     private async Task NotifyPlayerStateAsync()
     {
-        var presentation = _audioResumeRecovery.PresentationVersion;
+        var version = BeginStateRead();
         try
         {
             Task<MpvResult<MpvPlayerState>> pending;
@@ -223,8 +227,8 @@ public sealed partial class MpvClient
             }
 
             var stateResult = await pending.ConfigureAwait(false);
-            if (stateResult.IsSuccess && !IsDisposed && presentation == _audioResumeRecovery.PresentationVersion)
-                SendNotify(MpvClientEventId.StateChanged, PresentAudioRecoveryState(stateResult.Value), presentation);
+            if (stateResult.IsSuccess && !IsDisposed && version == StateVersion)
+                SendNotify(MpvClientEventId.StateChanged, PresentAudioRecoveryState(stateResult.Value), version);
         }
         catch (Exception ex) { MpvCallbackError.Log(_logger, "player-state", ex); }
     }

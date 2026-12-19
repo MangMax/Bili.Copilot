@@ -29,6 +29,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Richasy.MpvKernel.Tests" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="HanumanInstitute.LibMpv" />
   </ItemGroup>

@@ -54,8 +54,6 @@ public sealed partial class MpvClient
     /// </summary>
     public bool IsPausedAudioOutputRecoveryDeferredForSource => _audioResumeRecovery.IsDeferredForSource;
 
-    internal long AudioResumePresentationVersion => _audioResumeRecovery.PresentationVersion;
-
     /// <summary>
     /// Raised on the native event thread when the output is rebuilt while paused.
     /// The application owns URL freshness and any optional paused preparation policy.

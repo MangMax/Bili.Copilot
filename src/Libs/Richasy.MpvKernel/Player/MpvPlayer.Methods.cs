@@ -22,12 +22,9 @@ public sealed partial class MpvPlayer
 
     private void CheckStateProperties()
     {
-        PostCounted(_ =>
-        {
-            IsPlaying = PlaybackState == Core.Enums.MpvPlayerState.Playing || _isAudioRecoveryResuming;
-            IsBuffering = PlaybackState is Core.Enums.MpvPlayerState.Buffering or Core.Enums.MpvPlayerState.Seeking;
-            IsStopped = PlaybackState is Core.Enums.MpvPlayerState.Idle or Core.Enums.MpvPlayerState.End;
-        });
+        IsPlaying = PlaybackState == Core.Enums.MpvPlayerState.Playing || _isAudioRecoveryResuming;
+        IsBuffering = PlaybackState is Core.Enums.MpvPlayerState.Buffering or Core.Enums.MpvPlayerState.Seeking;
+        IsStopped = PlaybackState is Core.Enums.MpvPlayerState.Idle or Core.Enums.MpvPlayerState.End;
     }
 
     private void TryShowSubtitle()
