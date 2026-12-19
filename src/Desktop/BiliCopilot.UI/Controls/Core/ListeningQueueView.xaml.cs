@@ -94,8 +94,7 @@ public sealed partial class ListeningQueueView : PlayerControlBase
         {
             var label = ResourceToolkit.GetLocalizedString(_program.Estimated ? StringNames.ListeningEstimated : StringNames.ListeningSongs);
             Sources.Items.Add(new ComboBoxItem { Content = label, Tag = _program });
-            MatchCount.Text = string.Format(ResourceToolkit.GetLocalizedString(StringNames.ListeningMatchedCount),
-                _program.Songs.Count(s => s.Track is not null), _program.Songs.Length);
+            MatchCount.Text = ListeningSession.MatchCountLabel(_program);
         }
 
         if (_connector is VideoConnectorViewModel video)
@@ -215,7 +214,7 @@ public sealed partial class ListeningQueueView : PlayerControlBase
     private static string SongTitle(string query, ListeningTrack? track) => track?.Title ?? query;
 
     private static string SongByline(ListeningTrack? track) =>
-        track is null ? ResourceToolkit.GetLocalizedString(StringNames.ListeningNoLyrics)
+        track is null ? ResourceToolkit.GetLocalizedString(StringNames.ListeningSongNoLyrics)
             : ListeningMatchPanel.Byline(track.Artist, track.Album);
 
     private void OnSessionChanged(object? sender, EventArgs args)

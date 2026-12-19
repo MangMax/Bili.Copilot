@@ -4113,6 +4113,8 @@
   <data name="ListeningReturnVideo" xml:space="preserve"><value>视频</value></data>
   <data name="ListeningMatch" xml:space="preserve"><value>歌曲匹配</value></data>
   <data name="ListeningNoLyrics" xml:space="preserve"><value>还没有同步歌词</value></data>
+  <data name="ListeningSongNoLyrics" xml:space="preserve"><value>这首歌暂未匹配歌词</value></data>
+  <data name="ListeningBetweenSongs" xml:space="preserve"><value>当前不在歌曲片段内</value></data>
   <data name="ListeningMatchSource" xml:space="preserve"><value>搜索歌曲或导入 LRC、SRT 文件</value></data>
   <data name="ListeningClean" xml:space="preserve"><value>纯净模式</value></data>
   <data name="ListeningMotion" xml:space="preserve"><value>歌词演出</value></data>

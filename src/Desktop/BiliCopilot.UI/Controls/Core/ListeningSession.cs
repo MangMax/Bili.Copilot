@@ -151,6 +151,7 @@ internal sealed class ListeningSession
             return;
         }
 
+        For(player).FollowPosition();
         player.IsListeningCollapsed = false;
         if (SettingsToolkit.ReadLocalSetting(SettingNames.HideMainWindowOnPlay, true))
         {
@@ -337,6 +338,10 @@ internal sealed class ListeningSession
     public double LyricStart => Track is null ? 0 : Segment?.Start ?? 0;
     public string? ProgressText { get; private set; }
 
+    public static string MatchCountLabel(ListeningProgram program)
+        => string.Format(ResourceToolkit.GetLocalizedString(StringNames.ListeningMatchedCount),
+            program.Songs.Count(s => s.Track is not null), program.Songs.Length);
+
     private void AttachPlayback()
     {
         _playback?.PropertyChanged -= OnPlaybackChanged;
@@ -355,12 +360,12 @@ internal sealed class ListeningSession
 
     private void FollowPosition(bool force = false)
     {
-        if (Program is null)
+        if (Program is null || _playback is null)
         {
             return;
         }
 
-        var index = Program.IndexAt(_playback?.Position ?? 0);
+        var index = Program.IndexAt(_playback.Position);
         if (!force && index == SongIndex)
         {
             return;

@@ -146,8 +146,7 @@ public sealed partial class ListeningMatchPanel : PlayerControlBase
         SourceLabel.Text = track is null ? Label(StringNames.ListeningMatchActive) : Label(source);
         if (session.Program is { } album)
         {
-            var count = string.Format(Label(StringNames.ListeningMatchedCount), album.Songs.Count(s => s.Track is not null), album.Songs.Length);
-            SourceLabel.Text = Byline(SourceLabel.Text, count);
+            SourceLabel.Text = Byline(SourceLabel.Text, ListeningSession.MatchCountLabel(album));
         }
 
         SelectedAlbum.Text = track is null ? Label(StringNames.ListeningMatchSource) : session.Track is null

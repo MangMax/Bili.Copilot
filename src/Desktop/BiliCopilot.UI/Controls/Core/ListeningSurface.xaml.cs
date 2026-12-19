@@ -241,6 +241,7 @@ public sealed partial class ListeningSurface : PlayerControlBase
             case nameof(PlayerViewModel.ListeningPartTitle):
             case nameof(PlayerViewModel.ListeningAuthor):
             case nameof(PlayerViewModel.ListeningSubtitle):
+            case nameof(PlayerViewModel.IsListeningCollapsed) when _player?.IsListeningCollapsed == false:
             case nameof(PlayerViewModel.IsPlaybackLoading):
                 Refresh();
                 break;
@@ -414,8 +415,9 @@ public sealed partial class ListeningSurface : PlayerControlBase
             UpdateHeader();
             Modes.SelectedItem = Modes.Items[(int)mode];
             var full = _source?.IsFullScreen == true;
-            FullScreenIcon.Glyph = full ? IconGlyph.FullScreenMinimize : IconGlyph.FullScreenMaximize;
+            FullScreenIcon.Glyph = ScreenOptionIcon.Glyph = full ? IconGlyph.FullScreenMinimize : IconGlyph.FullScreenMaximize;
             var tip = ResourceToolkit.GetLocalizedString(full ? StringNames.ExitFullScreen : StringNames.EnterFullScreen);
+            ScreenOption.Text = tip;
             ToolTipService.SetToolTip(FullScreen, tip);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(FullScreen, tip);
             // One transport stays bound during resizing, drawer transitions and mode switches.
@@ -521,9 +523,13 @@ public sealed partial class ListeningSurface : PlayerControlBase
             {
                 var status = _session.MatchStatus;
                 var pending = status is StringNames.ListeningIdentifying or StringNames.ListeningFinding or StringNames.ListeningRanking;
-                EmptyHeading.Text = ResourceToolkit.GetLocalizedString(pending ? status.GetValueOrDefault() : StringNames.ListeningNoLyrics)
+                var message = _session.Program is null ? StringNames.ListeningNoLyrics
+                    : _session.Segment is null ? StringNames.ListeningBetweenSongs : StringNames.ListeningSongNoLyrics;
+                MiniEmpty.Text = EmptyHeading.Text = ResourceToolkit.GetLocalizedString(pending ? status.GetValueOrDefault() : message)
                     + (pending && _session.ProgressText is { } progress ? $"  {progress}" : string.Empty);
-                EmptyHint.Text = ResourceToolkit.GetLocalizedString(status ?? StringNames.ListeningMatchSource);
+                EmptyHint.Text = status is null && _session.Program is { } program
+                    ? ListeningSession.MatchCountLabel(program)
+                    : ResourceToolkit.GetLocalizedString(status ?? StringNames.ListeningMatchSource);
                 EmptyHint.Visibility = Visible(height - inset > 350 && !pending);
             }
 
@@ -603,7 +609,6 @@ public sealed partial class ListeningSurface : PlayerControlBase
         var full = _source?.IsFullScreen == true;
         FloatOption.Visibility = Visible(FloatButton.Visibility == Visibility.Collapsed);
         ScreenOption.Visibility = Visible(FullScreen.Visibility == Visibility.Collapsed);
-        ScreenOption.Text = ResourceToolkit.GetLocalizedString(full ? StringNames.ExitFullScreen : StringNames.EnterFullScreen);
         ExpandOption.Visibility = Visible(IsWorkspace && ExpandWindow.Visibility == Visibility.Collapsed);
         PinOption.Visibility = Visible(!IsWorkspace && !full);
         PinOption.IsChecked = ViewModel.IsTopMost;

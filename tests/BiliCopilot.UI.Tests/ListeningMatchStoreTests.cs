@@ -72,6 +72,41 @@ public sealed class ListeningMatchStoreTests
     }
 
     [Fact]
+    public async Task ReopenPartialAlbumKeepsTheSelectedLyricsAndOffsetAcrossAnUnmatchedSong()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            const string key = "video:10:20";
+            var match = new ListeningMatch(null, 0)
+            {
+                Origin = ListeningOrigin.AI,
+                AppliedRule = "title",
+                Program = new([
+                    new("Blue", 0, 150, Song, 1.5, ListeningOrigin.Manual),
+                    new("Unknown", 150, 320, null),
+                    new("Waves", 320, 470, Song with { Title = "Waves" }),
+                ], false),
+            };
+            await new ListeningMatchStore(folder.FullName).SaveAsync(key, match);
+            var saved = await new ListeningMatchStore(folder.FullName).ReadAsync(key, CancellationToken.None);
+            Assert.True(saved!.CanReuse("title", "Album"));
+            Assert.False(saved.CanReuse("changed", "Album"));
+            var album = Assert.IsType<ListeningProgram>(saved.Program);
+            Assert.Null(album.Songs[album.IndexAt(190)].Track);
+            Assert.Equal("Waves", album.Songs[album.IndexAt(350)].Track!.Title);
+            var selected = album.Songs[album.IndexAt(10)];
+            Assert.Equal("Blue", selected.Track!.Title);
+            Assert.Equal(1.5, selected.Offset);
+            Assert.Equal(ListeningOrigin.Manual, selected.Origin);
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
     public void PreferNearestVersionOfSameSong()
     {
         var near = Song with { LibraryId = 1 };

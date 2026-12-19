@@ -20,7 +20,7 @@ internal sealed record ListeningMatch(ListeningTrack? Track, double Offset)
         => Origin switch
         {
             ListeningOrigin.Rule => AppliedRule == pattern && extracted is not null,
-            ListeningOrigin.AI => extracted is null,
+            ListeningOrigin.AI => extracted is null || AppliedRule == pattern,
             _ => Track is not null || extracted is null || AppliedRule == pattern,
         };
 }

@@ -92,13 +92,41 @@
                     <FontIcon FontSize="17" FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconMoreHorizontal}" />
                     <Button.Flyout>
                         <MenuFlyout Opening="{x:Bind OnOptionsOpening}">
-                            <MenuFlyoutItem x:Name="FloatOption" Text="{ext:Locale Name=ListeningFloat}" Click="OnFloat" AutomationProperties.AutomationId="ListeningFloatOption" />
-                            <MenuFlyoutItem x:Name="ScreenOption" Click="OnFullScreen" AutomationProperties.AutomationId="ListeningScreenOption" />
-                            <MenuFlyoutItem x:Name="ExpandOption" Text="{ext:Locale Name=ListeningOpenPlayer}" Click="OnExpandWindow" AutomationProperties.AutomationId="ListeningExpandOption" />
-                            <ToggleMenuFlyoutItem x:Name="PinOption" Text="{ext:Locale Name=TopWindow}" Command="{x:Bind ViewModel.ToggleTopMostCommand, Mode=OneWay}" AutomationProperties.AutomationId="HeaderTopMostButton" />
-                            <MenuFlyoutItem x:Name="ReloadOption" Text="{ext:Locale Name=RefreshPlayback}" Command="{x:Bind ViewModel.RefreshPlaybackCommand, Mode=OneWay}" AutomationProperties.AutomationId="RefreshPlaybackButton" />
-                            <MenuFlyoutItem x:Name="BackOption" Text="{ext:Locale Name=Back}" Command="{x:Bind ViewModel.BackCommand, Mode=OneWay}" AutomationProperties.AutomationId="PlayerBack" />
-                            <MenuFlyoutItem x:Name="CloseOption" Text="{ext:Locale Name=CloseWindow}" Click="{x:Bind OnCloseWindow}" AutomationProperties.AutomationId="FullScreenCloseButton" />
+                            <MenuFlyoutItem x:Name="FloatOption" Text="{ext:Locale Name=ListeningFloat}" Click="OnFloat" AutomationProperties.AutomationId="ListeningFloatOption">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconEnterCompactOverlay}" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem x:Name="ScreenOption" Click="OnFullScreen" AutomationProperties.AutomationId="ListeningScreenOption">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" x:Name="ScreenOptionIcon" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem x:Name="ExpandOption" Text="{ext:Locale Name=ListeningOpenPlayer}" Click="OnExpandWindow" AutomationProperties.AutomationId="ListeningExpandOption">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconExitCompactOverlay}" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <ToggleMenuFlyoutItem x:Name="PinOption" Text="{ext:Locale Name=TopWindow}" Command="{x:Bind ViewModel.ToggleTopMostCommand, Mode=OneWay}" AutomationProperties.AutomationId="HeaderTopMostButton">
+                                <ToggleMenuFlyoutItem.Icon>
+                                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconWindowPushpin}" />
+                                </ToggleMenuFlyoutItem.Icon>
+                            </ToggleMenuFlyoutItem>
+                            <MenuFlyoutItem x:Name="ReloadOption" Text="{ext:Locale Name=RefreshPlayback}" Command="{x:Bind ViewModel.RefreshPlaybackCommand, Mode=OneWay}" AutomationProperties.AutomationId="RefreshPlaybackButton">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconArrowSync}" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem x:Name="BackOption" Text="{ext:Locale Name=Back}" Command="{x:Bind ViewModel.BackCommand, Mode=OneWay}" AutomationProperties.AutomationId="PlayerBack">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconArrowLeft}" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem x:Name="CloseOption" Text="{ext:Locale Name=CloseWindow}" Click="{x:Bind OnCloseWindow}" AutomationProperties.AutomationId="FullScreenCloseButton">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" Glyph="{StaticResource IconDismiss}" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
@@ -245,7 +273,7 @@
                         </StackPanel>
                     </Grid>
                     <TextBlock Grid.Row="1" Grid.ColumnSpan="2" x:Name="MiniEmpty" Visibility="Collapsed"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" Text="{ext:Locale Name=ListeningNoLyrics}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <ContentControl Grid.Row="1" Grid.ColumnSpan="2" x:Name="MiniQueue" Visibility="Collapsed"
                                     IsTabStop="False" Style="{StaticResource AppContentControlStyle}" />
