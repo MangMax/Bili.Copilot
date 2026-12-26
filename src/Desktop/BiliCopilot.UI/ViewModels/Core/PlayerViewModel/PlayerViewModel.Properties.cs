@@ -68,7 +68,7 @@ public sealed partial class PlayerViewModel
     public bool IsNextTipShownInThisMedia { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsPlaybackLoading))]
+    [NotifyPropertyChangedFor(nameof(IsPlaybackLoading), nameof(IsListeningBusy))]
     public partial MpvPlayer Player { get; set; }
 
     [ObservableProperty]
@@ -132,6 +132,7 @@ public sealed partial class PlayerViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSelectVideoSource))]
     [NotifyPropertyChangedFor(nameof(PlaybackHeaderTitle))]
+    [NotifyPropertyChangedFor(nameof(IsListeningBusy))]
     public partial bool IsAudioOnly { get; set; }
 
     [ObservableProperty]
@@ -207,14 +208,20 @@ public sealed partial class PlayerViewModel
     public partial bool IsHoldingSpeedChanging { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsPlaybackLoading), nameof(PlaybackLoadingText))]
+    [NotifyPropertyChangedFor(nameof(IsPlaybackLoading), nameof(PlaybackLoadingText), nameof(IsListeningBusy))]
     public partial bool IsConnecting { get; set; }
 
     public bool IsPlaybackLoading => IsConnecting || Player?.IsLoading == true;
 
+    private DispatcherQueueTimer? _listeningStartTimer;
+
+    public bool IsListeningBusy => IsAudioOnly && string.IsNullOrEmpty(ErrorMessage)
+        && (IsPlaybackLoading || Player?.IsBuffering == true || _listeningStartTimer is not null);
+
     public string PlaybackLoadingText => ResourceToolkit.GetLocalizedString(IsConnecting ? StringNames.Connecting : StringNames.Loading);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsListeningBusy))]
     public partial string? ErrorMessage { get; set; }
 
     [ObservableProperty]

@@ -26,10 +26,10 @@ public sealed partial class VideoPlayerSeasonSectionDetailViewModel : ViewModelB
     public partial List<VideoSeason> Seasons { get; set; }
 
     [ObservableProperty]
-    public partial List<VideoItemViewModel> Items { get; set; }
+    public partial List<VideoItemViewModel> Items { get; set; } = [];
 
     [ObservableProperty]
-    public partial VideoSeason SelectedSeason { get; set; }
+    public partial VideoSeason? SelectedSeason { get; set; }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="VideoPlayerSeasonSectionDetailViewModel"/> class.
@@ -59,7 +59,7 @@ public sealed partial class VideoPlayerSeasonSectionDetailViewModel : ViewModelB
         => Task.CompletedTask;
 
     [RelayCommand]
-    private void ChangeSeason(VideoSeason season)
+    private void ChangeSeason(VideoSeason? season)
     {
         if (season is null || season == SelectedSeason)
         {

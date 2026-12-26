@@ -37,17 +37,10 @@ public sealed partial class VideoPartitionDetailViewModel : ViewModelBase<Partit
             return;
         }
 
-        if (Data.Children is not null)
-        {
-            var children = Data.Children.ToList();
-            var rcmdPartition = new Partition(Data.Data.Id, ResourceToolkit.GetLocalizedString(StringNames.Recommend));
-            children.Insert(0, new PartitionViewModel(rcmdPartition));
-            Children = [.. children];
-        }
-
-        SortTypes = [.. Enum.GetValues<PartitionVideoSortType>()];
+        var recommend = new Partition(Data.Data.Id, ResourceToolkit.GetLocalizedString(StringNames.Recommend));
+        Children = [new PartitionViewModel(recommend), .. Data.Children ?? []];
         SelectedSortType = PartitionVideoSortType.Default;
-        await ChangeChildPartitionAsync(Children.First());
+        await ChangeChildPartitionAsync(Children[0]);
         Initialized?.Invoke(this, EventArgs.Empty);
     }
 
@@ -79,10 +72,15 @@ public sealed partial class VideoPartitionDetailViewModel : ViewModelBase<Partit
             return;
         }
 
+        if (CurrentPartition is not { } current)
+        {
+            return;
+        }
+
         // 非推荐子分区的刷新行为保持不变，但必须让推荐子分区的撤销状态失效，避免串场。
         ClearRefreshSnapshot();
-        _childPartitionVideoCache.Remove(CurrentPartition.Data.Id);
-        _childPartitionOffsetCache.Remove(CurrentPartition.Data.Id);
+        _childPartitionVideoCache.Remove(current.Data.Id);
+        _childPartitionOffsetCache.Remove(current.Data.Id);
         Videos.Clear();
         await LoadVideosAsync();
     }
@@ -145,7 +143,7 @@ public sealed partial class VideoPartitionDetailViewModel : ViewModelBase<Partit
         }
 
         ClearRefreshSnapshot();
-        if (Videos.Count > 0)
+        if (Videos.Count > 0 && CurrentPartition is { } previous)
         {
             if (IsRecommend)
             {
@@ -153,7 +151,7 @@ public sealed partial class VideoPartitionDetailViewModel : ViewModelBase<Partit
             }
             else
             {
-                _childPartitionVideoCache[CurrentPartition.Data.Id] = Videos.ToList();
+                _childPartitionVideoCache[previous.Data.Id] = [.. Videos];
             }
         }
 
@@ -167,7 +165,7 @@ public sealed partial class VideoPartitionDetailViewModel : ViewModelBase<Partit
                 Videos.Add(item);
             }
         }
-        else if (_childPartitionVideoCache.TryGetValue(CurrentPartition.Data.Id, out var cache))
+        else if (_childPartitionVideoCache.TryGetValue(partition.Data.Id, out var cache))
         {
             foreach (var item in cache)
             {
@@ -188,7 +186,7 @@ public sealed partial class VideoPartitionDetailViewModel : ViewModelBase<Partit
     [RelayCommand]
     private async Task LoadVideosAsync()
     {
-        if (IsVideoLoading || IsRecommendRefreshing)
+        if (IsVideoLoading || IsRecommendRefreshing || CurrentPartition?.Data is not { } partition)
         {
             return;
         }
@@ -202,7 +200,7 @@ public sealed partial class VideoPartitionDetailViewModel : ViewModelBase<Partit
         }
         else
         {
-            await LoadChildPartitionVideosAsync(generation);
+            await LoadChildPartitionVideosAsync(partition, generation);
         }
 
         if (generation != _refreshGeneration) return;
@@ -351,26 +349,26 @@ public sealed partial class VideoPartitionDetailViewModel : ViewModelBase<Partit
         }
     }
 
-    private async Task LoadChildPartitionVideosAsync(int generation)
+    private async Task LoadChildPartitionVideosAsync(Partition partition, int generation)
     {
         try
         {
             var offset = 0L;
             var pn = 0;
-            if (_childPartitionOffsetCache.TryGetValue(CurrentPartition.Data.Id, out var offsetCache))
+            if (_childPartitionOffsetCache.TryGetValue(partition.Id, out var offsetCache))
             {
                 offset = offsetCache.Offset;
                 pn = offsetCache.PageNumber;
             }
 
-            var (videos, nextOffset, nextPn) = await _service.GetChildPartitionVideoListAsync(CurrentPartition.Data, offset, pn, SelectedSortType);
+            var (videos, nextOffset, nextPn) = await _service.GetChildPartitionVideoListAsync(partition, offset, pn, SelectedSortType);
             if (generation != _refreshGeneration) return;
-            _childPartitionOffsetCache[CurrentPartition.Data.Id] = (nextOffset, nextPn);
+            _childPartitionOffsetCache[partition.Id] = (nextOffset, nextPn);
             TryAddVideos(videos, VideoCardStyle.Partition);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, $"尝试加载 {Data.Data.Name}/{CurrentPartition.Data.Name} 分区视频时出错.");
+            _logger.LogError(ex, $"尝试加载 {Data.Data.Name}/{partition.Name} 分区视频时出错.");
         }
     }
 

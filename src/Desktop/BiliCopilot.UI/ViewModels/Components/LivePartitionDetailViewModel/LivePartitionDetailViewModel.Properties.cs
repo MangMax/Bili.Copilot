@@ -43,7 +43,7 @@ public sealed partial class LivePartitionDetailViewModel
     public partial bool IsLiveLoading { get; set; }
 
     [ObservableProperty]
-    public partial LiveTag CurrentTag { get; set; }
+    public partial LiveTag? CurrentTag { get; set; }
 
     /// <summary>
     /// 初始化完成.

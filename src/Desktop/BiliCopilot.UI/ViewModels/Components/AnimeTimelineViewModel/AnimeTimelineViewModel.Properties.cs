@@ -24,7 +24,7 @@ public sealed partial class AnimeTimelineViewModel
     public partial bool IsEmpty { get; set; }
 
     [ObservableProperty]
-    public partial TimelineItemViewModel SelectedTimeline { get; set; }
+    public partial TimelineItemViewModel? SelectedTimeline { get; set; }
 
     [ObservableProperty]
     public partial ObservableCollection<TimelineItemViewModel> Timelines { get; set; } = new();

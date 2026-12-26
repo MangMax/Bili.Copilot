@@ -48,7 +48,7 @@ public sealed partial class ArticleReaderPageViewModel
     public event Action<int, int>? LoadRetried;
 
     [ObservableProperty]
-    public partial string Title { get; set; }
+    public partial string Title { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial string? Author { get; set; }

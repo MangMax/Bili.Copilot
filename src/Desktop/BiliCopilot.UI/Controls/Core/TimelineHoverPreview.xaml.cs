@@ -11,6 +11,14 @@ public sealed partial class TimelineHoverPreview : UserControl
         InitializeComponent();
     }
 
+    internal void SetSong(string time, string title)
+    {
+        TimeLabel.FontSize = 13;
+        TimeLabel.MaxWidth = 260;
+        TimeLabel.TextTrimming = TextTrimming.CharacterEllipsis;
+        TimeLabel.Text = $"{time}  ·  {title}";
+    }
+
     internal void SetCaption(string time, string? chapter)
     {
         TimeLabel.Text = time;

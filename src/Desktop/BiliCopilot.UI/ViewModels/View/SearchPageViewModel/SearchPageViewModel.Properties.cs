@@ -19,7 +19,7 @@ public sealed partial class SearchPageViewModel
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RetryCommand))]
-    public partial string Keyword { get; set; }
+    public partial string Keyword { get; set; } = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSearchError))]
@@ -35,7 +35,7 @@ public sealed partial class SearchPageViewModel
     public partial bool IsSearching { get; set; }
 
     [ObservableProperty]
-    public partial ISearchSectionDetailViewModel SelectedSection { get; set; }
+    public partial ISearchSectionDetailViewModel? SelectedSection { get; set; }
 
     /// <summary>
     /// 详情分区列表.

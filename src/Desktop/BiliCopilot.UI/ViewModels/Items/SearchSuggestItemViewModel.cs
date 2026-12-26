@@ -12,7 +12,7 @@ namespace BiliCopilot.UI.ViewModels.Items;
 public sealed partial class SearchSuggestItemViewModel : ViewModelBase
 {
     [ObservableProperty]
-    public partial string SearchContent { get; set; }
+    public partial string? SearchContent { get; set; }
 
     [ObservableProperty]
     public partial string? RegionName { get; set; }

@@ -54,7 +54,7 @@ public sealed partial class UserMomentDetailViewModel
     public partial bool IsLoadingMore { get; set; }
 
     [ObservableProperty]
-    public partial string Title { get; set; }
+    public partial string Title { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial ObservableCollection<MomentItemViewModel> Items { get; set; } = new();

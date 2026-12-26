@@ -52,7 +52,7 @@ public class PlayerReleaseInvalidationTests : IDisposable
         var captured = vm.CapturePlaybackValidity();
 
         vm.InvalidateForRelease();
-        vm.RunSmtcAction(SmtcPlayerAction.PlayPause, captured);
+        vm.RunSmtcAction(SmtcPlayerAction.Play, captured);
 
         Assert.Empty(vm.SmtcActions);
     }

@@ -90,9 +90,9 @@ public sealed partial class PopularPageViewModel : LayoutPageViewModelBase
 
         ClearRefreshSnapshot();
 
-        if (Videos.Count > 0 && _displayedSection == SelectedSection)
+        if (Videos.Count > 0 && SelectedSection is { } selected && _displayedSection == selected)
         {
-            _videoCache[SelectedSection] = Videos.ToList();
+            _videoCache[selected] = [.. Videos];
         }
 
         var version = ++_sectionVersion;
@@ -203,7 +203,7 @@ public sealed partial class PopularPageViewModel : LayoutPageViewModelBase
         _displayedSection = SelectedSection;
         if (SelectedSection is PopularSectionItemViewModel { Type: PopularSectionType.Recommend })
         {
-            await RefreshRecommendVideosAsync();
+            await RefreshRecommendVideosAsync(SelectedSection);
             return;
         }
 

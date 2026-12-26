@@ -21,10 +21,10 @@ public sealed partial class HistoryPageViewModel
     private CancellationTokenSource? _searchRequest;
 
     [ObservableProperty]
-    public partial IHistorySectionDetailViewModel SelectedSection { get; set; }
+    public partial IHistorySectionDetailViewModel? SelectedSection { get; set; }
 
     [ObservableProperty]
-    public partial List<IHistorySectionDetailViewModel> Sections { get; set; }
+    public partial List<IHistorySectionDetailViewModel> Sections { get; set; } = [];
 
     [ObservableProperty]
     public partial bool IsSearching { get; set; }

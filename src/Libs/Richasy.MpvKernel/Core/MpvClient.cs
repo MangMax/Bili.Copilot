@@ -453,6 +453,6 @@ public sealed partial class MpvClient : IAsyncDisposable
         IsInitialized = true;
     }
 
-    private void SendNotify(MpvClientEventId id, object? data, long? audioResumePresentation = null)
-        => RunClientCallback(() => DataNotify?.Invoke(this, new(id, data) { AudioResumePresentationVersion = audioResumePresentation }));
+    private void SendNotify(MpvClientEventId id, object? data, long stateVersion = 0)
+        => RunClientCallback(() => DataNotify?.Invoke(this, new(id, data) { StateVersion = stateVersion }));
 }

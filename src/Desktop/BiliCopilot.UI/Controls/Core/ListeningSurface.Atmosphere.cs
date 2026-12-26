@@ -14,9 +14,8 @@ namespace BiliCopilot.UI.Controls.Core;
 
 public sealed partial class ListeningSurface
 {
-    private enum AtmosphereKind { Aurora, Night, Still }
-
-    private AtmosphereKind _effect;
+    private static AtmosphereKind Effect => (AtmosphereKind)Pref.Backdrop;
+    private (double Width, double Height)? _starSize;
     private bool _drifting;
     private ListeningPalette _palette = ListeningPalette.Neutral;
     private bool? _nightPalette;
@@ -37,50 +36,44 @@ public sealed partial class ListeningSurface
         }
 
         SetPalette(ListeningPalette.FromBgra(sample.GetPixelBytes()));
-        Backdrop.Opacity = 0.38;
+        Backdrop.Opacity = 0.56;
     }
 
     private void SetPalette(ListeningPalette palette)
     {
         _palette = palette;
-        var tint = palette.Right;
-        _overlayBrush.Color = Color.FromArgb(246, (byte)(tint.R / 3), (byte)(tint.G / 3), (byte)(tint.B / 3));
         PaintGlows(_nightPalette == true);
     }
 
     private void PaintGlows(bool night)
     {
         _nightPalette = night;
-        Color Tint(ListeningTint tint) => Color.FromArgb(night ? (byte)132 : (byte)210, tint.R, tint.G, tint.B);
-        TopGlow.Fill = Glow(0.61, 0.12, 0.62, 0.79, Tint(_palette.Top));
-        LeftGlow.Fill = Glow(0.22, 0.53, 0.5, 0.48, Tint(_palette.Left));
-        Bloom.Fill = Glow(0.8, 0.72, 0.39, 0.56, Tint(_palette.Right));
-    }
-
-    private void OnCycleStyle(object sender, RoutedEventArgs e)
-    {
-        _effect = _effect switch
+        Color Tint(ListeningTint tint, double light, int warmth)
         {
-            AtmosphereKind.Aurora => AtmosphereKind.Night,
-            AtmosphereKind.Night => AtmosphereKind.Still,
-            _ => AtmosphereKind.Aurora,
-        };
-        Refresh();
+            var mid = (tint.R + tint.G + tint.B) / 3d;
+            byte Channel(byte value, int offset) => (byte)Math.Clamp(
+                ((mid + ((value - mid) * 1.45)) * light) + offset, 8, 216);
+            return Color.FromArgb(238, Channel(tint.R, warmth), Channel(tint.G, 0), Channel(tint.B, -warmth));
+        }
+
+        TopGlow.Fill = Glow(0.57, 0.26, 0.48, 0.53, Tint(_palette.Top, night ? 0.55 : 1.12, -20));
+        LeftGlow.Fill = Glow(0.28, 0.54, 0.36, 0.49, Tint(_palette.Left, night ? 0.6 : 1.16, night ? -8 : 22));
+        Bloom.Fill = Glow(0.79, 0.65, 0.36, 0.45, Tint(_palette.Right, night ? 0.46 : 0.84, -14));
     }
 
-    private void ApplyAtmosphere(bool stage, double width, double height)
+    private void ApplyAtmosphere(double width, double height)
     {
-        var night = stage && _effect == AtmosphereKind.Night;
-        StyleLabel.Text = ResourceToolkit.GetLocalizedString(_effect switch
+        var night = Effect == AtmosphereKind.Night;
+        BackdropLabel.Text = ResourceToolkit.GetLocalizedString(Effect switch
         {
             AtmosphereKind.Night => StringNames.ListeningNight,
             AtmosphereKind.Still => StringNames.ListeningStill,
             _ => StringNames.ListeningAurora,
         });
-        Atmosphere.Opacity = stage && _effect != AtmosphereKind.Still ? 1 : 0.84;
+        Atmosphere.Opacity = Effect == AtmosphereKind.Still ? 0.76 : 1;
         // Leave at least the full travel distance around the viewport, even after resizing.
-        var overhangX = Math.Max(160, width * 0.18);
-        var overhangY = Math.Max(96, height * 0.16);
+        var overhangX = Math.Max(164, width * 0.17);
+        var overhangY = Math.Max(110, height * 0.16);
         Atmosphere.Margin = new Thickness(-overhangX, -overhangY, -overhangX, -overhangY);
         Stars.Visibility = Visible(night);
         if (_nightPalette != night)
@@ -89,8 +82,9 @@ public sealed partial class ListeningSurface
             PaintGlows(night);
         }
 
-        if (night)
+        if (night && _starSize != (width, height))
         {
+            _starSize = (width, height);
             var random = new Random(146);
             var brush = new SolidColorBrush(Color.FromArgb(255, 255, 248, 231));
             for (var i = 0; i < 76; i++)
@@ -129,9 +123,9 @@ public sealed partial class ListeningSurface
         }
 
         _drifting = enabled;
-        Drift(TopGlow, -125, 94, 19);
-        Drift(LeftGlow, 159, -50, 14);
-        Drift(Bloom, -106, -90, 17);
+        Drift(TopGlow, -160, 106, 16);
+        Drift(LeftGlow, 162, -94, 12);
+        Drift(Bloom, -146, -108, 14);
         Drift(Stars, -30, 32, 35);
     }
 
@@ -139,10 +133,18 @@ public sealed partial class ListeningSurface
     {
         ElementCompositionPreview.SetIsTranslationEnabled(target, true);
         var visual = ElementCompositionPreview.GetElementVisual(target);
+        // Freeze the current composition frame on pause and resume without a visible jump.
         if (!_drifting)
         {
-            visual.StopAnimation("Translation");
-            visual.Properties.InsertVector3("Translation", Vector3.Zero);
+            visual.TryGetAnimationController("Translation")?.Pause();
+            visual.TryGetAnimationController("Opacity")?.Pause();
+            return;
+        }
+
+        if (visual.TryGetAnimationController("Translation") is { } motion)
+        {
+            motion.Resume();
+            visual.TryGetAnimationController("Opacity")?.Resume();
             return;
         }
 
@@ -154,5 +156,13 @@ public sealed partial class ListeningSurface
         animation.Duration = TimeSpan.FromSeconds(seconds);
         animation.IterationBehavior = AnimationIterationBehavior.Forever;
         visual.StartAnimation("Translation", animation);
+
+        using var pulse = visual.Compositor.CreateScalarKeyFrameAnimation();
+        pulse.InsertKeyFrame(0, 1);
+        pulse.InsertKeyFrame(0.5f, 0.48f);
+        pulse.InsertKeyFrame(1, 1);
+        pulse.Duration = TimeSpan.FromSeconds(seconds * 0.73);
+        pulse.IterationBehavior = AnimationIterationBehavior.Forever;
+        visual.StartAnimation("Opacity", pulse);
     }
 }

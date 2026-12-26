@@ -21,7 +21,7 @@ public sealed partial class VideoPlayerPartSectionDetailViewModel : ViewModelBas
     public partial List<VideoPart> Parts { get; set; }
 
     [ObservableProperty]
-    public partial VideoPart SelectedPart { get; set; }
+    public partial VideoPart? SelectedPart { get; set; }
 
     [ObservableProperty]
     public partial bool OnlyIndex { get; set; }

@@ -97,6 +97,8 @@ namespace BiliCopilot.UI.Toolkits
     }
     public static class SettingsToolkit
     {
+        public static int ReadLocalInt32(SettingNames name, int fallback) => ReadLocalSetting(name, fallback);
+        public static void WriteLocalInt32(SettingNames name, int value) => WriteLocalSetting(name, value);
         public static string LastSection { get; set; } = "Recommend";
         public static bool IncrementalRecommendRefresh { get; set; }
         private static readonly AsyncLocal<int> _recommendSourceIndex = new();

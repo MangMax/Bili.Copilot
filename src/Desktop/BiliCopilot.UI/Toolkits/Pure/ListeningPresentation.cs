@@ -2,6 +2,19 @@
 
 namespace BiliCopilot.UI.Toolkits;
 
+// A transient Playing notification while mpv primes the output device is not yet playback.
+internal readonly record struct ListeningStart(double Position)
+{
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(8);
+
+    public bool HasProgress(double position, bool playing, bool buffering)
+        => playing && !buffering && position != Position;
+}
+
+internal enum VerseEntranceKind { Rise, Duet, Focus, Fade }
+
+internal readonly record struct ListeningHeader(double Left, double Right, double ToolsInset, bool Labels, bool Stacked);
+
 internal readonly record struct ListeningPresentation(double Inset, double Margin, double CoverWidth)
 {
     // Source metadata rounds durations to whole seconds. Match the list without
@@ -15,8 +28,52 @@ internal readonly record struct ListeningPresentation(double Inset, double Margi
         var margin = width >= 850 ? Math.Min(width * 0.05, 78) : width >= 580 ? 22 : 8;
         // Reserve extra space for the record on the album page and for the byline in lyrics mode.
         var side = width < 680 || height < 397 ? 0 : Math.Clamp(
-            Math.Min((width - (margin * 2) - 34) * (album ? 0.405 : 0.45), height - inset - (album ? 222 : 287)), 80, 425);
+            Math.Min((width - (margin * 2) - 34) * (album ? 0.405 : 0.43), height - inset - (album ? 222 : 287)), 80, album ? 500 : 460);
         return new(inset, margin, side);
+    }
+
+    // Keep the tabs centred across the window when both tool groups clear the native caption.
+    // At narrow widths only the tabs move down, leaving the window controls in the title bar.
+    internal static ListeningHeader Header(double width, double left, double right)
+    {
+        var available = width - left - right;
+        var stacked = available < 528;
+        var centered = stacked || width - (2 * Math.Max(left, right)) >= 660;
+        return new(left + 8, centered ? 8 : right + 8, centered ? right : 0, available >= 650, stacked);
+    }
+
+    internal bool CanDock(double width, double height)
+        => width >= 760 && height - Inset >= 500 && CoverWidth > 0;
+
+    internal static double LyricRowHeight(double width, double height, bool multiline)
+        => Math.Round(Math.Clamp(Math.Min(height / (multiline ? 7.5 : 8.5), width * (multiline ? 0.24 : 0.19)),
+            multiline ? 64 : 48, multiline ? 116 : 96));
+
+    // Fade whole rows before the viewport clips their text. Keep the centre legible in a one-line window.
+    internal static double LineOpacity(double fromCenter, double height, double rowHeight)
+    {
+        var remaining = (height / 2) - fromCenter;
+        var fade = Math.Clamp((remaining - (rowHeight * 0.38)) / (rowHeight * 1.25), 0, 1);
+        return Math.Max(fade, Math.Clamp(1 - (fromCenter / rowHeight), 0, 1));
+    }
+
+    // Leave time to settle before the next cue, including at higher playback rates.
+    internal static double LineTravelMs(double remainingSeconds, double playbackRate, double maximumMs = 680)
+    {
+        var available = remainingSeconds * 1000 / Math.Clamp(playbackRate, 0.1, 8);
+        return available >= 180 ? Math.Min(maximumMs, available * 0.8) : 0;
+    }
+
+    internal static float LineDelayFraction(int distanceFromActive)
+        => Math.Clamp(distanceFromActive + 2, 0, 5) * 0.036f;
+
+    internal static double LineTravelProgress(double elapsed, int distanceFromActive)
+    {
+        var delay = LineDelayFraction(distanceFromActive);
+        var t = Math.Clamp((elapsed - delay) / (1.0 - delay), 0, 1);
+        // Start and settle at rest, with more time spent easing into the final position.
+        var remaining = 1 - t;
+        return 1 - (remaining * remaining * remaining * remaining * (1 + (4 * t)));
     }
 
     // A short interpolation fills the gaps between mpv notifications. Buffering and pause freeze the clock.

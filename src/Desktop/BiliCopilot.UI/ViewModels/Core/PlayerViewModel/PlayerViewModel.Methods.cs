@@ -26,8 +26,6 @@ using Richasy.WinUIKernel.Share.Base;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
-using Windows.Media;
-using Windows.Storage.Streams;
 
 namespace BiliCopilot.UI.ViewModels.Core;
 
@@ -82,13 +80,7 @@ public sealed partial class PlayerViewModel
 
         if (Client?.IsDisposed != false)
         {
-            _nativeMp = new Windows.Media.Playback.MediaPlayer();
-            _nativeMp.CommandManager.IsEnabled = false; // 禁用原生播放器的命令管理器.
-            _smtc = _nativeMp.SystemMediaTransportControls;
-            _smtc.IsEnabled = true; // 启用系统媒体控制.
-            _smtc.IsPlayEnabled = true;
-            _smtc.IsPauseEnabled = true;
-            _smtc.ButtonPressed += OnSmtcButtonPressed;
+            InitializeSystemMediaControls();
             var gpuNames = AppToolkit.GetGpuNames();
             HasNvidiaGpu = gpuNames.Any(p => p.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase));
             var mpvPath = SettingsToolkit.ReadLocalSetting(SettingNames.CustomLibmpvPath, string.Empty);
@@ -359,75 +351,6 @@ public sealed partial class PlayerViewModel
         ListeningSubtitle = ListeningPartTitle is null ? author
             : string.IsNullOrWhiteSpace(author) ? ListeningPartTitle : $"{author} · {ListeningPartTitle}";
         UpdateSystemMediaMetadata();
-    }
-
-    private void UpdateSystemMediaMetadata()
-    {
-        if (_smtc is null || _mediaMetadata is not { } e)
-        {
-            return;
-        }
-
-        var updater = _smtc.DisplayUpdater;
-        if (IsAudioOnly)
-        {
-            // 听视频时系统媒体浮层按「音乐」展示，标题、作者与封面仍然来自当前稿件。
-            updater.Type = MediaPlaybackType.Music;
-            updater.MusicProperties.Title = e.Title ?? string.Empty;
-            updater.MusicProperties.Artist = ListeningSubtitle ?? string.Empty;
-        }
-        else
-        {
-            updater.Type = MediaPlaybackType.Video;
-            updater.VideoProperties.Title = e.Title;
-            updater.VideoProperties.Subtitle = e.Subtitle;
-        }
-
-        if (e.Cover is RandomAccessStreamReference streamRef)
-        {
-            updater.Thumbnail = streamRef;
-        }
-        else if (e.Cover is Uri uri)
-        {
-            updater.Thumbnail = RandomAccessStreamReference.CreateFromUri(uri);
-        }
-        else
-        {
-            updater.Thumbnail = null;
-        }
-
-        updater.Update();
-    }
-
-    private void OnSmtcButtonPressed(SystemMediaTransportControls sender, SystemMediaTransportControlsButtonPressedEventArgs args)
-    {
-        var action = args.Button switch
-        {
-            SystemMediaTransportControlsButton.Play or SystemMediaTransportControlsButton.Pause => SmtcPlayerAction.PlayPause,
-            SystemMediaTransportControlsButton.Next => SmtcPlayerAction.Next,
-            SystemMediaTransportControlsButton.Previous => SmtcPlayerAction.Previous,
-            _ => SmtcPlayerAction.None,
-        };
-
-        // 入队到执行之间可能已经关闭、换集或替换播放器；入队前捕获会话，执行时复查。
-        var isCurrent = CapturePlaybackValidity();
-        queue.TryEnqueue(() => RunSmtcAction(action, isCurrent));
-    }
-
-    partial void ExecuteSmtcPlayerAction(SmtcPlayerAction action)
-    {
-        if (action is SmtcPlayerAction.PlayPause)
-        {
-            PlayPauseCommand.Execute(default);
-        }
-        else if (action == SmtcPlayerAction.Next && IsNextButtonEnabled)
-        {
-            PlayNextCommand.Execute(default);
-        }
-        else if (action == SmtcPlayerAction.Previous && IsPrevButtonEnabled)
-        {
-            PlayPreviousCommand.Execute(default);
-        }
     }
 
     private void OnClientCacheStateChanged(object? sender, MpvCacheStateEventArgs e)
@@ -858,6 +781,11 @@ public sealed partial class PlayerViewModel
             OnPropertyChanged(nameof(IsPlaybackLoading));
         }
 
+        if (e.PropertyName is nameof(Player.IsLoading) or nameof(Player.IsBuffering))
+        {
+            OnPropertyChanged(nameof(IsListeningBusy));
+        }
+
         if (e.PropertyName == nameof(Player.IsPlaybackInitialized))
         {
             UpdateTaskbarPlayback();
@@ -873,8 +801,16 @@ public sealed partial class PlayerViewModel
             RefreshPlaybackCommand.NotifyCanExecuteChanged();
         }
 
+        if (_listeningStartTimer is not null
+            && e.PropertyName is nameof(Player.Position) or nameof(Player.IsPlaying) or nameof(Player.IsBuffering)
+            && _listeningStart.HasProgress(Player.Position, Player.IsPlaying, Player.IsBuffering))
+        {
+            FinishListeningStart();
+        }
+
         if (e.PropertyName == nameof(Player.Position))
         {
+            UpdateListeningTimeline();
             if (!LiveCapabilities.SupportsTimeline)
             {
                 return;
@@ -962,6 +898,11 @@ public sealed partial class PlayerViewModel
                 return;
             }
 
+            if (IsAudioOnly)
+            {
+                OnListeningMediaChanged(this, EventArgs.Empty);
+            }
+
             UpdateTaskbarPlayback();
             DurationText = TimeSpan.FromSeconds(Player.Duration).ToString(@"hh\:mm\:ss");
             ChapterInitialized?.Invoke(this, EventArgs.Empty);
@@ -991,6 +932,7 @@ public sealed partial class PlayerViewModel
         }
         else if (e.PropertyName == nameof(Player.PlaybackRate) && Player.IsPlaybackInitialized)
         {
+            UpdateListeningTimeline(force: true);
             if (SettingsToolkit.ReadLocalSetting(SettingNames.IsPlayerSpeedShare, true))
             {
                 SettingsToolkit.WriteLocalSetting(SettingNames.PlayerSpeed, Player.PlaybackRate);
@@ -1094,13 +1036,7 @@ public sealed partial class PlayerViewModel
             HandleLongPauseStateChange();
             UpdateTaskbarPlayback();
 
-            _smtc?.PlaybackStatus = Player.PlaybackState switch
-            {
-                MpvPlayerState.Playing => MediaPlaybackStatus.Playing,
-                MpvPlayerState.Paused => MediaPlaybackStatus.Paused,
-                MpvPlayerState.Buffering or MpvPlayerState.Buffering => MediaPlaybackStatus.Changing,
-                _ => MediaPlaybackStatus.Stopped,
-            };
+            UpdateSystemPlaybackStatus();
         }
     }
 

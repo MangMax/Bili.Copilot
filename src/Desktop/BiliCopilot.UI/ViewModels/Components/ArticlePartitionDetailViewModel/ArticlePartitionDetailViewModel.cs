@@ -40,14 +40,6 @@ public sealed partial class ArticlePartitionDetailViewModel : ViewModelBase<Part
             return;
         }
 
-        if (Data.Children is not null)
-        {
-            var children = Data.Children.ToList();
-            var rcmdPartition = new Partition(Data.Data.Id, ResourceToolkit.GetLocalizedString(StringNames.RecommendArticle));
-            children.Insert(0, new PartitionViewModel(rcmdPartition));
-            Children = [.. children];
-        }
-
         if (_isRecommendPartition || _isHotPartition)
         {
             IsRecommend = true;
@@ -55,9 +47,11 @@ public sealed partial class ArticlePartitionDetailViewModel : ViewModelBase<Part
         }
         else
         {
+            var recommend = new Partition(Data.Data.Id, ResourceToolkit.GetLocalizedString(StringNames.RecommendArticle));
+            Children = [new PartitionViewModel(recommend), .. Data.Children ?? []];
             SortTypes = [.. Enum.GetValues<ArticleSortType>()];
             SelectedSortType = ArticleSortType.Default;
-            ChangeChildPartition(Children.First());
+            ChangeChildPartition(Children[0]);
         }
 
         Initialized?.Invoke(this, EventArgs.Empty);
@@ -66,7 +60,7 @@ public sealed partial class ArticlePartitionDetailViewModel : ViewModelBase<Part
     [RelayCommand]
     private void ChangeSortType(ArticleSortType sortType)
     {
-        if (IsRecommend)
+        if (IsRecommend || Children is not { } children)
         {
             return;
         }
@@ -82,7 +76,7 @@ public sealed partial class ArticlePartitionDetailViewModel : ViewModelBase<Part
             Articles.Clear();
             _displayedPartition = CurrentPartition;
             _childPartitionOffsetCache.Clear();
-            foreach (var partition in Children.Where(p => p.Data.Id != Data.Data.Id))
+            foreach (var partition in children.Where(p => p.Data.Id != Data.Data.Id))
             {
                 _stoppedPartitions.Remove(partition.Data.Id);
                 _noProgressPages.Remove(partition.Data.Id);
@@ -100,6 +94,11 @@ public sealed partial class ArticlePartitionDetailViewModel : ViewModelBase<Part
         {
             // 刷新必须以当前列表为准：清空集合的同时作废清空前发起的加载，
             // 否则旧分页结果会在清空后追加回来，刷新看起来“没有生效”。
+            if (CurrentPartition is not { } partition)
+            {
+                return;
+            }
+
             SupersedePendingLoad();
             CacheDisplayedArticles();
             if (IsRecommend)
@@ -109,14 +108,14 @@ public sealed partial class ArticlePartitionDetailViewModel : ViewModelBase<Part
             }
             else
             {
-                _childPartitionArticleCache.Remove(CurrentPartition.Data.Id);
-                _childPartitionOffsetCache.Remove(CurrentPartition.Data.Id);
+                _childPartitionArticleCache.Remove(partition.Data.Id);
+                _childPartitionOffsetCache.Remove(partition.Data.Id);
             }
 
-            _stoppedPartitions.Remove(CurrentPartition.Data.Id);
-            _noProgressPages.Remove(CurrentPartition.Data.Id);
+            _stoppedPartitions.Remove(partition.Data.Id);
+            _noProgressPages.Remove(partition.Data.Id);
             Articles.Clear();
-            _displayedPartition = CurrentPartition;
+            _displayedPartition = partition;
             await LoadArticlesAsync();
         });
     }
@@ -153,7 +152,7 @@ public sealed partial class ArticlePartitionDetailViewModel : ViewModelBase<Part
                     Articles.Add(item);
                 }
             }
-            else if (_childPartitionArticleCache.TryGetValue(CurrentPartition.Data.Id, out var cache))
+            else if (_childPartitionArticleCache.TryGetValue(partition.Data.Id, out var cache))
             {
                 foreach (var item in cache)
                 {
@@ -192,9 +191,9 @@ public sealed partial class ArticlePartitionDetailViewModel : ViewModelBase<Part
     [RelayCommand]
     private async Task LoadArticlesAsync()
     {
-        if (IsArticleLoading || CurrentPartition is null
-            || _displayedPartition?.Data.Id != CurrentPartition.Data.Id
-            || _stoppedPartitions.Contains(CurrentPartition.Data.Id))
+        if (IsArticleLoading || CurrentPartition?.Data is not { } partition
+            || _displayedPartition?.Data.Id != partition.Id
+            || _stoppedPartitions.Contains(partition.Id))
         {
             return;
         }
@@ -203,19 +202,19 @@ public sealed partial class ArticlePartitionDetailViewModel : ViewModelBase<Part
         var generation = _listGeneration;
         if (_isRecommendPartition)
         {
-            await LoadRecommendPartitionArticlesAsync(generation);
+            await LoadRecommendPartitionArticlesAsync(partition.Id, generation);
         }
         else if (_isHotPartition)
         {
-            await LoadHotPartitionArticlesAsync(generation);
+            await LoadHotPartitionArticlesAsync(partition.Id, generation);
         }
         else if (IsRecommend)
         {
-            await LoadRecommendArticlesAsync(generation);
+            await LoadRecommendArticlesAsync(partition, generation);
         }
         else
         {
-            await LoadChildPartitionArticlesAsync(generation);
+            await LoadChildPartitionArticlesAsync(partition, generation);
         }
 
         // 加载期间列表已被刷新、切换分区或切换排序作废时，这一批结果不能
@@ -242,17 +241,17 @@ public sealed partial class ArticlePartitionDetailViewModel : ViewModelBase<Part
         IsArticleLoading = false;
     }
 
-    private async Task LoadRecommendArticlesAsync(int generation)
+    private async Task LoadRecommendArticlesAsync(Partition partition, int generation)
     {
         try
         {
-            var (articles, offset) = await _service.GetPartitionArticlesAsync(CurrentPartition.Data, ArticleSortType.Default, _recommendOffset);
+            var (articles, offset) = await _service.GetPartitionArticlesAsync(partition, ArticleSortType.Default, _recommendOffset);
             if (generation != _listGeneration)
             {
                 return;
             }
 
-            ApplyPage(articles, _recommendOffset, offset);
+            ApplyPage(partition.Id, articles, _recommendOffset, offset);
             _recommendOffset = offset;
         }
         catch (Exception ex)
@@ -262,30 +261,25 @@ public sealed partial class ArticlePartitionDetailViewModel : ViewModelBase<Part
                 return;
             }
 
-            _stoppedPartitions.Add(CurrentPartition.Data.Id);
+            _stoppedPartitions.Add(partition.Id);
             _logger.LogError(ex, $"尝试加载 {Data.Data.Name} 分区推荐文章列表时出错.");
         }
     }
 
-    private async Task LoadChildPartitionArticlesAsync(int generation)
+    private async Task LoadChildPartitionArticlesAsync(Partition partition, int generation)
     {
         try
         {
-            var partitionId = CurrentPartition.Data.Id;
-            var pn = 0;
-            if (_childPartitionOffsetCache.TryGetValue(partitionId, out var offsetCache))
-            {
-                pn = offsetCache;
-            }
+            var pn = _childPartitionOffsetCache.GetValueOrDefault(partition.Id);
 
-            var (articles, nextPn) = await _service.GetPartitionArticlesAsync(CurrentPartition.Data, SelectedSortType, pn);
+            var (articles, nextPn) = await _service.GetPartitionArticlesAsync(partition, SelectedSortType, pn);
             if (generation != _listGeneration)
             {
                 return;
             }
 
-            ApplyPage(articles, pn, nextPn);
-            _childPartitionOffsetCache[partitionId] = nextPn;
+            ApplyPage(partition.Id, articles, pn, nextPn);
+            _childPartitionOffsetCache[partition.Id] = nextPn;
         }
         catch (Exception ex)
         {
@@ -294,12 +288,12 @@ public sealed partial class ArticlePartitionDetailViewModel : ViewModelBase<Part
                 return;
             }
 
-            _stoppedPartitions.Add(CurrentPartition.Data.Id);
-            _logger.LogError(ex, $"尝试加载 {Data.Data.Name}/{CurrentPartition.Data.Name} 分区文章时出错.");
+            _stoppedPartitions.Add(partition.Id);
+            _logger.LogError(ex, $"尝试加载 {Data.Data.Name}/{partition.Name} 分区文章时出错.");
         }
     }
 
-    private async Task LoadHotPartitionArticlesAsync(int generation)
+    private async Task LoadHotPartitionArticlesAsync(string partitionId, int generation)
     {
         try
         {
@@ -327,17 +321,17 @@ public sealed partial class ArticlePartitionDetailViewModel : ViewModelBase<Part
                 return;
             }
 
-            _stoppedPartitions.Add(CurrentPartition.Data.Id);
+            _stoppedPartitions.Add(partitionId);
             _logger.LogError(ex, "尝试加载热门专栏分区时出错.");
         }
 
         if (generation == _listGeneration)
         {
-            _stoppedPartitions.Add(CurrentPartition.Data.Id);
+            _stoppedPartitions.Add(partitionId);
         }
     }
 
-    private async Task LoadRecommendPartitionArticlesAsync(int generation)
+    private async Task LoadRecommendPartitionArticlesAsync(string partitionId, int generation)
     {
         try
         {
@@ -347,7 +341,7 @@ public sealed partial class ArticlePartitionDetailViewModel : ViewModelBase<Part
                 return;
             }
 
-            ApplyPage(articles, _recommendOffset, offset);
+            ApplyPage(partitionId, articles, _recommendOffset, offset);
             _recommendOffset = offset;
         }
         catch (Exception ex)
@@ -357,14 +351,13 @@ public sealed partial class ArticlePartitionDetailViewModel : ViewModelBase<Part
                 return;
             }
 
-            _stoppedPartitions.Add(CurrentPartition.Data.Id);
+            _stoppedPartitions.Add(partitionId);
             _logger.LogError(ex, "尝试加载推荐文章时出错.");
         }
     }
 
-    private void ApplyPage(IReadOnlyList<ArticleInformation> articles, int previousPage, int nextPage)
+    private void ApplyPage(string partitionId, IReadOnlyList<ArticleInformation> articles, int previousPage, int nextPage)
     {
-        var partitionId = CurrentPartition.Data.Id;
         var previousCount = Articles.Count;
         TryAddArticles(articles);
         var noProgress = Articles.Count == previousCount

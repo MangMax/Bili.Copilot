@@ -66,7 +66,7 @@ public sealed partial class PopularPageViewModel
     // 切换或刷新后，旧请求和旧调度回调不再拥有当前列表。
     private long _sectionVersion;
     // 排队切换尚未执行时，Videos 仍属于之前显示的栏目。
-    private IPopularSectionItemViewModel _displayedSection;
+    private IPopularSectionItemViewModel? _displayedSection;
 
     /// <summary>
     /// 列表状态的代次，切换分区、刷新或撤销都会递增.
@@ -119,7 +119,7 @@ public sealed partial class PopularPageViewModel
     public partial bool CanUndoRefresh { get; set; }
 
     [ObservableProperty]
-    public partial IPopularSectionItemViewModel SelectedSection { get; set; }
+    public partial IPopularSectionItemViewModel? SelectedSection { get; set; }
 
     /// <summary>
     /// 区块加载完成.

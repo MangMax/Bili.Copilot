@@ -300,7 +300,7 @@ public sealed partial class PlayerOverlay : PlayerControlBase
         FullScreenCloseButton.Visibility = ToVisibility(_presentation.IsFullScreen);
         ShowsIdleMiniProgress = _presentation.UsesWindowedChrome && !ViewModel.IsAudioOnly;
         HeaderTopMostButton.Visibility = ToVisibility(_presentation.UsesWindowedChrome);
-        HeaderGradient.Visibility = _presentation.UsesDefaultLayout ? Visibility.Collapsed : Visibility.Visible;
+        HeaderGradient.Visibility = ToVisibility(!_presentation.UsesDefaultLayout && !ViewModel.IsAudioOnly);
         UpdateHeaderVisibility();
         UpdateFloatingPanelState();
         UpdateVideoViewport();
@@ -378,9 +378,11 @@ public sealed partial class PlayerOverlay : PlayerControlBase
 
     private void UpdateHeaderVisibility()
     {
-        HeaderBar.Height = _presentation.UsesDefaultLayout ? 48 : 44;
+        HeaderBar.Height = _presentation.UsesDefaultLayout || ViewModel.IsAudioOnly ? 48 : 44;
         HeaderOverlay.Height = _presentation.UsesDefaultLayout ? HeaderBar.Height : 60;
-        HeaderOverlay.Visibility = _presentation.UsesDefaultLayout || (ViewModel.IsAudioOnly && !_listeningFullScreen) || ViewModel.IsControlsVisible ? Visibility.Visible : Visibility.Collapsed;
+        HeaderOverlay.Visibility = ToVisibility(ViewModel.IsAudioOnly
+            ? _presentation.IsCompact
+            : _presentation.UsesDefaultLayout || ViewModel.IsControlsVisible);
     }
 
     private void OnDetailsDanmakuTextChanged(object sender, TextChangedEventArgs e)

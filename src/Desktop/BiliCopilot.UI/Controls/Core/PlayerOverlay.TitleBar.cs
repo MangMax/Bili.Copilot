@@ -28,14 +28,14 @@ public sealed partial class PlayerOverlay
         _titleInput = InputNonClientPointerSource.GetForWindowId(_titleWindow.Id);
         _titleWindow.Changed += OnTitleWindowChanged;
         _titleRoot.Changed += OnTitleRootChanged;
-        HeaderBar.LayoutUpdated += OnTitleLayoutUpdated;
+        RootGrid.LayoutUpdated += OnTitleLayoutUpdated;
         ExtraPanelContent.SizeChanged += OnExtraPanelContentSizeChanged;
         UpdateTitleBarLayout();
     }
 
     private void DetachTitleBar()
     {
-        HeaderBar.LayoutUpdated -= OnTitleLayoutUpdated;
+        RootGrid.LayoutUpdated -= OnTitleLayoutUpdated;
         ExtraPanelContent.SizeChanged -= OnExtraPanelContentSizeChanged;
         if (_titleRoot is not null)
         {
@@ -129,7 +129,21 @@ public sealed partial class PlayerOverlay
 
         var regions = _nextTitleRegions;
         regions.Clear();
-        if (_presentation.UsesDefaultLayout)
+        if (ViewModel.IsAudioOnly && !_presentation.IsCompact && AudioSurface is { IsLoaded: true } surface)
+        {
+            surface.SetCaptionInsets(_titleLayout.Left, Math.Max(0, _titleRoot.Size.Width - _titleLayout.Right));
+            if (surface.ShowsHeader)
+            {
+                AddElement(surface.NavigationRegion);
+                AddElement(surface.ModeRegion);
+                AddElement(surface.ToolsRegion);
+            }
+            else if (_presentation.IsFullScreen)
+            {
+                AddRegion(_titleLayout.Left, 0, _titleLayout.Right - _titleLayout.Left, _titleLayout.Height);
+            }
+        }
+        else if (_presentation.UsesDefaultLayout)
         {
             AddElement(HeaderNavigation);
             AddElement(HeaderActions);

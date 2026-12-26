@@ -38,10 +38,10 @@ public sealed partial class ArticlePartitionDetailViewModel
     private int _listGeneration;
 
     [ObservableProperty]
-    public partial List<ArticleSortType> SortTypes { get; set; }
+    public partial List<ArticleSortType> SortTypes { get; set; } = [];
 
     [ObservableProperty]
-    public partial List<PartitionViewModel> Children { get; set; }
+    public partial List<PartitionViewModel>? Children { get; set; }
 
     [ObservableProperty]
     public partial ArticleSortType SelectedSortType { get; set; }
@@ -53,7 +53,7 @@ public sealed partial class ArticlePartitionDetailViewModel
     public partial bool IsArticleLoading { get; set; }
 
     [ObservableProperty]
-    public partial PartitionViewModel CurrentPartition { get; set; }
+    public partial PartitionViewModel? CurrentPartition { get; set; }
 
     /// <summary>
     /// 初始化完成.

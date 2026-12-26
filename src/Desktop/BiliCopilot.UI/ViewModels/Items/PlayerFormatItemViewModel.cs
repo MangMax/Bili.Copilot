@@ -21,7 +21,7 @@ public sealed partial class PlayerFormatItemViewModel : ViewModelBase<PlayerForm
     public PlayerFormatItemViewModel(PlayerFormatInformation data)
         : base(data)
     {
-        var userIsVip = this.Get<AccountViewModel>().MyProfile.IsVip ?? false;
+        var userIsVip = this.Get<AccountViewModel>().MyProfile?.IsVip == true;
         IsEnabled = !data.NeedVip || (data.NeedVip && userIsVip);
     }
 }

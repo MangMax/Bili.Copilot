@@ -21,9 +21,11 @@ public class PlayerLateCallbackTests : IDisposable
         var vm = new PlayerViewModel();
         var isCurrent = vm.CapturePlaybackValidity();
 
-        vm.RunSmtcAction(SmtcPlayerAction.PlayPause, isCurrent);
+        vm.RunSmtcAction(SmtcPlayerAction.Play, isCurrent);
 
-        Assert.Equal([SmtcPlayerAction.PlayPause], vm.SmtcActions);
+        vm.RunSmtcAction(SmtcPlayerAction.Pause, isCurrent);
+
+        Assert.Equal([SmtcPlayerAction.Play, SmtcPlayerAction.Pause], vm.SmtcActions);
     }
 
     [Theory]
@@ -37,7 +39,8 @@ public class PlayerLateCallbackTests : IDisposable
         var isCurrent = vm.CapturePlaybackValidity();
         Invalidate(vm, boundary);
 
-        vm.RunSmtcAction(SmtcPlayerAction.PlayPause, isCurrent);
+        vm.RunSmtcAction(SmtcPlayerAction.Play, isCurrent);
+        vm.RunSmtcAction(SmtcPlayerAction.Pause, isCurrent);
         vm.RunSmtcAction(SmtcPlayerAction.Next, isCurrent);
         vm.RunSmtcAction(SmtcPlayerAction.Previous, isCurrent);
 

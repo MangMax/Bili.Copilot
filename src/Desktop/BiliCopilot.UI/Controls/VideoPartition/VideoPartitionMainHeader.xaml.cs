@@ -95,18 +95,11 @@ public sealed partial class VideoPartitionMainHeader : VideoPartitionDetailContr
 
     private void InitializeChildPartitions()
     {
-        var items = new List<SelectorBarItem>();
-        if (ViewModel.Children is not null)
+        var items = ViewModel.Children.ConvertAll(item => new SelectorBarItem
         {
-            foreach (var item in ViewModel.Children)
-            {
-                items.Add(new SelectorBarItem()
-                {
-                    Text = item.Title ?? default,
-                    Tag = item,
-                });
-            }
-        }
+            Text = item.Title,
+            Tag = item,
+        });
 
         var selected = ViewModel.IsRecommend
             ? items.FirstOrDefault()
