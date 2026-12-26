@@ -36,6 +36,13 @@ internal sealed class MpvAudioResumeRecovery
     public bool AllowCorrection { get { lock (_sync) return _allowCorrection; } set { lock (_sync) _allowCorrection = value; } }
     public bool IsDeferredForSource { get { lock (_sync) return _current?.DeferredForSource == true; } }
 
+    // A pause or seek can start several state reads. Only the latest may update the UI,
+    // even if an earlier read finishes later or has already been posted to the dispatcher.
+    public long BeginStateRead()
+    {
+        lock (_sync) return ++_presentationVersion;
+    }
+
     public bool OutputReconfigured(bool paused)
     {
         lock (_sync)
@@ -51,6 +58,7 @@ internal sealed class MpvAudioResumeRecovery
         lock (_sync)
         {
             CancelCore();
+            _presentationVersion++;
             _mediaStarted = false;
             _needsRecovery = false;
             _allowCorrection = true;

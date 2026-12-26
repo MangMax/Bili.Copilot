@@ -15,6 +15,7 @@ public sealed class SettingsNavigationPolicyTests
         "SettingsGroupExperience",
         "SettingsGroupContentRecommend",
         "SettingsGroupSystemServices",
+        "SettingsCategoryListeningDescription",
         "SettingsCategoryPlayback",
         "SettingsCategoryPlaybackDescription",
         "SettingsCategoryAppearanceNavigation",
@@ -73,6 +74,7 @@ public sealed class SettingsNavigationPolicyTests
     [InlineData("", SettingsSection.Root)]
     [InlineData("settings-update", SettingsSection.Update)]
     [InlineData("Update", SettingsSection.Update)]
+    [InlineData("Listening", SettingsSection.Listening)]
     [InlineData("Playback", SettingsSection.Playback)]
     [InlineData("AppearanceAndNavigation", SettingsSection.AppearanceAndNavigation)]
     [InlineData("StorageAndDownload", SettingsSection.StorageAndDownload)]

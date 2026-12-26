@@ -79,7 +79,7 @@ public sealed partial class LivePartitionDetailViewModel : ViewModelBase<Partiti
     [RelayCommand]
     private async Task RefreshAsync()
     {
-        if (HasNoChildPartitions)
+        if (CurrentTag is not { } current)
         {
             // 没有可用的子分区（首次加载失败，或该分区没有标签）：重试分区列表，
             // 而不是在空标签上分页。
@@ -88,8 +88,8 @@ public sealed partial class LivePartitionDetailViewModel : ViewModelBase<Partiti
             return;
         }
 
-        _childPartitionRoomCache.Remove(CurrentTag);
-        _childPartitionOffsetCache.Remove(CurrentTag);
+        _childPartitionRoomCache.Remove(current);
+        _childPartitionOffsetCache.Remove(current);
         this.Get<DispatcherQueue>().TryEnqueue(DispatcherQueuePriority.Low, async () =>
         {
             ClearRooms();
@@ -106,16 +106,21 @@ public sealed partial class LivePartitionDetailViewModel : ViewModelBase<Partiti
         }
 
         _preventLoadMore = false;
-        if (Rooms.Count > 0)
+        if (Rooms.Count > 0 && CurrentTag is { } previous)
         {
-            _childPartitionRoomCache[CurrentTag] = Rooms.ToList();
+            _childPartitionRoomCache[previous] = [.. Rooms];
         }
 
         CurrentTag = tag;
         this.Get<DispatcherQueue>().TryEnqueue(DispatcherQueuePriority.Low, async () =>
         {
+            if (!Equals(tag, CurrentTag))
+            {
+                return;
+            }
+
             Rooms.Clear();
-            if (_childPartitionRoomCache.TryGetValue(CurrentTag, out var cache))
+            if (_childPartitionRoomCache.TryGetValue(tag, out var cache))
             {
                 foreach (var item in cache)
                 {

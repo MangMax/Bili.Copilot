@@ -97,7 +97,7 @@ public sealed partial class MpvPlayer : ObservableObject, IAsyncDisposable
 
         if (alsoPlay)
         {
-            CheckStateProperties();
+            PostCounted(_ => CheckStateProperties());
             try
             {
                 if (!TryStartPlayerOperation(() =>
@@ -150,19 +150,13 @@ public sealed partial class MpvPlayer : ObservableObject, IAsyncDisposable
             return;
         }
 
-        var audioPresentation = Client.AudioResumePresentationVersion;
+        var version = Client.BeginStateRead();
         if (!TryStartPlayerOperation(Client.GetPlayerStateAsync, out var stateWork)) return;
         var state = await stateWork.ConfigureAwait(false);
         if (_isDisposed) return;
         if (state.IsSuccess)
         {
-            var recoveringAudio = Client.IsPausedAudioOutputRecoveryResuming;
-            PostCounted(_ =>
-            {
-                if (audioPresentation != Client.AudioResumePresentationVersion) return;
-                _isAudioRecoveryResuming = recoveringAudio;
-                PlaybackState = state.Value;
-            });
+            PostPlaybackState(state.Value, version);
         }
 
         if (!refreshObservedProperties) return;

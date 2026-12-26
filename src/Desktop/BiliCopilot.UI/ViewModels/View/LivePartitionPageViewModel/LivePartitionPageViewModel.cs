@@ -149,15 +149,15 @@ public sealed partial class LivePartitionPageViewModel : LayoutPageViewModelBase
     }
 
     [RelayCommand]
-    private void SelectSubSection(PartitionViewModel vm)
+    private void SelectSubSection(PartitionViewModel? vm)
     {
-        if (vm is null || vm.Equals(SelectedSubSection))
+        if (vm is null || Equals(vm, SelectedSubSection) || SelectedMainSection is not { } main)
         {
             return;
         }
 
         SelectedSubSection = vm;
-        _partitionSelectedCache[SelectedMainSection.Data.Id] = vm.Data.Id;
+        _partitionSelectedCache[main.Data.Id] = vm.Data.Id;
         if (_partitionCache.TryGetValue(vm, out var detail))
         {
             SelectedDetail = detail;

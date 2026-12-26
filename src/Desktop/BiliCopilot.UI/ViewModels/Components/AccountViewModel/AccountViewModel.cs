@@ -9,6 +9,7 @@ using BiliCopilot.UI.ViewModels.Core;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Richasy.BiliKernel.Bili.User;
+using Richasy.WinUIKernel.Share;
 using Richasy.WinUIKernel.Share.ViewModels;
 
 namespace BiliCopilot.UI.ViewModels.Components;
@@ -178,7 +179,7 @@ public sealed partial class AccountViewModel : ViewModelBase
             PrimaryButtonText = primaryButtonText,
             CloseButtonText = closeButtonText,
             DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = this.Get<AppViewModel>().ActivatedWindow.Content.XamlRoot,
+            XamlRoot = this.Get<IXamlRootProvider>().XamlRoot,
         };
 
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
@@ -242,11 +243,21 @@ public sealed partial class AccountViewModel : ViewModelBase
 
     [RelayCommand]
     private void ShowFans()
-        => _navService.NavigateToOver(typeof(FansPage), MyProfile.User.Id);
+    {
+        if (MyProfile is { } profile)
+        {
+            _navService.NavigateToOver(typeof(FansPage), profile.User.Id);
+        }
+    }
 
     [RelayCommand]
     private void ShowFollows()
-        => _navService.NavigateToOver(typeof(FollowsPage), MyProfile.User.Id);
+    {
+        if (MyProfile is { } profile)
+        {
+            _navService.NavigateToOver(typeof(FollowsPage), profile.User.Id);
+        }
+    }
 
     [RelayCommand]
     private void ShowViewLater()

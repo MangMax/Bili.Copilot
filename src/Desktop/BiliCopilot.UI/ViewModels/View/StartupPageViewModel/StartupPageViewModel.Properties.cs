@@ -17,7 +17,7 @@ public sealed partial class StartupPageViewModel
     private CancellationTokenSource? _cancellationTokenSource;
 
     [ObservableProperty]
-    public partial string Version { get; set; }
+    public partial string Version { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial string? ErrorTip { get; set; }

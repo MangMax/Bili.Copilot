@@ -35,7 +35,7 @@ public sealed partial class FollowsPageViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ListTitle))]
-    public partial UserGroup SelectedGroup { get; set; }
+    public partial UserGroup? SelectedGroup { get; set; }
 
     [ObservableProperty]
     public partial string SearchText { get; set; } = string.Empty;

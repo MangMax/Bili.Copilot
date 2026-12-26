@@ -19,7 +19,7 @@ public sealed partial class AccountViewModel
     private readonly ILogger<AccountViewModel> _logger;
 
     [ObservableProperty]
-    public partial UserDetailProfile MyProfile { get; set; }
+    public partial UserDetailProfile? MyProfile { get; set; }
 
     [ObservableProperty]
     public partial bool IsInitializing { get; set; }
@@ -34,7 +34,7 @@ public sealed partial class AccountViewModel
     public partial int FansCount { get; set; }
 
     [ObservableProperty]
-    public partial string Introduce { get; set; }
+    public partial string Introduce { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial bool IsFlyoutOpened { get; set; }

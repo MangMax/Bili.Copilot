@@ -15,7 +15,7 @@ namespace BiliCopilot.UI.ViewModels.View;
 /// </summary>
 public sealed partial class PopularPageViewModel
 {
-    private async Task RefreshRecommendVideosAsync()
+    private async Task RefreshRecommendVideosAsync(IPopularSectionItemViewModel section)
     {
         // 推荐刷新在头部按钮旁表达进度，不再触发整页 LoadingWidget，因此单独占用一个重入标记。
         if (IsVideoLoading || IsRecommendRefreshing)
@@ -62,7 +62,7 @@ public sealed partial class PopularPageViewModel
         var target = ResolveRefreshTargetCount();
         var applied = 0;
         var listReset = false;
-        var isRecommend = SelectedSection is PopularSectionItemViewModel { Type: PopularSectionType.Recommend };
+        var isRecommend = section is PopularSectionItemViewModel { Type: PopularSectionType.Recommend };
         try
         {
 
@@ -123,7 +123,7 @@ public sealed partial class PopularPageViewModel
 
             if (generation != _refreshGeneration) return;
             _recommendOffset = nextOffset;
-            _videoCache.Remove(SelectedSection);
+            _videoCache.Remove(section);
         }
         catch (Exception ex)
         {
@@ -468,14 +468,14 @@ public sealed partial class PopularPageViewModel
 
     private void OnRecommendationFeedbackAccepted(VideoItemViewModel submitted, RecommendationFeedbackReason reason)
     {
-        if (!Videos.Contains(submitted)) return;
+        if (!Videos.Contains(submitted) || SelectedSection is not { } section) return;
         var publisherId = reason.Mid ?? submitted.Data.RecommendationFeedback?.PublisherId;
         var affected = Videos.Where(item => reason.Operation == RecommendationFeedbackOperation.AvoidPublisher
             ? item.Data.Publisher?.User?.Id == publisherId?.ToString()
             : item.Data.Identifier.Id == submitted.Data.Identifier.Id).ToList();
         foreach (var item in affected) Videos.Remove(item);
         InvalidateUndoSnapshot();
-        _videoCache.Remove(SelectedSection);
+        _videoCache.Remove(section);
     }
 
 }

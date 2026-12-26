@@ -24,10 +24,10 @@ public sealed partial class MomentPageViewModel
     public partial bool HasNewMoments { get; set; }
 
     [ObservableProperty]
-    public partial List<IMomentSectionDetailViewModel> Sections { get; set; }
+    public partial List<IMomentSectionDetailViewModel> Sections { get; set; } = [];
 
     [ObservableProperty]
-    public partial IMomentSectionDetailViewModel SelectedSection { get; set; }
+    public partial IMomentSectionDetailViewModel? SelectedSection { get; set; }
 
     [ObservableProperty]
     public partial bool IsCommentsOpened { get; set; }

@@ -20,7 +20,7 @@ public sealed partial class ChatMessageSectionDetailViewModel
     private int _requestedMessageCount = InitialMessageCount;
 
     [ObservableProperty]
-    public partial string LastMessage { get; set; }
+    public partial string? LastMessage { get; set; }
 
     [ObservableProperty]
     public partial string LastMessageTime { get; set; }
@@ -44,7 +44,7 @@ public sealed partial class ChatMessageSectionDetailViewModel
     public partial bool IsSending { get; set; }
 
     [ObservableProperty]
-    public partial string InputText { get; set; }
+    public partial string InputText { get; set; } = string.Empty;
 
     /// <summary>
     /// 消息列表.

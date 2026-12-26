@@ -145,7 +145,12 @@ public sealed partial class PgcConnectorViewModel
     [RelayCommand]
     private void ShareEpisodeUrl()
     {
-        var handle = this.Get<AppViewModel>().ActivatedWindow.GetWindowHandle();
+        if (this.Get<AppViewModel>().ActivatedWindow is not { } window)
+        {
+            return;
+        }
+
+        var handle = window.GetWindowHandle();
         var transferManager = DataTransferManagerInterop.GetForWindow(handle);
         transferManager.DataRequested += OnTransferDataRequested;
         DataTransferManagerInterop.ShowShareUIForWindow(handle);

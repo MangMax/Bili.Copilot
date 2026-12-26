@@ -38,11 +38,10 @@ public sealed partial class VideoPartitionDetailViewModel
     /// </summary>
     private RecommendRefreshSnapshot<VideoItemViewModel>? _recommendRefreshSnapshot;
 
-    [ObservableProperty]
-    public partial List<PartitionVideoSortType> SortTypes { get; set; }
+    public List<PartitionVideoSortType> SortTypes { get; } = [.. Enum.GetValues<PartitionVideoSortType>()];
 
     [ObservableProperty]
-    public partial List<PartitionViewModel> Children { get; set; }
+    public partial List<PartitionViewModel> Children { get; set; } = [];
 
     [ObservableProperty]
     public partial PartitionVideoSortType SelectedSortType { get; set; }
@@ -74,7 +73,7 @@ public sealed partial class VideoPartitionDetailViewModel
     public partial bool CanUndoRefresh { get; set; }
 
     [ObservableProperty]
-    public partial PartitionViewModel CurrentPartition { get; set; }
+    public partial PartitionViewModel? CurrentPartition { get; set; }
 
     /// <summary>
     /// 初始化完成.

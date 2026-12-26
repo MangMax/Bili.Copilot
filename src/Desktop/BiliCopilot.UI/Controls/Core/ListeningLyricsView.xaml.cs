@@ -5,7 +5,6 @@ using BiliCopilot.UI.Toolkits;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Animation;
 using System.Globalization;
 using System.Numerics;
 using Windows.System;
@@ -14,7 +13,8 @@ namespace BiliCopilot.UI.Controls.Core;
 
 public sealed partial class ListeningLyricsView : UserControl
 {
-    private readonly DispatcherTimer _followTimer = new() { Interval = TimeSpan.FromSeconds(6) };
+    private static ListeningPreferences Pref => ListeningPreferences.Current;
+    private readonly DispatcherTimer _followTimer = new();
     private readonly Vector3Transition _scale = new() { Duration = TimeSpan.FromMilliseconds(390) };
     private readonly ScalarTransition _fade = new() { Duration = TimeSpan.FromMilliseconds(300) };
     private readonly Dictionary<int, Button> _rows = [];
@@ -25,6 +25,12 @@ public sealed partial class ListeningLyricsView : UserControl
     private int _wordCount;
     private double _seconds;
     private double _rowHeight = 56;
+    private double _fontSize = 24;
+    private long _travelStarted;
+    private double _travelMs;
+    private double _travelFrom;
+    private int _travelAnchor;
+    private bool _multiline;
     private bool _browsing;
     private bool _dragging;
 
@@ -36,6 +42,32 @@ public sealed partial class ListeningLyricsView : UserControl
     }
 
     public event Action<double>? SeekRequested;
+
+    internal void ApplyPreferences()
+    {
+        if (_browsing)
+        {
+            PauseFollowing();
+        }
+
+        AutomationProperties.SetName(Roll, ResourceToolkit.GetLocalizedString(
+            Pref.TapSeek ? StringNames.ListeningLyricsBrowse : StringNames.ListeningLyricsTab));
+        RefreshLayout();
+    }
+
+    internal bool IsMini
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                StopBrowsing();
+                RefreshLayout();
+            }
+        }
+    }
 
     public bool IsStage
     {
@@ -76,15 +108,24 @@ public sealed partial class ListeningLyricsView : UserControl
         }
 
         StopBrowsing();
+        MoveWordsTo(StageLine);
+        _wordCount = 0;
         _lines = lines;
+        _multiline = lines.Any(line => line.Text.Contains('\n'));
         _index = ListeningLyrics.FindIndex(lines, _seconds, out _next);
         Rows.ItemsSource = lines.Select(line => line.Text).ToArray();
         RefreshLayout();
     }
 
-    public void UpdatePosition(double seconds, bool playing)
+    public void UpdatePosition(double seconds, bool playing, double playbackRate)
     {
         if (!double.IsFinite(seconds))
+        {
+            return;
+        }
+
+        // A new mpv sample can lag behind the interpolated clock by a few frames.
+        if (playing && seconds < _seconds && _seconds - seconds < 0.2)
         {
             return;
         }
@@ -107,12 +148,21 @@ public sealed partial class ListeningLyricsView : UserControl
             }
             else
             {
-                Emphasize(previous, animate);
-                Emphasize(_index, animate);
-                CenterCurrent(animate);
+                var boundary = _index >= 0 ? _lines[_index].End
+                    : _next < _lines.Count ? _lines[_next].Start : seconds;
+                var travel = animate ? ListeningPresentation.LineTravelMs(boundary - seconds, playbackRate, Pref.Travel) : 0;
+                if (travel > 0)
+                {
+                    _scale.Duration = TimeSpan.FromMilliseconds(travel * 0.78);
+                    _fade.Duration = TimeSpan.FromMilliseconds(travel * 0.58);
+                }
+
+                Emphasize(previous, travel > 0);
+                Emphasize(_index, travel > 0);
+                CenterCurrent(animate: false, travelMs: travel);
             }
         }
-        else if (IsStage)
+        else if (_wordCount > 0)
         {
             UpdateWords();
         }
@@ -123,6 +173,7 @@ public sealed partial class ListeningLyricsView : UserControl
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         StopBrowsing();
+        ResetMotion();
         VerseEntrance.Stop();
     }
 
@@ -136,6 +187,7 @@ public sealed partial class ListeningLyricsView : UserControl
         }
 
         VerseEntrance.Stop();
+        ResetMotion();
         if (IsStage)
         {
             SetVerse(animate: false);
@@ -143,7 +195,13 @@ public sealed partial class ListeningLyricsView : UserControl
         }
 
         // 使用等高行和首尾留白，首句和末句也可以居中，不必实现整份歌词的可视树。
-        _rowHeight = Math.Round(Math.Clamp(Math.Min(ActualHeight / 7, ActualWidth * 0.155), 42, 70));
+        var multiline = _multiline && Pref.Secondary;
+        var basis = ListeningPresentation.LyricRowHeight(ActualWidth, ActualHeight, multiline);
+        _fontSize = IsMini ? Pref.MiniFont : Math.Clamp(basis * (multiline ? 0.36 : 0.48), 20, 44) * Pref.FontScale / 100;
+        _rowHeight = IsMini ? Math.Round(Math.Clamp(ActualHeight / 3, 32, 48))
+            : Math.Round(Math.Max(_fontSize * 1.35, basis * Pref.LineSpacing / 100));
+        MoveWordsTo(StageLine);
+        _wordCount = 0;
         var padding = Math.Max(0, (ActualHeight - _rowHeight) / 2);
         Rows.Margin = new Thickness(0, padding, 0, padding);
         foreach (var (index, button) in _rows)
@@ -161,16 +219,27 @@ public sealed partial class ListeningLyricsView : UserControl
         var line = _lines[args.Index];
         _rows[args.Index] = button;
         button.Tag = args.Index;
-        ((TextBlock)((Viewbox)button.Content).Child).Text = line.Text;
-        SetSeekHint(button, line);
+        var content = (Grid)((Viewbox)button.Content).Child;
+        var label = (TextBlock)content.Children[0];
+        var secondary = (TextBlock)content.Children[1];
+        var split = line.Text.IndexOf('\n');
+        label.Text = split < 0 ? line.Text : line.Text[..split];
+        secondary.Text = split < 0 ? string.Empty : line.Text[(split + 1)..];
         LayoutLine(args.Index, button);
         button.Opacity = EdgeOpacity(args.Index);
     }
 
     private void OnLineClearing(ItemsRepeater sender, ItemsRepeaterElementClearingEventArgs args)
     {
-        if (args.Element is Button { Tag: int index })
+        if (args.Element is Button { Tag: int index, Content: Viewbox box } button)
         {
+            if (ReferenceEquals(WordPanel.Parent, box.Child))
+            {
+                MoveWordsTo(StageLine);
+                _wordCount = 0;
+            }
+
+            button.Translation = Vector3.Zero;
             _rows.Remove(index);
         }
     }
@@ -178,13 +247,18 @@ public sealed partial class ListeningLyricsView : UserControl
     private void LayoutLine(int index, Button button)
     {
         var box = (Viewbox)button.Content;
-        var label = (TextBlock)box.Child;
-        var compact = ActualHeight < 280 || ActualWidth < 300;
+        var content = (Grid)box.Child;
+        var label = (TextBlock)content.Children[0];
+        var secondary = (TextBlock)content.Children[1];
+        var compact = IsMini || Pref.Alignment == 2 || (Pref.Alignment == 0 && (ActualHeight < 280 || ActualWidth < 300));
+        secondary.Visibility = Pref.Secondary && secondary.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SetSeekHint(button, _lines[index]);
         button.Height = _rowHeight;
         box.HorizontalAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
-        label.TextAlignment = compact ? TextAlignment.Center : TextAlignment.Left;
-        label.FontSize = Math.Clamp(_rowHeight * 0.52, 18, 34);
-        label.MaxWidth = Math.Max(1, ActualWidth * 1.25);
+        label.TextAlignment = secondary.TextAlignment = compact ? TextAlignment.Center : TextAlignment.Left;
+        label.FontSize = _fontSize;
+        secondary.FontSize = Math.Max(15, label.FontSize * 0.65);
+        label.MaxWidth = secondary.MaxWidth = Math.Max(1, ActualWidth - 28);
         CenterScale(box);
         Emphasize(index, animate: false);
     }
@@ -204,45 +278,110 @@ public sealed partial class ListeningLyricsView : UserControl
 
         var active = index == _index;
         var box = (Viewbox)button.Content;
-        var label = (TextBlock)box.Child;
-        box.ScaleTransition = animate ? _scale : null;
-        box.OpacityTransition = animate ? _fade : null;
-        box.Scale = active ? Vector3.One : new Vector3(0.815f, 0.815f, 1);
-        box.Opacity = active ? 1 : 0.64;
-        var color = (SolidColorBrush)Resources[active ? "LyricHighlight" : "LyricBody"];
-        if (!animate || label.Foreground is not SolidColorBrush previous)
+        var content = (Grid)box.Child;
+        var label = (TextBlock)content.Children[0];
+        var timed = Pref.WordHighlight && !IsStage && active && _lines[index].Words.Count > 0;
+        label.Visibility = timed ? Visibility.Collapsed : Visibility.Visible;
+        if (timed)
         {
-            label.Foreground = color;
-            return;
+            MoveWordsTo(content);
+            SetWords(_lines[index], label.FontSize);
+        }
+        else if (ReferenceEquals(WordPanel.Parent, content))
+        {
+            MoveWordsTo(StageLine);
+            _wordCount = 0;
         }
 
-        // 每行独立过渡，避免改动其他歌词和舞台共用的画刷。
-        var brush = new SolidColorBrush(color.Color);
-        label.Foreground = brush;
-        var tint = new ColorAnimation
-        {
-            From = previous.Color,
-            To = color.Color,
-            Duration = _fade.Duration,
-            FillBehavior = FillBehavior.Stop,
-            EnableDependentAnimation = true,
-        };
-        Storyboard.SetTarget(tint, brush);
-        Storyboard.SetTargetProperty(tint, nameof(SolidColorBrush.Color));
-        new Storyboard { Children = { tint } }.Begin();
+        box.ScaleTransition = animate ? _scale : null;
+        box.OpacityTransition = animate ? _fade : null;
+        var scale = IsMini ? 0.81f : 0.92f;
+        box.Scale = active ? Vector3.One : new Vector3(scale, scale, 1);
+        box.Opacity = active ? 1 : Pref.InactiveOpacity / 100;
     }
 
-    private void OnRowsSizeChanged(object sender, SizeChangedEventArgs e) => CenterCurrent(animate: false);
+    private void OnRowsSizeChanged()
+    {
+        if (_travelMs == 0)
+        {
+            CenterCurrent(animate: false);
+        }
+    }
 
-    private void CenterCurrent(bool animate)
+    private void CenterCurrent(bool animate, double travelMs = 0)
     {
         if (IsStage || _browsing || _lines.Count == 0 || !IsLoaded)
         {
             return;
         }
 
-        var anchor = _index >= 0 ? _index : Math.Min(_next, _lines.Count - 1);
-        Roll.ChangeView(null, anchor * _rowHeight, null, !animate || ReduceMotion);
+        // Keep the previous line in place during a break. Start moving on the next cue.
+        var anchor = Math.Max(0, _next - 1);
+        if (_travelMs > 0 && anchor == _travelAnchor && travelMs > 0)
+        {
+            return;
+        }
+
+        ResetMotion();
+        var target = anchor * _rowHeight;
+        var delta = target - Roll.VerticalOffset;
+        if (Math.Abs(delta) < 0.5 && !animate)
+        {
+            return;
+        }
+
+        if (travelMs <= 0 || ReduceMotion || delta <= 0 || delta > 1.5 * _rowHeight)
+        {
+            Roll.ChangeView(null, target, null, !animate || ReduceMotion);
+            return;
+        }
+
+        _travelAnchor = anchor;
+        _travelFrom = Roll.VerticalOffset;
+        _travelStarted = Environment.TickCount64;
+        _travelMs = travelMs;
+        CompositionTarget.Rendering += OnTravelFrame;
+    }
+
+    private void OnTravelFrame(object? sender, object args)
+    {
+        var elapsed = (Environment.TickCount64 - _travelStarted) / _travelMs;
+        var target = _travelAnchor * _rowHeight;
+        if (elapsed >= 1)
+        {
+            ResetMotion();
+            Roll.ChangeView(null, target, null, true);
+            return;
+        }
+
+        // The scroll offset follows the active line. Only the small stagger between
+        // adjacent lines is applied to individual rows, so scrolling can take over.
+        var distance = target - _travelFrom;
+        var progress = ListeningPresentation.LineTravelProgress(elapsed, 0);
+        Roll.ChangeView(null, _travelFrom + (distance * progress), null, true);
+        foreach (var (index, row) in _rows)
+        {
+            if (Math.Abs(index - _travelAnchor) * _rowHeight <= (ActualHeight / 2) + (_rowHeight * 2))
+            {
+                var lineProgress = ListeningPresentation.LineTravelProgress(elapsed, index - _travelAnchor);
+                row.Translation = new Vector3(0, (float)(distance * (progress - lineProgress)), 0);
+            }
+        }
+    }
+
+    private void ResetMotion()
+    {
+        if (_travelMs == 0)
+        {
+            return;
+        }
+
+        CompositionTarget.Rendering -= OnTravelFrame;
+        _travelMs = 0;
+        foreach (var row in _rows.Values)
+        {
+            row.Translation = Vector3.Zero;
+        }
     }
 
     private void OnViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
@@ -265,7 +404,13 @@ public sealed partial class ListeningLyricsView : UserControl
     private double EdgeOpacity(int index)
     {
         var fromCenter = Math.Abs((index * _rowHeight) - Roll.VerticalOffset);
-        return Math.Clamp(((ActualHeight / 2) - fromCenter) / _rowHeight, 0.18, 1);
+        if (_browsing)
+        {
+            return 1;
+        }
+
+        return IsMini ? Math.Clamp(2 - (fromCenter / _rowHeight), 0, 1)
+            : ListeningPresentation.LineOpacity(fromCenter, ActualHeight, _rowHeight);
     }
 
     private void OnWheel(object sender, PointerRoutedEventArgs args) => PauseFollowing();
@@ -296,11 +441,18 @@ public sealed partial class ListeningLyricsView : UserControl
 
     private void PauseFollowing()
     {
-        _browsing = true;
+        if (!_browsing)
+        {
+            _browsing = true;
+            ResetMotion();
+            UpdateEdges();
+        }
+
         Follow.Visibility = Visibility.Visible;
         _followTimer.Stop();
-        if (!_dragging)
+        if (!_dragging && Pref.FollowDelay > 0)
         {
+            _followTimer.Interval = TimeSpan.FromSeconds(Pref.FollowDelay);
             _followTimer.Start();
         }
     }
@@ -309,6 +461,7 @@ public sealed partial class ListeningLyricsView : UserControl
     {
         _followTimer.Stop();
         _browsing = _dragging = false;
+        UpdateEdges();
         Follow.Visibility = Visibility.Collapsed;
     }
 
@@ -320,18 +473,26 @@ public sealed partial class ListeningLyricsView : UserControl
         CenterCurrent(animate: true);
     }
 
+    private static string VisibleText(string text)
+    {
+        var split = text.IndexOf('\n');
+        return !Pref.Secondary && split >= 0 ? text[..split] : text;
+    }
+
     private static void SetSeekHint(Button button, ListeningLine line)
     {
         var clock = ListeningNowPlaying.FormatTime(line.Start);
         var hint = string.Format(CultureInfo.CurrentCulture, ResourceToolkit.GetLocalizedString(StringNames.ListeningLyricsSeek), clock);
-        AutomationProperties.SetName(button, line.Text);
-        AutomationProperties.SetHelpText(button, hint);
-        ToolTipService.SetToolTip(button, $"{line.Text}\n{hint}");
+        AutomationProperties.SetName(button, VisibleText(line.Text));
+        button.IsTabStop = Pref.TapSeek;
+        button.IsHitTestVisible = Pref.TapSeek;
+        AutomationProperties.SetHelpText(button, Pref.TapSeek ? hint : string.Empty);
+        ToolTipService.SetToolTip(button, Pref.TapSeek ? $"{VisibleText(line.Text)}\n{hint}" : null);
     }
 
     private void OnLineClick(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: int index } && index >= 0 && index < _lines.Count)
+        if (Pref.TapSeek && sender is Button { Tag: int index } && index >= 0 && index < _lines.Count)
         {
             StopBrowsing();
             if (index == _index)
@@ -343,15 +504,65 @@ public sealed partial class ListeningLyricsView : UserControl
         }
     }
 
+    private static VerseEntranceKind Entrance => (VerseEntranceKind)Pref.Entrance;
+
+    internal void PreviewEntrance()
+    {
+        if (IsStage)
+        {
+            SetVerse(animate: true);
+        }
+    }
+
     private void SetVerse(bool animate)
     {
         var line = _index >= 0 ? _lines[_index] : null;
-        var size = Math.Clamp(Math.Min(ActualWidth * 0.068, ActualHeight / 4), 22, 70);
-        _wordCount = line?.Words.Count ?? 0;
-        AutomationProperties.SetName(Verse, line?.Text ?? string.Empty);
-        PlainLine.Text = _wordCount == 0 ? line?.Text ?? string.Empty : string.Empty;
+        var size = Math.Clamp(Math.Min(ActualWidth * 0.068, ActualHeight / 4), 22, 70) * Pref.StageScale / 100;
+        MoveWordsTo(StageLine);
+        SetWords(line, size);
+        AutomationProperties.SetName(Verse, VisibleText(line?.Text ?? string.Empty));
+        PlainLine.Text = _wordCount == 0 ? VisibleText(line?.Text ?? string.Empty) : string.Empty;
         PlainLine.FontSize = size;
         PlainLine.MaxWidth = Math.Max(1, ActualWidth * 1.4);
+        Upcoming.Visibility = Pref.NextLine && _next < _lines.Count ? Visibility.Visible : Visibility.Collapsed;
+        if (_next < _lines.Count)
+        {
+            Upcoming.Tag = _next;
+            Upcoming.Margin = new Thickness(0, size * 0.52, 0, 0);
+            NextLine.FontSize = Math.Clamp(ActualWidth * 0.026, 15, 25);
+            NextLine.Text = VisibleText(_lines[_next].Text);
+            SetSeekHint(Upcoming, _lines[_next]);
+        }
+
+        VerseEntrance.Stop();
+        var duet = Entrance == VerseEntranceKind.Duet && !ReduceMotion;
+        var fromLeft = _index % 2 == 0;
+        Verse.HorizontalAlignment = duet
+            ? fromLeft ? HorizontalAlignment.Left : HorizontalAlignment.Right
+            : HorizontalAlignment.Center;
+        if (animate && !ReduceMotion && line is not null)
+        {
+            VerseFade.Duration = TimeSpan.FromMilliseconds(Entrance == VerseEntranceKind.Fade ? 540 : 260);
+            VerseTranslateX.From = duet ? (fromLeft ? -1 : 1) * Math.Min(88, ActualWidth * 0.1) : 0;
+            VerseTranslateY.From = Entrance == VerseEntranceKind.Rise ? size * 0.6 : 0;
+            VerseScaleX.From = VerseScaleY.From = Entrance == VerseEntranceKind.Focus ? 0.82 : 1;
+            VerseEntrance.Begin();
+        }
+    }
+
+    // Only the active line needs word visuals. Reuse the same pool on stage and in the virtualized list.
+    private void MoveWordsTo(Grid host)
+    {
+        if (!ReferenceEquals(WordPanel.Parent, host))
+        {
+            (WordPanel.Parent as Grid)?.Children.Remove(WordPanel);
+            host.Children.Add(WordPanel);
+        }
+    }
+
+    private void SetWords(ListeningLine? line, double size)
+    {
+        _wordCount = Pref.WordHighlight ? line?.Words.Count ?? 0 : 0;
         while (_words.Count < _wordCount)
         {
             var panel = (Grid)((DataTemplate)Resources["TimedWord"]).LoadContent();
@@ -365,21 +576,6 @@ public sealed partial class ListeningLyricsView : UserControl
         }
 
         UpdateWords();
-        Upcoming.Visibility = _next < _lines.Count ? Visibility.Visible : Visibility.Collapsed;
-        if (_next < _lines.Count)
-        {
-            Upcoming.Tag = _next;
-            Upcoming.Margin = new Thickness(0, size * 0.52, 0, 0);
-            NextLine.FontSize = Math.Clamp(ActualWidth * 0.026, 15, 25);
-            NextLine.Text = _lines[_next].Text;
-            SetSeekHint(Upcoming, _lines[_next]);
-        }
-
-        VerseEntrance.Stop();
-        if (animate && line is not null)
-        {
-            VerseEntrance.Begin();
-        }
     }
 
     private void UpdateWords()

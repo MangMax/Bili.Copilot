@@ -47,7 +47,7 @@ public sealed partial class CommentMainViewModel
     public CommentDraft Draft { get; } = new();
 
     [ObservableProperty]
-    public partial string ReplyTarget { get; set; }
+    public partial string? ReplyTarget { get; set; }
 
     [ObservableProperty]
     public partial bool IsReplying { get; set; }
