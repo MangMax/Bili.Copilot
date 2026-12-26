@@ -406,13 +406,28 @@ public sealed class MediaRelayProtocolTests(ITestOutputHelper output)
         using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
         await using var body = await response.Content.ReadAsStreamAsync();
         var first = await RelayTestKit.ReadAsync(body, 0, 64 * 1024);
-        await Task.Delay(1500);
+        Assert.True(first is { Count: 64 * 1024, Matches: true });
+
+        // TCP buffers can still accept a few writes after the reader stops. Require a
+        // continuous quiet period instead of assuming they fill at a fixed instant.
         var held = node.Served;
-        await Task.Delay(1000);
-        Assert.True(first.Matches && held < big / 4 && node.Served == held, $"a player that stops reading stops the relay: served {held / 1024} KiB of {big / 1024} KiB, after {node.Served / 1024} KiB");
+        var quiet = Stopwatch.StartNew();
+        var stopped = await RelayTestKit.WaitAsync(() =>
+        {
+            var served = node.Served;
+            Assert.True(served < big / 4, $"relay read ahead {served / 1024} KiB of {big / 1024} KiB");
+            if (served != held)
+            {
+                held = served;
+                quiet.Restart();
+            }
+
+            return quiet.Elapsed >= TimeSpan.FromSeconds(2);
+        }, milliseconds: 8000);
+        Assert.True(stopped, $"relay did not settle after the reader stopped: served {held / 1024} KiB");
         output.WriteLine($"backpressure held at {held / 1024} KiB");
-        var failovers = relay.GetStatistics("v1")?.Failovers;
         var more = await RelayTestKit.ReadAsync(body, 64 * 1024, 4 * 1024 * 1024);
+        var failovers = relay.GetStatistics("v1")?.Failovers;
         Assert.True(more is { Count: 4 * 1024 * 1024, Matches: true } && failovers == 0, $"reading goes on: count={more.Count} failovers={failovers}");
         var rate = relay.GetStatistics("v1")?.BytesPerSecond ?? 0;
         Assert.True(rate > 100_000, $"rate is measured: {rate / 1024:0} KiB/s");
