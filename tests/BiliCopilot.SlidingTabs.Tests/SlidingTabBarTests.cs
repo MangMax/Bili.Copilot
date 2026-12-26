@@ -83,6 +83,30 @@ public sealed class SlidingTabBarTests
     }
 
     [Fact]
+    public void RepeatedArrowPagingCommitsEachPageWithoutMovingTheSelection()
+    {
+        var tabs = CreateLaidOutTabs(out var first, out _);
+        tabs.TestSettings.AnimationsEnabled = true;
+        tabs.TestScrollArea.ActualWidth = 301;
+        tabs.TestTrack.ActualWidth = 661;
+        tabs.TestScroller.ViewportWidth = 253;
+        tabs.TestScroller.ScrollableWidth = 408;
+        tabs.RaiseLayoutUpdated();
+
+        for (var round = 0; round < 3; round++)
+        {
+            tabs.TestScroll(1);
+            Assert.True(tabs.TestScroller.AnimationDisabled);
+            Assert.Equal(253, tabs.TestScroller.HorizontalOffset);
+            Assert.True(tabs.TestScrollLeft.IsEnabled);
+            tabs.TestScroll(-1);
+            Assert.Equal(0, tabs.TestScroller.HorizontalOffset);
+            Assert.False(tabs.TestScrollLeft.IsEnabled);
+            Assert.Same(first.Tag, tabs.SelectedItem);
+        }
+    }
+
+    [Fact]
     public void SubpixelRoundingDoesNotInterruptTheSelectionAnimation()
     {
         var tabs = CreateLaidOutTabs(out _, out var second);

@@ -195,11 +195,13 @@ public sealed partial class SlidingTabBar : UserControl
 
     private void OnScrollRightClick(object sender, RoutedEventArgs e) => Scroll(1);
 
+    // Animated ChangeView can snap back to the first tab when paging right after a left scroll.
+    // Commit arrow paging immediately. The selection indicator animates independently.
     private void Scroll(int direction) => Scroller.ChangeView(
         Math.Clamp(Scroller.HorizontalOffset + (direction * Scroller.ViewportWidth), 0, Scroller.ScrollableWidth),
         null,
         null,
-        !_settings.AnimationsEnabled);
+        disableAnimation: true);
 
     private void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
     {

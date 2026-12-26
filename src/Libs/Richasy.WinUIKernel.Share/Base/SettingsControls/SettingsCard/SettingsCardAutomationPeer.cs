@@ -9,7 +9,7 @@ namespace Richasy.WinUIKernel.Share.Base;
 /// <summary>
 /// AutomationPeer for SettingsCard.
 /// </summary>
-public partial class SettingsCardAutomationPeer : FrameworkElementAutomationPeer
+public partial class SettingsCardAutomationPeer : ButtonAutomationPeer
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="SettingsCard"/> class.
@@ -19,6 +19,12 @@ public partial class SettingsCardAutomationPeer : FrameworkElementAutomationPeer
         : base(owner)
     {
     }
+
+    /// <inheritdoc/>
+    protected override object GetPatternCore(PatternInterface patternInterface)
+        => patternInterface == PatternInterface.Invoke && Owner is SettingsCard { IsClickEnabled: false }
+            ? null
+            : base.GetPatternCore(patternInterface);
 
     /// <summary>
     /// Gets the control type for the element that is associated with the UI Automation peer.

@@ -14,7 +14,7 @@ namespace Richasy.WinUIKernel.Share.Base;
 /// This is the base control to create consistent settings experiences, inline with the Windows 11 design language.
 /// A SettingsCard can also be hosted within a SettingsExpander.
 /// </summary>
-public partial class SettingsCard : ButtonBase
+public partial class SettingsCard : Button
 {
     internal const string CommonStates = "CommonStates";
     internal const string NormalState = "Normal";

@@ -33,6 +33,11 @@ public sealed partial class TopNavigationItem : LayoutUserControlBase
     public event EventHandler Click;
 
     /// <summary>
+    /// 获取或设置按钮的本地化名称和提示文本.
+    /// </summary>
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>
     /// 获取或设置是否选中.
     /// </summary>
     public bool IsSelected
