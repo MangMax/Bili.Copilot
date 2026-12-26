@@ -21,10 +21,12 @@
                     <Button
                         MinWidth="120"
                         VerticalAlignment="Center"
+                        AutomationProperties.AutomationId="ChooseDefaultDownloadFolder"
                         Command="{x:Bind ViewModel.ChooseDownloadFolderCommand, Mode=OneWay}"
                         Content="{ext:Locale Name=ChooseDownloadFolder}" />
                     <Button
                         VerticalAlignment="Center"
+                        AutomationProperties.AutomationId="OpenDefaultDownloadFolder"
                         Command="{x:Bind ViewModel.OpenDownloadFolderCommand}"
                         Style="{StaticResource IconButtonStyle}"
                         AutomationProperties.Name="{ext:Locale Name=OpenFolder}"
@@ -52,7 +54,9 @@
                 </ComboBox>
             </base:SettingsCard>
             <base:SettingsCard Header="{ext:Locale Name=DownloadWithDanmaku}">
-                <ToggleSwitch IsOn="{x:Bind ViewModel.DownloadWithDanmaku, Mode=TwoWay}" />
+                <ToggleSwitch
+                    AutomationProperties.AutomationId="DownloadWithDanmaku"
+                    IsOn="{x:Bind ViewModel.DownloadWithDanmaku, Mode=TwoWay}" />
             </base:SettingsCard>
             <base:SettingsCard Description="{ext:Locale Name=MaxConcurrentDownloadsDescription}" Header="{ext:Locale Name=MaxConcurrentDownloads}">
                 <NumberBox
@@ -66,22 +70,29 @@
                     Value="{x:Bind ViewModel.MaxConcurrentDownloads, Mode=TwoWay}" />
             </base:SettingsCard>
             <base:SettingsCard Header="{ext:Locale Name=SkipAISubtitle}">
-                <ToggleSwitch IsOn="{x:Bind ViewModel.FilterAISubtitle, Mode=TwoWay}" />
+                <ToggleSwitch
+                    AutomationProperties.AutomationId="FilterAISubtitle"
+                    IsOn="{x:Bind ViewModel.FilterAISubtitle, Mode=TwoWay}" />
             </base:SettingsCard>
             <base:SettingsCard Description="{ext:Locale Name=UseExternalBBDownDescription}" Header="{ext:Locale Name=UseExternalBBDown}">
-                <ToggleSwitch IsOn="{x:Bind ViewModel.UseExternalBBDown, Mode=TwoWay}" />
+                <ToggleSwitch
+                    AutomationProperties.AutomationId="UseExternalBBDown"
+                    IsOn="{x:Bind ViewModel.UseExternalBBDown, Mode=TwoWay}" />
             </base:SettingsCard>
             <base:SettingsCard
                 Description="{ext:Locale Name=CopyCommandWhenDownloadDescription}"
                 Header="{ext:Locale Name=CopyCommandWhenDownload}"
                 IsEnabled="{x:Bind ViewModel.UseExternalBBDown, Mode=OneWay}">
-                <ToggleSwitch IsOn="{x:Bind ViewModel.OnlyCopyCommandWhenDownload, Mode=TwoWay}" />
+                <ToggleSwitch
+                    AutomationProperties.AutomationId="OnlyCopyCommandWhenDownload"
+                    IsOn="{x:Bind ViewModel.OnlyCopyCommandWhenDownload, Mode=TwoWay}" />
             </base:SettingsCard>
             <base:SettingsCard
                 Description="{ext:Locale Name=GenCommandWithoutCredentialDescription}"
                 Header="{ext:Locale Name=GenCommandWithoutCredential}"
                 IsEnabled="{x:Bind ViewModel.UseExternalBBDown, Mode=OneWay}">
                 <ToggleSwitch
+                    AutomationProperties.AutomationId="WithoutCredentialWhenGenDownloadCommand"
                     IsEnabled="{x:Bind ViewModel.OnlyCopyCommandWhenDownload, Mode=OneWay, Converter={StaticResource ObjectToBoolReverseConverter}}"
                     IsOn="{x:Bind ViewModel.WithoutCredentialWhenGenDownloadCommand, Mode=TwoWay}" />
             </base:SettingsCard>
