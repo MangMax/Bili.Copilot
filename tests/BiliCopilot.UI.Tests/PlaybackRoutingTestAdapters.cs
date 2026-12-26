@@ -62,6 +62,7 @@ namespace BiliCopilot.UI.ViewModels.Components
     public sealed class AccountViewModel
     {
         public AccountProfile MyProfile { get; } = new();
+        public CommunityToolkit.Mvvm.Input.RelayCommand UpdateUnreadCommand { get; } = new(() => { });
     }
     public sealed class AccountProfile
     {

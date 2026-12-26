@@ -1,8 +1,6 @@
 ﻿// Copyright (c) Richasy. All rights reserved.
 // Licensed under the MIT License.
 
-using Windows.Storage;
-
 namespace Richasy.WinUIKernel.Share.Toolkits;
 
 /// <summary>
@@ -17,26 +15,17 @@ public class SharedSettingsToolkit : ISettingsToolkit
     /// <inheritdoc/>
     public T ReadLocalSetting<T>(string settingName, T defaultValue)
     {
-        var settingContainer = GetSettingContainer();
-
-        if (IsSettingKeyExist(settingName))
+        if (!GetSettingContainer().Values.TryGetValue(settingName, out var stored))
         {
-            if (defaultValue is Enum)
-            {
-                var tempValue = settingContainer.Values[settingName].ToString();
-                var isParsed = Enum.TryParse(typeof(T), tempValue, out var result);
-                return !isParsed ? defaultValue : (T)result!;
-            }
-            else
-            {
-                return (T)settingContainer.Values[settingName];
-            }
-        }
-        else
-        {
-            WriteLocalSetting(settingName, defaultValue);
             return defaultValue;
         }
+
+        if (defaultValue is Enum)
+        {
+            return Enum.TryParse(typeof(T), stored.ToString(), out var result) ? (T)result! : defaultValue;
+        }
+
+        return (T)stored;
     }
 
     /// <inheritdoc/>

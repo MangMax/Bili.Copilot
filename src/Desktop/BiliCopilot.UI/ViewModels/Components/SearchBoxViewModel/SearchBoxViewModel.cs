@@ -92,7 +92,7 @@ public sealed partial class SearchBoxViewModel : ViewModelBase
 
             if (string.IsNullOrWhiteSpace(keyword))
             {
-                if (!SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.ShowSearchRecommend, true))
+                if (!UserPreferences.ShowSearchRecommend)
                 {
                     _recommendItems.Clear();
                     Suggestion.Clear();

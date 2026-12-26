@@ -149,6 +149,7 @@
                         <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="16" Glyph="{x:Bind OpenGlyph, Mode=OneTime}" />
                     </Button>
                     <Button AutomationProperties.AutomationId="DeleteDownloadAsset" Style="{StaticResource SubtleButtonStyle}" Click="OnDeleteDownloadFile" Tag="{x:Bind}"
+                        IsEnabled="{x:Bind CanDelete, Mode=OneWay}"
                         AutomationProperties.Name="{ext:Locale Name=Delete}" ToolTipService.ToolTip="{ext:Locale Name=Delete}">
                         <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="16" Glyph="{StaticResource IconDelete}" />
                     </Button>

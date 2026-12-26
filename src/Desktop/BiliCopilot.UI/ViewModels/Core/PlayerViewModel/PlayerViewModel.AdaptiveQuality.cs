@@ -463,7 +463,7 @@ public sealed partial class PlayerViewModel
         {
             _adaptiveDeviceMemory ??= AdaptiveDeviceMemory.Parse(SettingsToolkit.ReadLocalSetting(SettingNames.AdaptiveDeviceCapMemory, ""));
             var changed = _adaptiveDeviceMemory.SyncSettings((int)SettingsToolkit.ReadLocalSetting(SettingNames.PreferDecode, PreferDecodeType.Auto),
-                (int)SettingsToolkit.ReadLocalSetting(SettingNames.MpvBuiltInProfile, MpvBuiltInProfile.HighQuality), LogAdaptiveDeviceMemory);
+                (int)SettingsToolkit.ReadMpvBuiltInProfile(), LogAdaptiveDeviceMemory);
             changed |= _adaptiveDeviceMemory.Expire(DateTimeOffset.UtcNow, LogAdaptiveDeviceMemory);
             if (changed)
             {

@@ -152,9 +152,6 @@ public sealed partial class SettingsPageViewModel
     public partial double MaxConcurrentDownloads { get; set; }
 
     [ObservableProperty]
-    public partial bool AutoIdentifyListeningSong { get; set; }
-
-    [ObservableProperty]
     public partial bool IsAIStreamingResponse { get; set; }
 
     [ObservableProperty]

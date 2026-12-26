@@ -1,17 +1,13 @@
 ﻿// Copyright (c) Bili Copilot. All rights reserved.
 
 using BiliCopilot.UI.Models.Constants;
-using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Components;
-using BiliCopilot.UI.ViewModels.Core;
 using BiliCopilot.UI.ViewModels.Items;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
-using Microsoft.UI.Dispatching;
 using Richasy.BiliKernel.Bili.Search;
 using Richasy.BiliKernel.Bili.User;
 using Richasy.BiliKernel.Models;
-using Richasy.WinUIKernel.Share.Base;
 using Richasy.WinUIKernel.Share.ViewModels;
 
 namespace BiliCopilot.UI.ViewModels.View;
@@ -71,11 +67,21 @@ public sealed partial class HistoryPageViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void Search(string text)
+    private void Search(string? text)
     {
-        ExitSearch();
-        SearchKeyword = text;
-        IsSearchMode = true;
+        var keyword = text?.Trim();
+        if (string.IsNullOrEmpty(keyword))
+        {
+            ExitSearch();
+            return;
+        }
+
+        if (IsSearching && string.Equals(SearchKeyword, keyword, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        ResetSearch(keyword);
         LoadMoreSearchResultCommand.Execute(default);
     }
 
@@ -84,8 +90,7 @@ public sealed partial class HistoryPageViewModel : ViewModelBase
     {
         if (IsSearchMode)
         {
-            var keyword = SearchKeyword;
-            SearchCommand.Execute(keyword);
+            Search(SearchKeyword);
             return;
         }
 
@@ -117,82 +122,91 @@ public sealed partial class HistoryPageViewModel : ViewModelBase
         section.TryFirstLoadCommand.Execute(this);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task LoadMoreSearchResultAsync()
     {
-        if (_preventLoadMoreSearch || IsSearching || !IsSearchMode || string.IsNullOrEmpty(SearchKeyword))
+        if (IsSearching || _nextSearchPage is not int page)
         {
             return;
         }
 
+        using var request = new CancellationTokenSource();
+        _searchRequest = request;
+        _nextSearchPage = null;
+        var results = SearchVideos;
+        IsSearching = true;
+        IsSearchEmpty = false;
         try
         {
-            IsSearching = true;
-            CancelSearch();
-            _searchCancellationTokenSource = new CancellationTokenSource();
-            var (videos, total, hasMore) = await _searchService.SearchHistoryVideosAsync(SearchKeyword, _searchPn, _searchCancellationTokenSource.Token);
-            _preventLoadMoreSearch = !hasMore || videos is null || videos.Count == 0;
-            if (videos is not null)
+            var (videos, _, hasMore) = await _searchService.SearchHistoryVideosAsync(SearchKeyword, page, request.Token);
+            if (_searchRequest != request || videos is not { Count: > 0 })
             {
-                foreach (var item in videos)
-                {
-                    SearchVideos.Add(new VideoItemViewModel(item, VideoCardStyle.History, RemoveSearchVideo));
-                }
+                return;
+            }
 
+            foreach (var item in videos)
+            {
+                results.Add(new VideoItemViewModel(item, VideoCardStyle.History, RemoveSearchVideo));
+            }
+
+            if (_searchRequest == request)
+            {
+                _nextSearchPage = hasMore ? page + 1 : null;
                 SearchUpdated?.Invoke(this, EventArgs.Empty);
             }
-
-            if (!_preventLoadMoreSearch)
-            {
-                _searchPn++;
-            }
         }
-        catch (TaskCanceledException)
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
-            // Do nothing.
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "搜索用户视频时失败");
-            this.Get<AppViewModel>().ShowTipCommand.Execute((ResourceToolkit.GetLocalizedString(StringNames.FailedToSearchUserVideos), InfoType.Error));
+            if (_searchRequest != request)
+            {
+                return;
+            }
+
+            _logger.LogError(ex, "搜索历史视频时失败");
+            IsSearchFailed = true;
         }
         finally
         {
-            IsSearchEmpty = SearchVideos.Count == 0;
-            IsSearching = false;
+            if (_searchRequest == request)
+            {
+                _searchRequest = null;
+                IsSearchEmpty = !IsSearchFailed && results.Count == 0;
+                IsSearching = false;
+            }
         }
     }
 
     [RelayCommand]
-    private void ExitSearch()
-    {
-        IsSearchMode = false;
-        SearchKeyword = string.Empty;
-        IsSearchEmpty = false;
-        this.Get<DispatcherQueue>().TryEnqueue(DispatcherQueuePriority.Low, SearchVideos.Clear);
-        _preventLoadMoreSearch = false;
-        _searchPn = 0;
-        CancelSearch();
-    }
+    private void ExitSearch() => ResetSearch(string.Empty);
 
-    private void CancelSearch()
+    private void ResetSearch(string keyword)
     {
-        if (_searchCancellationTokenSource is not null)
-        {
-            _searchCancellationTokenSource.Cancel();
-            _searchCancellationTokenSource.Dispose();
-            _searchCancellationTokenSource = null;
-        }
+        var previous = _searchRequest;
+        _searchRequest = null;
+        _nextSearchPage = null;
+        previous?.Cancel();
+
+        IsSearchEmpty = false;
+        IsSearchFailed = false;
+        SearchKeyword = keyword;
+        // 换绑新集合，避免在旧的 WinUI 列表仍在布局时清空它。
+        SearchVideos = [];
+        IsSearchMode = keyword.Length > 0;
+        _nextSearchPage = IsSearchMode ? 0 : null;
+        IsSearching = false;
     }
 
     private void RemoveSearchVideo(VideoItemViewModel item)
     {
-        SearchVideos.Remove(item);
-        if (SearchVideos.Count == 0)
+        if (!SearchVideos.Remove(item))
         {
-            IsSearchEmpty = true;
+            return;
         }
 
+        IsSearchEmpty = !IsSearching && !IsSearchFailed && SearchVideos.Count == 0;
         SearchUpdated?.Invoke(this, EventArgs.Empty);
     }
 }

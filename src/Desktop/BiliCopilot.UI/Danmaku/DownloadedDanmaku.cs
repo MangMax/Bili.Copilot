@@ -1,5 +1,6 @@
 // Copyright (c) Bili Copilot. All rights reserved.
 
+using BiliCopilot.UI.Toolkits;
 using Richasy.BiliKernel.Models.Danmaku;
 using System.Globalization;
 using System.Xml;
@@ -14,9 +15,8 @@ internal static class DownloadedDanmaku
         AutomaticDecompression = System.Net.DecompressionMethods.All,
     });
 
-    internal static async Task RefreshAsync(string mediaPath, string partId, Action<long, long?> reportProgress, string? existingPath = null)
+    internal static async Task<string> RefreshAsync(string mediaPath, string partId, DownloadArtifactIndex outputs, Action<long, long?> reportProgress)
     {
-        var path = existingPath ?? GetPath(mediaPath);
         using var timeout = new CancellationTokenSource(Client.Timeout);
         using var response = await Client.GetAsync($"https://comment.bilibili.com/{Uri.EscapeDataString(partId)}.xml",
             HttpCompletionOption.ResponseHeadersRead, timeout.Token);
@@ -34,12 +34,28 @@ internal static class DownloadedDanmaku
 
         content.Position = 0;
         ReadXml(content);
+        return await SaveAsync(mediaPath, outputs, content.ToArray(), timeout.Token);
+    }
 
-        var temporaryPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+    internal static async Task<string> SaveAsync(string mediaPath, DownloadArtifactIndex outputs, byte[] content, CancellationToken token)
+    {
+        var owned = outputs.FindOwnedDanmaku(mediaPath);
+        var path = owned ?? GetPath(mediaPath);
+        var temporaryPath = Path.Combine(Path.GetDirectoryName(path)!, $".bilicopilot-{Guid.NewGuid():N}.tmp");
         try
         {
-            await File.WriteAllBytesAsync(temporaryPath, content.ToArray(), timeout.Token);
-            File.Move(temporaryPath, path, overwrite: true);
+            await File.WriteAllBytesAsync(temporaryPath, content, token);
+            try
+            {
+                File.Move(temporaryPath, path, overwrite: owned is not null);
+            }
+            catch (IOException) when (owned is null && Path.Exists(path))
+            {
+                path = DownloadFileName.AlternateDanmakuPath(mediaPath);
+                File.Move(temporaryPath, path);
+            }
+
+            return path;
         }
         finally
         {

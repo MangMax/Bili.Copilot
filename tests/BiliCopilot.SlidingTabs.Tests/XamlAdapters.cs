@@ -42,6 +42,7 @@ namespace Microsoft.UI.Xaml
     public class XamlRootChangedEventArgs : EventArgs { }
     public class XamlRoot
     {
+        public double RasterizationScale { get; set; } = 1;
         public event Action<XamlRoot, XamlRootChangedEventArgs>? Changed;
         public void RaiseChanged() => Changed?.Invoke(this, new());
     }
@@ -131,10 +132,12 @@ namespace BiliCopilot.UI.Controls.Components
     {
         private SelectorBar Selector = null!;
         private Border Indicator = new();
+        private Grid ScrollArea = new();
         private Grid Track = new();
         private ScrollViewer Scroller = new();
         private Button ScrollLeftButton = new();
         private Button ScrollRightButton = new();
+        public Grid TestScrollArea => ScrollArea;
         public Grid TestTrack => Track;
         public ScrollViewer TestScroller => Scroller;
         public Button TestScrollLeft => ScrollLeftButton;

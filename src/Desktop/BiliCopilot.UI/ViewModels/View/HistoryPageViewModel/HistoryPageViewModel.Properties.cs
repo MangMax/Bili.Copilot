@@ -17,9 +17,8 @@ public sealed partial class HistoryPageViewModel
     private readonly IViewHistoryService _service;
     private readonly ISearchService _searchService;
     private readonly ILogger<HistoryPageViewModel> _logger;
-    private int _searchPn;
-    private bool _preventLoadMoreSearch;
-    private CancellationTokenSource _searchCancellationTokenSource;
+    private int? _nextSearchPage;
+    private CancellationTokenSource? _searchRequest;
 
     [ObservableProperty]
     public partial IHistorySectionDetailViewModel SelectedSection { get; set; }
@@ -34,10 +33,13 @@ public sealed partial class HistoryPageViewModel
     public partial bool IsSearchMode { get; set; }
 
     [ObservableProperty]
-    public partial string SearchKeyword { get; set; }
+    public partial string SearchKeyword { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial bool IsSearchEmpty { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsSearchFailed { get; private set; }
 
     /// <summary>
     /// 初始化完成.
@@ -52,5 +54,6 @@ public sealed partial class HistoryPageViewModel
     /// <summary>
     /// 搜索视频结果.
     /// </summary>
-    public ObservableCollection<VideoItemViewModel> SearchVideos { get; } = new();
+    [ObservableProperty]
+    public partial ObservableCollection<VideoItemViewModel> SearchVideos { get; private set; } = [];
 }

@@ -216,10 +216,15 @@ internal sealed class AccountSessionManager
                 return;
             }
 
+            var app = session.Get<AppViewModel>();
+            if (app.Windows.OfType<MainWindow>().FirstOrDefault() is { } window && !await window.ConfirmDownloadExitAsync())
+            {
+                return;
+            }
+
             await session.Get<NotificationViewModel>().ClearOnSignOutAsync();
             await _store.RemoveAsync(uid);
             _credentials.Remove(uid);
-            var app = session.Get<AppViewModel>();
             foreach (var player in app.Players.Where(player => ReferenceEquals(AccountSession.Find(player), session)).ToArray())
             {
                 await player.CloseSilentlyAsync();
@@ -291,6 +296,7 @@ internal sealed class AccountSessionManager
             throw;
         }
 
+        candidate.Get<DownloadPageViewModel>().OnAccountChanged();
         var previousNotifications = old?.Get<NotificationViewModel>();
         previousNotifications?.Stop();
         app.IsInitialLoading = false;
@@ -307,9 +313,9 @@ internal sealed class AccountSessionManager
             player.PlaybackAccount = uid is null || uid == account.Uid ? null : Find(uid)?.Name ?? $"UID {uid}";
         }
 
-        var independentPlayers = app.Players.Where(player => !player.UseIntegrationOperation
-            && ReferenceEquals(AccountSession.Find(player), old)).ToArray();
-        foreach (var player in independentPlayers)
+        var playersToClose = app.Players.Where(player => player.WindowAccess.ShouldCloseOnAccountSwitch(
+            AccountSession.Find(player), old)).ToArray();
+        foreach (var player in playersToClose)
         {
             try
             {
@@ -317,7 +323,7 @@ internal sealed class AccountSessionManager
             }
             catch (Exception ex)
             {
-                candidate.Get<ILogger<AccountSessionManager>>().LogWarning(ex, "关闭独立播放器失败。");
+                candidate.Get<ILogger<AccountSessionManager>>().LogWarning(ex, "关闭旧账户播放器失败。");
             }
         }
 

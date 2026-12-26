@@ -36,54 +36,63 @@ public sealed partial class MessagePageViewModel : LayoutPageViewModelBase
     [RelayCommand]
     private async Task InitializeAsync()
     {
-        if (Sections.Count > 0)
+        if (IsLoading)
+            return;
+
+        if (Sections.Count == 0 || _chatState == SectionListState.Unavailable)
         {
-            RestoreSelection();
-            SectionInitialized?.Invoke(this, EventArgs.Empty);
+            await RefreshAsync();
             return;
         }
 
-        IsLoading = true;
-        Sections.Add(new NotifyMessageSectionDetailViewModel(NotifyMessageType.Reply, _service));
-        Sections.Add(new NotifyMessageSectionDetailViewModel(NotifyMessageType.At, _service));
-        Sections.Add(new NotifyMessageSectionDetailViewModel(NotifyMessageType.Like, _service));
-        await LoadChatSessionsAsync();
-        IsLoading = false;
-        RestoreSelection();
+        UpdateUnreadCountCommand.Execute(default);
+        await RestoreSelectionAsync();
+    }
+
+    [RelayCommand]
+    private Task RefreshAsync() => IsLoading ? Task.CompletedTask : RequestSessionsAsync(refresh: true);
+
+    private static string SectionId(IMessageSectionDetailViewModel section) => section switch
+    {
+        NotifyMessageSectionDetailViewModel notify => $"nf_{notify.Type}",
+        ChatMessageSectionDetailViewModel chat => $"chat_{chat.Data.User.Id}",
+        _ => throw new ArgumentOutOfRangeException(nameof(section)),
+    };
+
+    [RelayCommand]
+    private Task SelectSectionAsync(IMessageSectionDetailViewModel? vm)
+    {
+        if (vm is null || ReferenceEquals(vm, CurrentSection) || !Sections.Any(item => ReferenceEquals(item, vm)))
+            return Task.CompletedTask;
+
+        SettingsToolkit.WriteLocalSetting(SettingNames.LastSelectedMessageSection, SectionId(vm));
+        return ActivateAsync(vm);
+    }
+
+    private Task RestoreSelectionAsync()
+    {
+        var preferred = SettingsToolkit.ReadLocalSetting(SettingNames.LastSelectedMessageSection, string.Empty);
+        var (section, replacement) = SectionSelection.Restore(Sections, preferred, SectionId, _chatState);
+        if (replacement is not null)
+            SettingsToolkit.WriteLocalSetting(SettingNames.LastSelectedMessageSection, replacement);
+
+        var load = ActivateAsync(section);
         SectionInitialized?.Invoke(this, EventArgs.Empty);
+        return load;
     }
 
-    [RelayCommand]
-    private async Task RefreshAsync()
+    private async Task ActivateAsync(IMessageSectionDetailViewModel? section)
     {
-        Sections.Clear();
-        _chatSessionOffset = default;
-        _preventLoadMore = false;
-        await InitializeAsync();
-    }
-
-    [RelayCommand]
-    private async Task SelectSectionAsync(IMessageSectionDetailViewModel vm)
-    {
-        if (vm is null || vm == CurrentSection)
-        {
+        if (ReferenceEquals(section, CurrentSection))
             return;
-        }
 
-        var sectionSettingValue = string.Empty;
-        if (vm is NotifyMessageSectionDetailViewModel nfVM)
-        {
-            sectionSettingValue = $"nf_{nfVM.Type}";
-        }
-        else if (vm is ChatMessageSectionDetailViewModel chatVM)
-        {
-            sectionSettingValue = $"chat_{chatVM.Data.User.Id}";
-        }
+        CurrentSection = section;
+        if (section is null)
+            return;
 
-        SettingsToolkit.WriteLocalSetting(Models.Constants.SettingNames.LastSelectedMessageSection, sectionSettingValue);
-        CurrentSection = vm;
-        await CurrentSection.InitializeCommand.ExecuteAsync(default);
-        this.Get<AccountViewModel>().UpdateUnreadCommand.Execute(default);
+        await section.InitializeCommand.ExecuteAsync(default);
+        if (ReferenceEquals(section, CurrentSection))
+            this.Get<AccountViewModel>().UpdateUnreadCommand.Execute(default);
     }
 
     [RelayCommand]
@@ -115,79 +124,68 @@ public sealed partial class MessagePageViewModel : LayoutPageViewModelBase
     }
 
     [RelayCommand]
-    private async Task LoadChatSessionsAsync()
-    {
-        if (IsChatSessionLoading || _preventLoadMore)
-        {
-            return;
-        }
+    private Task LoadChatSessionsAsync()
+        => IsChatSessionLoading || _chatState != SectionListState.Partial
+            ? Task.CompletedTask : RequestSessionsAsync(refresh: false);
 
+    private async Task RequestSessionsAsync(bool refresh)
+    {
+        // 刷新可以接管尚未返回的分页请求，旧响应不能改变新列表或下一页的偏移。
+        var request = ++_chatRequest;
+        IsLoading = refresh;
+        IsChatSessionLoading = true;
         try
         {
-            IsChatSessionLoading = true;
-            var (sessions, offset, hasMore) = await _service.GetChatSessionsAsync(_chatSessionOffset);
-            _preventLoadMore = !hasMore;
-            _chatSessionOffset = offset;
-            if (sessions is not null)
-            {
-                foreach (var item in sessions)
-                {
-                    Sections.Add(new ChatMessageSectionDetailViewModel(item));
-                }
+            var (sessions, offset, hasMore) = await _service.GetChatSessionsAsync(refresh ? null : _chatSessionOffset);
+            if (request != _chatRequest)
+                return;
 
-                ChatSessionsUpdated?.Invoke(this, EventArgs.Empty);
-            }
+            var chats = sessions?.Select(item => new ChatMessageSectionDetailViewModel(item)).ToArray() ?? [];
+            if (refresh)
+                ResetSections();
+
+            foreach (var chat in chats)
+                Sections.Add(chat);
+
+            _chatState = hasMore ? SectionListState.Partial : SectionListState.Complete;
+            _chatSessionOffset = offset;
         }
         catch (Exception ex)
         {
-            _preventLoadMore = true;
+            if (request != _chatRequest)
+                return;
+
+            _chatState = SectionListState.Unavailable;
             _logger.LogError(ex, "加载聊天会话时失败.");
             this.Get<AppViewModel>().ShowTipCommand.Execute((ResourceToolkit.GetLocalizedString(StringNames.FailedToLoadChatSessions), InfoType.Error));
+            if (Sections.Count > 0)
+                return;
+
+            ResetSections();
         }
         finally
         {
-            IsChatSessionLoading = false;
+            if (request == _chatRequest)
+            {
+                IsChatSessionLoading = false;
+                IsLoading = false;
+            }
         }
+
+        if (refresh)
+            UpdateUnreadCountCommand.Execute(default);
+
+        var load = RestoreSelectionAsync();
+        ChatSessionsUpdated?.Invoke(this, EventArgs.Empty);
+        await load;
     }
 
-    private void RestoreSelection()
+    private void ResetSections()
     {
-        var lastSelectedSection = SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.LastSelectedMessageSection, string.Empty);
-        UpdateUnreadCountCommand.Execute(default);
-        if (string.IsNullOrEmpty(lastSelectedSection))
-        {
-            SelectSectionCommand.Execute(Sections.First());
-            return;
-        }
-
-        var isSelected = false;
-        if (lastSelectedSection.StartsWith("nf"))
-        {
-            var isSuccess = Enum.TryParse<NotifyMessageType>(lastSelectedSection.Replace("nf_", string.Empty), out var type);
-            if (isSuccess)
-            {
-                var section = Sections.OfType<NotifyMessageSectionDetailViewModel>().FirstOrDefault(p => p.Type == type);
-                if (section is not null)
-                {
-                    isSelected = true;
-                    SelectSectionCommand.Execute(section);
-                }
-            }
-        }
-        else if (lastSelectedSection.StartsWith("chat"))
-        {
-            var id = lastSelectedSection.Replace("chat_", string.Empty);
-            var section = Sections.OfType<ChatMessageSectionDetailViewModel>().FirstOrDefault(p => p.Data.User.Id == id);
-            if (section is not null)
-            {
-                isSelected = true;
-                SelectSectionCommand.Execute(section);
-            }
-        }
-
-        if (!isSelected && CurrentSection is null)
-        {
-            SelectSectionCommand.Execute(Sections.First());
-        }
+        CurrentSection = null;
+        Sections.Clear();
+        Sections.Add(new NotifyMessageSectionDetailViewModel(NotifyMessageType.Reply, _service));
+        Sections.Add(new NotifyMessageSectionDetailViewModel(NotifyMessageType.At, _service));
+        Sections.Add(new NotifyMessageSectionDetailViewModel(NotifyMessageType.Like, _service));
     }
 }

@@ -8,12 +8,21 @@ namespace BiliCopilot.UI.Pages.Overlay;
 /// <summary>
 /// 历史记录页面.
 /// </summary>
-public sealed partial class HistoryPage : HistoryPageBase
+public sealed partial class HistoryPage : HistoryPageBase, ICancelPageViewModel
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="HistoryPage"/> class.
     /// </summary>
     public HistoryPage() => InitializeComponent();
+
+    /// <inheritdoc/>
+    public void CancelLoading()
+    {
+        if (ViewModel.IsSearching)
+        {
+            ViewModel.ExitSearchCommand.Execute(default);
+        }
+    }
 
     /// <inheritdoc/>
     protected override void OnPageLoaded() => ViewModel.InitializeCommand.Execute(default);

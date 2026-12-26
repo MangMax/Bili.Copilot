@@ -12,6 +12,7 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
     <ProjectReference Include="..\..\src\Libs\BiliCopilot.AI\BiliCopilot.AI.csproj" />
+    <ProjectReference Include="..\..\externals\bbdownt\BBDownT.Engine\BBDownT.Engine.csproj" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
     <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.0" />
     <PackageReference Include="coverlet.collector" Version="10.1.0" />
@@ -56,9 +57,16 @@
   <!-- Exercise the real page commands with headless adapters for Windows-only services. -->
   <ItemGroup>
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Controls\IncrementVerticalScrollControl.xaml.cs" Link="Scroll\IncrementVerticalScrollControl.xaml.cs" />
+    <Compile Include="..\..\src\Desktop\BiliCopilot.Visor\WheelScrollManager.cs" Link="Scroll\WheelScrollManager.cs" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Controls\RecommendationScrollAnchor.cs" Link="Scroll\RecommendationScrollAnchor.cs" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\ViewModels\Components\SearchBoxViewModel\*.cs" Link="Search\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\ViewModels\Items\SearchSuggestItemViewModel.cs" Link="Search\SearchSuggestItemViewModel.cs" />
+    <Compile Include="..\..\src\Desktop\BiliCopilot.UI\ViewModels\View\HistoryPageViewModel\*.cs" Link="History\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Desktop\BiliCopilot.UI\ViewModels\Items\IHistorySectionDetailViewModel.cs" Link="History\IHistorySectionDetailViewModel.cs" />
+    <Compile Include="..\..\src\Desktop\BiliCopilot.UI\ViewModels\View\FavoritesPageViewModel\*.cs" Link="Favorites\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Desktop\BiliCopilot.UI\ViewModels\Items\IFavoriteSectionDetailViewModel.cs" Link="Favorites\IFavoriteSectionDetailViewModel.cs" />
+    <Compile Include="..\..\src\Desktop\BiliCopilot.UI\ViewModels\View\MessagePageViewModel\*.cs" Link="Message\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Desktop\BiliCopilot.UI\ViewModels\Items\IMessageSectionDetailViewModel.cs" Link="Message\IMessageSectionDetailViewModel.cs" />
     <Compile Include="../../src/Desktop/BiliCopilot.UI/Services/Search/SearchLinkResolver.cs" Link="Search/SearchLinkResolver.cs" />
     <Compile Include="../../src/Desktop/BiliCopilot.UI/Services/Search/ISearchLinkNavigator.cs" Link="Search/ISearchLinkNavigator.cs" />
     <ProjectReference Include="..\..\externals\bili-kernel\src\BiliKernel.Abstractions\BiliKernel.Abstractions.csproj" />
@@ -92,6 +100,7 @@
   <ItemGroup>
     <Compile Include="../../src/Desktop/BiliCopilot.UI/Update/UpdateDownloadProbe.cs" Link="Update/UpdateDownloadProbe.cs" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Toolkits\Pure\*.cs" Link="Toolkits\Pure\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Libs\Richasy.WinUIKernel.Share\Toolkits\SharedSettingsToolkit.cs" Link="Toolkits\SharedSettingsToolkit.cs" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Services\ListeningLyricsSource.cs" Link="Services\ListeningLyricsSource.cs" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Toolkits\IdToolkit.cs" Link="Toolkits\IdToolkit.cs" />
     <Compile Include="..\..\src\Desktop\BiliCopilot.UI\Services\AppLinks\AppLinkActivationGate.cs" Link="AppLinks\AppLinkActivationGate.cs" />

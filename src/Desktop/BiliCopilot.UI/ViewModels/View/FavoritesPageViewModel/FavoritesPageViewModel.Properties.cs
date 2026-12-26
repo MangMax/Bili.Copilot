@@ -1,5 +1,6 @@
 ﻿// Copyright (c) Bili Copilot. All rights reserved.
 
+using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Items;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
@@ -15,9 +16,10 @@ public sealed partial class FavoritesPageViewModel
 {
     private readonly IFavoriteService _service;
     private readonly ILogger<FavoritesPageViewModel> _logger;
+    private SectionListState _folderState;
 
     [ObservableProperty]
-    public partial IFavoriteSectionDetailViewModel CurrentSection { get; set; }
+    public partial IFavoriteSectionDetailViewModel? CurrentSection { get; private set; }
 
     [ObservableProperty]
     public partial bool IsLoading { get; set; }

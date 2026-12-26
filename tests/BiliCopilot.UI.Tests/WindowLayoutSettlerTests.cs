@@ -18,7 +18,7 @@ public sealed class WindowLayoutSettlerTests
             WindowLayoutTarget.Frame(Compact, Target),
             () => { reads++; return new WindowLayoutSample(Compact, constrained, false); },
             TimeSpan.FromMilliseconds(120),
-            (_, token) => Task.Delay(1, token));
+            ThreeFrames());
 
         Assert.Equal(WindowLayoutOutcome.Constrained, result.Outcome);
         Assert.Equal(constrained, result.Sample.Bounds);
@@ -57,7 +57,7 @@ public sealed class WindowLayoutSettlerTests
             WindowLayoutTarget.Frame(Compact, Target),
             () => new WindowLayoutSample(Compact, new WindowRect(0, 0, 600 + reads++, 360), false),
             TimeSpan.FromMilliseconds(120),
-            (_, token) => Task.Delay(1, token));
+            ThreeFrames());
 
         Assert.Equal(WindowLayoutOutcome.TimedOut, result.Outcome);
         Assert.Contains("settl", result.Diagnostic, StringComparison.OrdinalIgnoreCase);
@@ -71,7 +71,7 @@ public sealed class WindowLayoutSettlerTests
             WindowLayoutTarget.Presenter(Ordinary),
             () => new WindowLayoutSample(Compact, Target, false),
             TimeSpan.FromMilliseconds(120),
-            (_, token) => Task.Delay(1, token));
+            ThreeFrames());
 
         Assert.Equal(WindowLayoutOutcome.TimedOut, result.Outcome);
         Assert.Equal(Compact, result.Sample.Mode);
@@ -91,7 +91,7 @@ public sealed class WindowLayoutSettlerTests
             WindowLayoutTarget.MaximizedState(),
             () => new WindowLayoutSample(Ordinary, Target, false),
             TimeSpan.FromMilliseconds(120),
-            (_, token) => Task.Delay(1, token));
+            ThreeFrames());
 
         Assert.Equal(WindowLayoutOutcome.TimedOut, missingMaximize.Outcome);
 
@@ -167,6 +167,13 @@ public sealed class WindowLayoutSettlerTests
 
         Assert.Equal(WindowLayoutOutcome.TimedOut, result.Outcome);
         Assert.True(Environment.TickCount64 - started < 2000);
+    }
+
+    private static Func<TimeSpan, CancellationToken, Task> ThreeFrames()
+    {
+        var frames = 3;
+        var noMoreFrames = new TaskCompletionSource();
+        return (_, _) => frames-- > 0 ? Task.CompletedTask : noMoreFrames.Task;
     }
 
     private static Task<WindowLayoutResult> WaitAsync(

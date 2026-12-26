@@ -3,6 +3,49 @@ using Microsoft.UI.Xaml.Controls;
 
 public sealed class SlidingTabBarTests
 {
+    [Theory]
+    [InlineData(1, 10)]
+    [InlineData(1.25, 9.6)]
+    [InlineData(1.5, 10.666666666666666)]
+    public void CenteredTabsSettleAcrossTheOverflowBoundary(double scale, double frameWidth)
+    {
+        var tabs = CreateLaidOutTabs(out _, out _);
+        tabs.XamlRoot.RasterizationScale = scale;
+        tabs.TestTrack.ActualWidth = 400;
+
+        // A centered bar grows with the arrows until it reaches the width of its parent.
+        CheckLayout(600, Visibility.Collapsed);
+        CheckLayout(400 - (2 / scale), Visibility.Visible);
+        CheckLayout(400 - (1 / scale), Visibility.Collapsed);
+        CheckLayout(600, Visibility.Collapsed);
+
+        void CheckLayout(double limit, Visibility expected)
+        {
+            for (var pass = 0; pass < 3; pass++)
+            {
+                var arrows = tabs.TestScrollRight.Visibility == Visibility.Visible ? 48 : 0;
+                var width = Math.Min(400 + arrows, limit);
+                tabs.ActualWidth = width + frameWidth;
+                tabs.TestScrollArea.ActualWidth = width;
+                tabs.TestScroller.ViewportWidth = width - arrows;
+                tabs.TestScroller.ScrollableWidth = 400 - tabs.TestScroller.ViewportWidth;
+                tabs.RaiseLayoutUpdated();
+                Assert.Equal(expected, tabs.TestScrollLeft.Visibility);
+                Assert.Equal(expected, tabs.TestScrollRight.Visibility);
+            }
+        }
+    }
+
+    [Fact]
+    public void UnmeasuredBarDoesNotShowArrowsForAnAlreadyMeasuredTrack()
+    {
+        var tabs = CreateLaidOutTabs(out _, out _);
+        tabs.TestTrack.ActualWidth = 400;
+        tabs.RaiseLayoutUpdated();
+        Assert.Equal(Visibility.Collapsed, tabs.TestScrollLeft.Visibility);
+        Assert.Equal(Visibility.Collapsed, tabs.TestScrollRight.Visibility);
+    }
+
     [Fact]
     public void OverflowArrowsScrollWithoutChangingSelectionAndDisappearWhenItemsFit()
     {
@@ -10,17 +53,18 @@ public sealed class SlidingTabBarTests
         var changes = 0;
         tabs.SelectionChanged += (_, _) => changes++;
         tabs.ActualWidth = 228;
+        tabs.TestScrollArea.ActualWidth = 218;
         tabs.TestTrack.ActualWidth = 400;
-        tabs.TestScroller.ViewportWidth = 172;
-        tabs.TestScroller.ScrollableWidth = 228;
+        tabs.TestScroller.ViewportWidth = 170;
+        tabs.TestScroller.ScrollableWidth = 230;
         tabs.RaiseLayoutUpdated();
         Assert.Equal(Visibility.Visible, tabs.TestScrollRight.Visibility);
         Assert.False(tabs.TestScrollLeft.IsEnabled);
         Assert.True(tabs.TestScrollRight.IsEnabled);
         tabs.TestScroll(1);
-        Assert.Equal(172, tabs.TestScroller.HorizontalOffset);
+        Assert.Equal(170, tabs.TestScroller.HorizontalOffset);
         tabs.TestScroll(1);
-        Assert.Equal(228, tabs.TestScroller.HorizontalOffset);
+        Assert.Equal(230, tabs.TestScroller.HorizontalOffset);
         Assert.False(tabs.TestScrollRight.IsEnabled);
         tabs.TestSettings.AnimationsEnabled = false;
         tabs.TestScroll(-1);
@@ -30,9 +74,30 @@ public sealed class SlidingTabBarTests
         Assert.Same(first.Tag, tabs.SelectedItem);
         Assert.Equal(0, changes);
         tabs.ActualWidth = 420;
+        tabs.TestScrollArea.ActualWidth = 410;
+        tabs.TestScroller.ViewportWidth = 362;
+        tabs.TestScroller.ScrollableWidth = 38;
         tabs.RaiseLayoutUpdated();
         Assert.Equal(Visibility.Collapsed, tabs.TestScrollLeft.Visibility);
         Assert.Equal(Visibility.Collapsed, tabs.TestScrollRight.Visibility);
+    }
+
+    [Fact]
+    public void SubpixelRoundingDoesNotInterruptTheSelectionAnimation()
+    {
+        var tabs = CreateLaidOutTabs(out _, out var second);
+        tabs.XamlRoot.RasterizationScale = 1.25;
+        tabs.TestSelector.SelectedItem = second;
+        second.Left += 0.001;
+        second.ActualWidth -= 0.001;
+        tabs.RaiseLayoutUpdated();
+        Assert.NotEmpty(tabs.TestIndicator.Animations);
+        Assert.Equal(110, tabs.TestTranslation.X);
+
+        second.Left = 110.8;
+        tabs.RaiseLayoutUpdated();
+        Assert.Empty(tabs.TestIndicator.Animations);
+        Assert.Equal(110.8, tabs.TestTranslation.X);
     }
 
     [Fact]

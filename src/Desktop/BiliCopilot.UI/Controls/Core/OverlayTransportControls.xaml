@@ -391,6 +391,7 @@
                 <StackPanel Orientation="Horizontal">
                     <Button
                         AutomationProperties.AutomationId="PrevButton"
+                        AutomationProperties.Name="{ext:Locale Name=PlayPrevious}"
                         x:Name="PrevButton"
                         Margin="0,0,8,0"
                         Command="{x:Bind ViewModel.PlayPreviousCommand, Mode=OneWay}"
@@ -409,6 +410,7 @@
                         Visibility="{x:Bind ViewModel.IsLive, Mode=OneWay, Converter={StaticResource BoolToVisibilityReverseConverter}, FallbackValue=Visible}">
                         <Button
                             AutomationProperties.AutomationId="BackwardButton"
+                            AutomationProperties.Name="{ext:Locale Name=TaskbarSeekBackward}"
                             x:Name="BackwardButton"
                             Margin="0,0,8,0"
                             Command="{x:Bind ViewModel.SkipBackwardCommand, Mode=OneWay}"
@@ -424,6 +426,7 @@
                     <Grid>
                         <Button
                             AutomationProperties.AutomationId="PlayPauseButton"
+                            AutomationProperties.Name="{x:Bind GetPlayPauseTip(ViewModel.Player.IsPlaying), Mode=OneWay}"
                             x:Name="PlayPauseButton"
                             Click="OnPlayPauseButtonClick"
                             HorizontalAlignment="Center"
@@ -450,6 +453,7 @@
                         Visibility="{x:Bind ViewModel.IsLive, Mode=OneWay, Converter={StaticResource BoolToVisibilityReverseConverter}, FallbackValue=Visible}">
                         <Button
                             AutomationProperties.AutomationId="ForwardButton"
+                            AutomationProperties.Name="{ext:Locale Name=TaskbarSeekForward}"
                             x:Name="ForwardButton"
                             Margin="8,0,0,0"
                             Command="{x:Bind ViewModel.SkipForwardCommand, Mode=OneWay}"
@@ -464,6 +468,7 @@
                     </StackPanel>
                     <Button
                         AutomationProperties.AutomationId="NextButton"
+                        AutomationProperties.Name="{ext:Locale Name=PlayNext}"
                         x:Name="NextButton"
                         Margin="8,0,0,0"
                         Command="{x:Bind ViewModel.PlayNextCommand, Mode=OneWay}"
@@ -818,6 +823,7 @@
                     </Grid>
                     <Button
                         AutomationProperties.AutomationId="SpeedButton"
+                        AutomationProperties.Name="{x:Bind GetSpeedText(ViewModel.Player.PlaybackRate), Mode=OneWay}"
                         x:Name="SpeedButton"
                         Margin="0,0,8,0"
                         VerticalAlignment="Center"
@@ -1341,6 +1347,7 @@
                     </Button>
                     <Button
                         AutomationProperties.AutomationId="CompactOverlayButton"
+                        AutomationProperties.Name="{x:Bind GetCompactOverlayTip(ViewModel.Player.IsCompactOverlay), Mode=OneWay}"
                         x:Name="CompactOverlayButton"
                         Margin="0,0,8,0"
                         VerticalAlignment="Center"
@@ -1363,6 +1370,7 @@
                     </Grid>
                     <Button
                         AutomationProperties.AutomationId="FullScreenButton"
+                        AutomationProperties.Name="{x:Bind GetFullScreenTip(ViewModel.Player.IsFullScreen), Mode=OneWay}"
                         x:Name="FullScreenButton"
                         Margin="0,0,8,0"
                         VerticalAlignment="Center"

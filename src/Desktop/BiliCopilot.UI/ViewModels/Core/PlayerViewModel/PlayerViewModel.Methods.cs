@@ -701,7 +701,7 @@ public sealed partial class PlayerViewModel
     private async Task ApplyDemuxerCacheProfileAsync(MpvClient client)
     {
         var cacheSize = SettingsToolkit.ReadLocalSetting(SettingNames.MaxCacheSize, 300d);
-        var cacheSeconds = SettingsToolkit.ReadLocalSetting(SettingNames.MaxCacheSeconds, 360d);
+        var cacheSeconds = UserPreferences.MaxCacheSeconds;
         var backCacheSize = SettingsToolkit.ReadLocalSetting(SettingNames.MaxBackCacheSize, PlaybackRouting.PlaybackNetworkPolicy.DefaultBackCacheMebibytes);
         await client.SetDemuxerMaxBytesAsync($"{Convert.ToInt32(cacheSize)}MiB");
         await client.SetDemuxerReadheadSecondsAsync(Convert.ToInt32(cacheSeconds));

@@ -81,7 +81,9 @@
                 Description="{ext:Locale Name=GenCommandWithoutCredentialDescription}"
                 Header="{ext:Locale Name=GenCommandWithoutCredential}"
                 IsEnabled="{x:Bind ViewModel.UseExternalBBDown, Mode=OneWay}">
-                <ToggleSwitch IsOn="{x:Bind ViewModel.WithoutCredentialWhenGenDownloadCommand, Mode=TwoWay}" />
+                <ToggleSwitch
+                    IsEnabled="{x:Bind ViewModel.OnlyCopyCommandWhenDownload, Mode=OneWay, Converter={StaticResource ObjectToBoolReverseConverter}}"
+                    IsOn="{x:Bind ViewModel.WithoutCredentialWhenGenDownloadCommand, Mode=TwoWay}" />
             </base:SettingsCard>
         </base:SettingsExpander.Items>
     </base:SettingsExpander>

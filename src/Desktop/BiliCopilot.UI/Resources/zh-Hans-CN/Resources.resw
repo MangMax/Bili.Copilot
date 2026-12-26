@@ -1102,6 +1102,7 @@
   <data name="PlaybackAccountTitle" xml:space="preserve"><value>{0}  ·  播放账户 {1}</value></data>
   <data name="SwitchBiliAccountFailed" xml:space="preserve"><value>暂时无法切换账户，请稍后重试。</value></data>
   <data name="LoadBiliAccountsFailed" xml:space="preserve"><value>无法启动账户会话。请关闭窗口后重试，账户文件仍保留。</value></data>
+  <data name="LayoutRecoveryFailed" xml:space="preserve"><value>页面布局失败，已停止自动重启。你可以手动重启应用。如果问题仍然存在，请附上以下文件夹中的日志反馈问题。&#xA;{0}</value></data>
   <data name="NativeSignInSendCode" xml:space="preserve"><value>获取验证码</value></data>
   <data name="MainEpisode" xml:space="preserve">
     <value>正片</value>
@@ -2517,13 +2518,13 @@
     <value>下载时仅复制命令</value>
   </data>
   <data name="CopyCommandWhenDownloadDescription" xml:space="preserve">
-    <value>尝试下载对应内容时仅复制生成的命令而不实际下载</value>
+    <value>仅复制 BBDown 命令，不启动下载。复制的命令始终不含 Cookie 和访问令牌。</value>
   </data>
   <data name="GenCommandWithoutCredential" xml:space="preserve">
-    <value>生成命令时不包含身份验证</value>
+    <value>启动外部 BBDown 时不传递登录信息</value>
   </data>
   <data name="GenCommandWithoutCredentialDescription" xml:space="preserve">
-    <value>在生成命令时去除 Cookie, 访问令牌等身份信息</value>
+    <value>开启后不向外部程序传递 Cookie 和访问令牌，部分内容和清晰度可能不可用。</value>
   </data>
   <data name="UseExternalBBDown" xml:space="preserve">
     <value>下载时调用外部BBDown</value>
@@ -3948,6 +3949,19 @@
   <data name="DownloadTaskQueued" xml:space="preserve">
     <value>已加入下载，可在主窗口的「下载」查看。</value>
   </data>
+  <data name="DownloadHistoryRecovered" xml:space="preserve">
+    <value>部分下载记录已损坏。已备份原文件并恢复可用记录。</value>
+  </data>
+  <data name="DownloadHistoryUnavailable" xml:space="preserve">
+    <value>暂时无法读取或保存下载记录，请重新打开下载页重试。</value>
+  </data>
+  <data name="DownloadQueueReadFailed" xml:space="preserve"><value>部分下载任务未能恢复，原记录已保留。</value></data>
+  <data name="DownloadQueueSaveFailed" xml:space="preserve"><value>未能保存全部下载任务。现在退出，部分任务可能无法恢复。</value></data>
+  <data name="DownloadQueueWrongAccount" xml:space="preserve"><value>请登录创建此任务的账号后继续下载。</value></data>
+  <data name="DownloadQueueExit" xml:space="preserve"><value>有未完成的下载</value></data>
+  <data name="DownloadQueueExitDescription" xml:space="preserve"><value>还有 {0} 个未完成的下载任务。退出前将暂停并保存，使用原账号重新打开「下载」后可以继续。</value></data>
+  <data name="DownloadQueuePauseAndContinue" xml:space="preserve"><value>保存并退出</value></data>
+  <data name="DownloadQueueExitAnyway" xml:space="preserve"><value>仍然退出</value></data>
   <data name="DownloadPartVideoUnavailable" xml:space="preserve"><value>无法播放，未找到可用的本地视频</value></data>
   <data name="DownloadPartIndexUnavailable" xml:space="preserve"><value>无法播放，分集索引缺失或不匹配</value></data>
   <data name="DownloadFileMissing" xml:space="preserve">
@@ -3992,7 +4006,8 @@
   <data name="DownloadPartRetryHelp" xml:space="preserve"><value>只重试这一集。</value></data>
   <data name="DownloadPreviewSubtitle" xml:space="preserve"><value>预览字幕</value></data>
   <data name="DownloadDanmakuSummary" xml:space="preserve"><value>{0:N0} 条 · 下载于 {1:d}</value></data>
-  <data name="DownloadDeleteDanmakuConfirm" xml:space="preserve"><value>确定从磁盘删除“{0}”及同一分P的其他 XML 弹幕副本？</value></data>
+  <data name="DownloadDanmakuReadOnly" xml:space="preserve"><value>旧记录未注明文件来源，只读</value></data>
+  <data name="DownloadDeleteDanmakuConfirm" xml:space="preserve"><value>确定从磁盘删除“{0}”及本应用为同一分P保存的其他 XML 弹幕副本？</value></data>
   <data name="DownloadWaiting" xml:space="preserve"><value>等待下载</value></data>
   <data name="DownloadResolving" xml:space="preserve"><value>正在解析播放地址</value></data>
   <data name="DownloadExtras" xml:space="preserve"><value>正在获取字幕、封面或弹幕</value></data>
@@ -4044,7 +4059,7 @@
   <data name="DownloadNamingStandardExample" xml:space="preserve"><value>按类型分目录，普通视频用标题和 BV 号区分同名作品。&#xA;视频/旅行 [BV…]/P02 - 海边.mp4</value></data>
   <data name="DownloadNamingCreatorExample" xml:space="preserve"><value>先按 UP 主分目录，再按作品分类。&#xA;小明/视频/旅行 [BV…]/P02 - 海边.mp4</value></data>
   <data name="DownloadNamingMediaLibraryExample" xml:space="preserve"><value>按 Emby、Plex、Jellyfin 常用格式整理。&#xA;TV Shows/旅行/Season 01/旅行 - S01E02 - 海边.mp4&#xA;Movies/片名/片名.mp4&#xA;不查询 TMDB，匹配结果取决于媒体库。</value></data>
-  <data name="DownloadNamingLegacyExample" xml:space="preserve"><value>沿用原有目录和文件名格式。&#xA;旅行/[P02]海边.mp4</value></data>
+  <data name="DownloadNamingLegacyExample" xml:space="preserve"><value>沿用原有目录和文件名格式。为保护同名文件，单独下载弹幕或视频附带弹幕时使用“按作品分类”。&#xA;旅行/[P02]海边.mp4</value></data>
   <data name="DownloadNamingScope" xml:space="preserve"><value>示例省略版本后缀。仅影响新建的内置任务，已有文件不变。</value></data>
   <data name="DownloadNamingExternal" xml:space="preserve"><value>外部 BBDown 沿用原有规则。关闭外部下载后可更改命名方式。</value></data>
   <data name="MaxConcurrentDownloads" xml:space="preserve"><value>同时下载数量</value></data>
@@ -4320,7 +4335,7 @@
   <data name="ListeningRuleSaved" xml:space="preserve"><value>已应用到本合集，未匹配的标题保留原样</value></data>
   <data name="ListeningRuleCleared" xml:space="preserve"><value>已清除本合集规则</value></data>
   <data name="ListeningAutoIdentify" xml:space="preserve"><value>听视频时自动识别歌曲</value></data>
-  <data name="ListeningAutoIdentifyHint" xml:space="preserve"><value>优先使用本地匹配和合集规则。需要识别时，将标题、作者和最多 8 行字幕发送给默认文本模型，可能消耗额度。歌名和歌手会用于搜索 LRCLIB，匹配结果保存在本机。</value></data>
+  <data name="ListeningAutoIdentifyHint" xml:space="preserve"><value>仅对当前账户生效。优先使用本地匹配和合集规则。需要识别时，将标题、作者和最多 8 行字幕发送给此账户的默认文本模型，可能消耗额度。歌名和歌手会用于搜索 LRCLIB，匹配结果保存在本机。</value></data>
   <data name="ListeningRuleStrategy" xml:space="preserve"><value>切集时优先使用合集规则</value></data>
   <data name="ListeningAIStrategy" xml:space="preserve"><value>切集时自动识别歌曲</value></data>
   <data name="ListeningCaptionStrategy" xml:space="preserve"><value>切集时默认使用视频字幕</value></data>

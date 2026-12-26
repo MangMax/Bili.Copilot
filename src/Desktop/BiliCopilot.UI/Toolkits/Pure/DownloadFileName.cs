@@ -22,6 +22,28 @@ internal static partial class DownloadFileName
 
     internal static string Stem(string path) => FormatSuffix().Replace(Path.GetFileNameWithoutExtension(path), string.Empty);
 
+    internal static bool IsMedia(string path)
+        => Path.GetExtension(path).ToLowerInvariant() is ".mp4" or ".m4a" or ".mp3" or ".flac";
+
+    internal static bool IsDanmaku(string path) => Path.GetExtension(path).Equals(".xml", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsSubtitleFile(string path)
+        => Path.GetExtension(path).ToLowerInvariant() is ".srt" or ".vtt"
+            || (Path.GetExtension(path).Equals(".ass", StringComparison.OrdinalIgnoreCase)
+                && Path.GetFileNameWithoutExtension(path).Contains('.') && !File.Exists(Path.ChangeExtension(path, ".xml")));
+
+    internal static string AlternateDanmakuPath(string mediaPath)
+        => Path.ChangeExtension(mediaPath, $".bilicopilot-{Guid.NewGuid():N}.xml");
+
+    internal static string DanmakuStem(string stem)
+    {
+        var extension = Path.GetExtension(stem);
+        const string marker = ".bilicopilot-";
+        return extension.StartsWith(marker, StringComparison.OrdinalIgnoreCase)
+            && Guid.TryParseExact(extension.AsSpan(marker.Length), "N", out _)
+            ? stem[..^extension.Length] : stem;
+    }
+
     internal static string Key(string path) => Path.Combine(Path.GetDirectoryName(path) ?? string.Empty, Stem(path));
 
     internal static string SubtitleStem(string path) => LanguageSuffix().Replace(Stem(path), string.Empty);
@@ -71,8 +93,21 @@ internal sealed class DownloadArtifactIndex
     private readonly Dictionary<string, string?> _keys = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _identities = new(StringComparer.OrdinalIgnoreCase);
 
-    internal DownloadArtifactIndex(IEnumerable<string> mediaPaths, IEnumerable<DownloadPlaybackFile> files)
+    internal DownloadArtifactIndex(IEnumerable<string> outputs, IEnumerable<DownloadPlaybackFile> files, IEnumerable<string>? ownedDanmaku = null)
     {
+        var owned = ownedDanmaku as IReadOnlySet<string> ?? ownedDanmaku?.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var readOnly = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var paths = new List<string>();
+        foreach (var output in outputs.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (DownloadFileName.IsDanmaku(output) && owned?.Contains(output) != true)
+                readOnly.Add(output);
+            else
+                paths.Add(output);
+        }
+
+        Paths = paths;
+        ReadOnlyDanmaku = readOnly;
         foreach (var file in files)
         {
             if (!string.IsNullOrWhiteSpace(file.VideoId) && !string.IsNullOrWhiteSpace(file.PartId))
@@ -80,7 +115,7 @@ internal sealed class DownloadArtifactIndex
         }
 
         var audioStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var path in mediaPaths)
+        foreach (var path in Paths.Where(DownloadFileName.IsMedia))
         {
             var normalized = DownloadFileName.Key(path);
             if (_keys.TryGetValue(path, out var key) && key is not null)
@@ -101,6 +136,30 @@ internal sealed class DownloadArtifactIndex
             _normalized.TryAdd(stem, stem);
     }
 
+    // 只有下载引擎和刷新弹幕实际返回的路径才是可管理的产物。同名发现仅供播放时读取。
+    internal IReadOnlyList<string> Paths { get; }
+
+    internal IReadOnlySet<string> ReadOnlyDanmaku { get; }
+
+    internal IEnumerable<string> DanmakuCopies => Paths.Where(DownloadFileName.IsDanmaku);
+
+    internal string? FindOwnedDanmaku(string mediaPath)
+        => DanmakuCopies.Where(path => Matches(path, false, mediaPath, false) && File.Exists(path))
+            .MaxBy(File.GetLastWriteTimeUtc);
+
+    internal string? FindPlaybackDanmaku(string mediaPath)
+        => FindOwnedDanmaku(mediaPath) ?? ReadOnlyDanmaku.Where(path =>
+            Matches(path, false, mediaPath, false) && File.Exists(path)).MaxBy(File.GetLastWriteTimeUtc);
+
+    internal IEnumerable<string> EpisodeFiles(IEnumerable<string> paths, string key)
+        => Paths.Intersect(paths, StringComparer.OrdinalIgnoreCase)
+            .Where(path => string.Equals(EpisodeKey(path, DownloadFileName.IsSubtitleFile(path)), key, StringComparison.OrdinalIgnoreCase));
+
+    internal string[] DeletionPaths(string selected)
+        => Path.GetExtension(selected).Equals(".xml", StringComparison.OrdinalIgnoreCase)
+            ? DanmakuDeletionPaths(DanmakuCopies, selected)
+            : Paths.Where(path => string.Equals(path, selected, StringComparison.OrdinalIgnoreCase)).ToArray();
+
     // Never select an arbitrary identity when multiple videos share a basename.
     private static void Add(Dictionary<string, string?> map, string stem, string key)
         => map[stem] = map.TryGetValue(stem, out var previous) && !string.Equals(previous, key, StringComparison.OrdinalIgnoreCase) ? null : key;
@@ -119,6 +178,7 @@ internal sealed class DownloadArtifactIndex
         var stem = ExactStem(path);
         if (Path.GetExtension(path).Equals(".xml", StringComparison.OrdinalIgnoreCase))
         {
+            stem = DownloadFileName.DanmakuStem(stem);
             // A versioned XML without its own media may be left over from a different episode.
             if (_exact.TryGetValue(stem, out var exact))
                 return exact ?? path;

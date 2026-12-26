@@ -27,7 +27,10 @@ internal sealed class WorkspaceChatClient(ModelWorkspace workspace, VideoTaskAge
         return workspace.IsCurrent(snapshot.Route) ? Task.CompletedTask : throw Changed();
     }
 
-    public async Task<string> CompleteAsync(AIChatConfigSnapshot snapshot, string prompt, Action<string>? onDelta, CancellationToken cancellationToken = default)
+    public Task<string> CompleteAsync(AIChatConfigSnapshot snapshot, string prompt, Action<string>? onDelta, CancellationToken cancellationToken = default)
+        => CompleteAsync(snapshot, prompt, onDelta, static () => true, cancellationToken);
+
+    internal async Task<string> CompleteAsync(AIChatConfigSnapshot snapshot, string prompt, Action<string>? onDelta, Func<bool> isApproved, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, workspace.Lifetime);
         timeout.CancelAfter(TimeSpan.FromSeconds(100));
@@ -41,7 +44,7 @@ internal sealed class WorkspaceChatClient(ModelWorkspace workspace, VideoTaskAge
         try
         {
             return await agent.ChatAsync(ModelEndpoints.ForChat(model.Connection, route.ModelId, route.Effort), model.Key, prompt,
-                onDelta, () => workspace.IsCurrent(route), timeout.Token).ConfigureAwait(false);
+                onDelta, () => workspace.IsCurrent(route) && isApproved(), timeout.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested || workspace.Lifetime.IsCancellationRequested)
         {

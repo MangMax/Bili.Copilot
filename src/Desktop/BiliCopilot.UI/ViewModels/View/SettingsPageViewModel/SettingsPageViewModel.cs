@@ -93,7 +93,7 @@ public sealed partial class SettingsPageViewModel : ViewModelBase
         UseIntegrationWhenSinglePlayWindow = SettingsToolkit.ReadLocalSetting(SettingNames.UseIntegrationWhenSinglePlayWindow, true);
         MaxCacheSize = SettingsToolkit.ReadLocalSetting(SettingNames.MaxCacheSize, 300d); // Default to 300 MB
         MaxBackCacheSize = SettingsToolkit.ReadLocalSetting(SettingNames.MaxBackCacheSize, PlaybackRouting.PlaybackNetworkPolicy.DefaultBackCacheMebibytes);
-        MaxCacheSeconds = SettingsToolkit.ReadLocalSetting(SettingNames.MaxCacheSeconds, 300d); // Default to 300 seconds
+        MaxCacheSeconds = UserPreferences.MaxCacheSeconds;
         HrSeek = SettingsToolkit.ReadLocalSetting(SettingNames.HrSeek, HrSeekType.Default);
         MaxVolume = SettingsToolkit.ReadLocalSetting(SettingNames.MaxVolume, 100d);
         AudioExclusiveEnabled = SettingsToolkit.ReadLocalSetting(SettingNames.AudioExclusiveEnabled, false);
@@ -119,7 +119,6 @@ public sealed partial class SettingsPageViewModel : ViewModelBase
         WithoutCredentialWhenGenDownloadCommand = SettingsToolkit.ReadLocalSetting(SettingNames.WithoutCredentialWhenGenDownloadCommand, false);
         FilterAISubtitle = SettingsToolkit.ReadLocalSetting(SettingNames.FilterAISubtitle, true);
         MaxConcurrentDownloads = SettingsToolkit.ReadLocalSetting(SettingNames.MaxConcurrentDownloads, 2d);
-        AutoIdentifyListeningSong = SettingsToolkit.ReadLocalSetting(SettingNames.AutoIdentifyListeningSong, false);
         IsAIStreamingResponse = SettingsToolkit.ReadLocalSetting(SettingNames.IsAIStreamingResponse, true);
         if (string.IsNullOrEmpty(DefaultDownloadPath))
         {
@@ -129,7 +128,7 @@ public sealed partial class SettingsPageViewModel : ViewModelBase
         DownloadWithDanmaku = SettingsToolkit.ReadLocalSetting(SettingNames.DownloadWithDanmaku, false);
         UseWebPlayerWhenLive = SettingsToolkit.ReadLocalSetting(SettingNames.UseWebPlayerWhenLive, false);
         LiveDanmakuHighlightKeywords = SettingsToolkit.ReadLocalSetting(SettingNames.LiveDanmakuHighlightKeywords, string.Empty);
-        ShowSearchRecommend = SettingsToolkit.ReadLocalSetting(SettingNames.ShowSearchRecommend, false);
+        ShowSearchRecommend = UserPreferences.ShowSearchRecommend;
         IncrementalRecommendRefresh = SettingsToolkit.ReadLocalSetting(SettingNames.IncrementalRecommendRefresh, false);
         RecommendSourceIndex = (int)RecommendFeedSourceSetting.Read();
 
@@ -561,9 +560,6 @@ public sealed partial class SettingsPageViewModel : ViewModelBase
         SettingsToolkit.WriteLocalSetting(SettingNames.IsTopNavBarShown, value);
         this.Get<NavigationViewModel>().IsTopNavBarShown = value;
     }
-
-    partial void OnAutoIdentifyListeningSongChanged(bool value)
-        => SettingsToolkit.WriteLocalSetting(SettingNames.AutoIdentifyListeningSong, value);
 
     partial void OnIsAIStreamingResponseChanged(bool value)
         => SettingsToolkit.WriteLocalSetting(SettingNames.IsAIStreamingResponse, value);
