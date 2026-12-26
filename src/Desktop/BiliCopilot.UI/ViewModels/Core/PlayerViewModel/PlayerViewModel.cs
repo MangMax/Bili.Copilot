@@ -59,6 +59,11 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
 
     internal bool IsSessionEnding => Session.IsClosing || Session.IsReleased;
 
+    internal PlaybackWindowAccess WindowAccess => new(
+        !IsSessionEnding && !IsListeningCollapsed && Window is { IsClosed: false, IsDisposed: false } window && window.GetWindow().IsVisible,
+        IsAudioOnly || IsListeningCollapsed,
+        UseIntegrationOperation);
+
     // Replacement and account changes must not restore or close the main window.
     internal Task CloseSilentlyAsync() => Session.CloseAsync(async () =>
     {
@@ -84,7 +89,7 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
         await ((App)Application.Current).TrayLifecycle!.ClosePlayerAsync(
             SettingsToolkit.ReadLocalSetting(SettingNames.HideMainWindowOnPlay, true),
             UseIntegrationOperation,
-            appVM.Players.Count,
+            appVM.Players.Any(player => player.WindowAccess.IsVisible),
             appVM.IsMainWindowVisible(),
             ShowMainWindow,
             async () =>
@@ -763,15 +768,13 @@ public sealed partial class PlayerViewModel(DispatcherQueue queue, ILogger<Playe
         if (hideMainWindowOnPlay && isFirstLoad)
         {
             var mainWnd = this.Get<Core.AppViewModel>().Windows.OfType<MainWindow>().First();
-            if (mainWnd.AppWindow.IsVisible)
+            var main = mainWnd.AppWindow;
+            if (main.IsVisible && main.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized })
             {
-                var scaleFactor = HwndExtensions.GetDpiForWindow(mainWnd.GetWindowHandle()) / 96d;
-                var windowLeft = SettingsToolkit.ReadLocalSetting(SettingNames.MainWindowPositionLeft, 0);
-                var windowTop = SettingsToolkit.ReadLocalSetting(SettingNames.MainWindowPositionTop, 0);
-                var windowWidth = SettingsToolkit.ReadLocalSetting(SettingNames.MainWindowWidth, 1120d);
-                var windowHeight = SettingsToolkit.ReadLocalSetting(SettingNames.MainWindowHeight, 740d);
-                Window.GetWindow().MoveAndResize(new Windows.Graphics.RectInt32(windowLeft, windowTop, Convert.ToInt32(windowWidth * scaleFactor), Convert.ToInt32(windowHeight * scaleFactor)));
-                if (SettingsToolkit.ReadLocalSetting(SettingNames.IsMainWindowMaximized, false))
+                var position = main.Position;
+                var size = main.Size;
+                Window.GetWindow().MoveAndResize(new Windows.Graphics.RectInt32(position.X, position.Y, size.Width, size.Height));
+                if (main.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Maximized })
                 {
                     (Window.GetWindow().Presenter as OverlappedPresenter)?.Maximize();
                 }

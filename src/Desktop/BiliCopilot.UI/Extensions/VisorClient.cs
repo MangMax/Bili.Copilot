@@ -65,12 +65,11 @@ public sealed class VisorClient
     /// <summary>
     /// 初始化 Visor
     /// </summary>
-    public static Task<VisorResponse?> InitializeAsync(int originalSpeed, int expectedSpeed, bool enabled = true)
+    public static Task<VisorResponse?> InitializeAsync(int expectedSpeed, bool enabled)
     {
         var command = new VisorCommand
         {
             Type = VisorCommandType.Initialize,
-            OriginalSpeed = originalSpeed,
             ExpectedSpeed = expectedSpeed,
             Enabled = enabled,
         };

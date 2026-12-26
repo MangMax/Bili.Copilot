@@ -23,7 +23,8 @@
             </base:SettingsCard.HeaderIcon>
             <ToggleSwitch AutomationProperties.AutomationId="ListeningAutoIdentify"
                           AutomationProperties.Name="{ext:Locale Name=ListeningAutoIdentify}"
-                          IsOn="{x:Bind ViewModel.AutoIdentifyListeningSong, Mode=TwoWay}" />
+                          IsEnabled="{x:Bind Consent.CanConfigure, Mode=OneTime, FallbackValue=False}"
+                          IsOn="{x:Bind Consent.Enabled, Mode=TwoWay, FallbackValue=False}" />
         </base:SettingsCard>
     </StackPanel>
 </local:SettingsPageControlBase>

@@ -323,7 +323,10 @@ public sealed partial class AppUpdateViewModel : ViewModelBase
                 await DownloadAsync();
                 break;
             case AppUpdateState.RestartRequired:
-                await RestartApplicationAsync();
+                if (await App.ConfirmUpdateAsync())
+                {
+                    await RestartApplicationAsync();
+                }
                 break;
             default:
                 break;
@@ -389,7 +392,7 @@ public sealed partial class AppUpdateViewModel : ViewModelBase
 
     private async Task InstallAsync()
     {
-        if (_downloaded is null)
+        if (_downloaded is null || !await App.ConfirmUpdateAsync())
         {
             return;
         }
@@ -435,7 +438,10 @@ public sealed partial class AppUpdateViewModel : ViewModelBase
         _downloaded = null;
         State = AppUpdateState.RestartRequired;
         _logger.LogInformation("更新已安装，重启应用以完成升级");
-        await RestartApplicationAsync();
+        if (!this.Get<DownloadPageViewModel>().HasActiveDownloads)
+        {
+            await RestartApplicationAsync();
+        }
     }
 
     private string BuildFailureText()

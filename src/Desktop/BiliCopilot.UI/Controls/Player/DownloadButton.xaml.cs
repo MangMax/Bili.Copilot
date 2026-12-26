@@ -28,7 +28,7 @@ public sealed partial class DownloadButton : DownloadButtonBase
     }
 
     /// <inheritdoc/>
-    protected override void OnViewModelChanged(DownloadViewModel? oldValue, DownloadViewModel? newValue)
+    protected override async void OnViewModelChanged(DownloadViewModel? oldValue, DownloadViewModel? newValue)
     {
         if (oldValue is not null)
         {
@@ -42,6 +42,12 @@ public sealed partial class DownloadButton : DownloadButtonBase
 
         newValue.MetaInitialized += OnMetaInitialized;
         DownloadFlyout.Items.Clear();
+        Btn.IsEnabled = false;
+        await newValue.PrepareDownloadsAsync();
+        if (ReferenceEquals(ViewModel, newValue))
+        {
+            Btn.IsEnabled = true;
+        }
     }
 
     private void OnMetaInitialized(object? sender, EventArgs e)

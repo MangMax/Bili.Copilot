@@ -8,64 +8,89 @@ namespace BiliCopilot.Visor;
 /// </summary>
 public sealed class WheelScrollManager : IDisposable
 {
-    private int _originalSpeed;
-    private int _expectedSpeed;
-    private readonly Timer _timer;
-    private int? _currentSpeed;
-    private bool _isInitialized;
+    private readonly Lock _gate = new();
+    private readonly Func<uint?> _read;
+    private readonly Func<uint, bool> _write;
+    private readonly Timer? _timer;
+    private uint _expectedSpeed;
+    private (uint Original, uint Applied)? _change;
+    private bool _entered;
+    private bool _disposed;
     private DateTime _lastProcessDetectionTime = DateTime.MinValue;
     private readonly TimeSpan _autoExitTimeout = TimeSpan.FromMinutes(5);
 
     /// <summary>
     /// 是否启用滚动加速
     /// </summary>
-    public bool IsEnabled { get; set; } = true;
+    public bool IsEnabled
+    {
+        get;
+        set
+        {
+            lock (_gate)
+            {
+                field = value;
+                if (!value)
+                {
+                    Restore();
+                }
+            }
+        }
+    }
 
     public WheelScrollManager()
+        : this(GetWheelSpeed, SetWheelSpeed)
     {
-        _timer = new Timer(CheckAndAdjust, null, Timeout.Infinite, Timeout.Infinite);
+        _timer = new Timer(Poll, null, Timeout.Infinite, Timeout.Infinite);
+    }
+
+    internal WheelScrollManager(Func<uint?> read, Func<uint, bool> write)
+    {
+        _read = read;
+        _write = write;
     }
 
     /// <summary>
     /// 初始化管理器
     /// </summary>
-    public void Initialize(int originalSpeed, int expectedSpeed)
+    public void Initialize(int expectedSpeed, bool enabled = true)
     {
-        _originalSpeed = originalSpeed;
-        _expectedSpeed = expectedSpeed;
-        _isInitialized = true;
-        _timer.Change(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            UpdateSpeed(expectedSpeed);
+            IsEnabled = enabled;
+            _timer?.Change(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        }
     }
 
     /// <summary>
     /// 更新速度设置
     /// </summary>
-    public void UpdateSpeed(int originalSpeed, int expectedSpeed)
+    public void UpdateSpeed(int expectedSpeed)
     {
-        _originalSpeed = originalSpeed;
-        _expectedSpeed = expectedSpeed;
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(expectedSpeed);
+        lock (_gate)
+        {
+            if (_expectedSpeed != expectedSpeed)
+            {
+                Restore();
+                _expectedSpeed = (uint)expectedSpeed;
+            }
+        }
     }
 
     /// <summary>
     /// 检查并调整滚动速度
     /// </summary>
-    private void CheckAndAdjust(object? state)
+    private void Poll(object? state)
     {
-        if (!_isInitialized)
-        {
-            return;
-        }
-
         try
         {
-            var rodelProcesses = Process.GetProcesses()
-                .Where(p => p.ProcessName.Equals("BiliCopilot.UI", StringComparison.OrdinalIgnoreCase))
-                .ToList();
-
-            if (rodelProcesses.Count == 0)
+            var processes = Process.GetProcessesByName("BiliCopilot.UI");
+            if (processes.Length == 0)
             {
-                // 没有 BiliCopilot 进程
-                EnsureSpeed(_originalSpeed);
+                CheckAndAdjust(false);
 
                 // 检查是否需要自动退出
                 if (_lastProcessDetectionTime == DateTime.MinValue)
@@ -100,25 +125,16 @@ public sealed class WheelScrollManager : IDisposable
                 _lastProcessDetectionTime = DateTime.MinValue;
             }
 
-            // 如果未启用，始终保持原始速度
-            if (!IsEnabled)
+            try
             {
-                EnsureSpeed(_originalSpeed);
-                return;
+                CheckAndAdjust(IsEnabled && ShouldAccelerateScroll(processes));
             }
-
-            // 检查是否满足加速条件：窗口有焦点且鼠标在窗口内
-            var shouldAccelerate = ShouldAccelerateScroll(rodelProcesses);
-
-            if (shouldAccelerate)
+            finally
             {
-                // 窗口有焦点且鼠标在窗口内，设置为预期速度
-                EnsureSpeed(_expectedSpeed);
-            }
-            else
-            {
-                // 不满足条件，恢复到初始速度
-                EnsureSpeed(_originalSpeed);
+                foreach (var process in processes)
+                {
+                    process.Dispose();
+                }
             }
         }
         catch (Exception ex)
@@ -130,7 +146,7 @@ public sealed class WheelScrollManager : IDisposable
     /// <summary>
     /// 检查是否应该加速滚动：窗口有焦点且鼠标在窗口内
     /// </summary>
-    private static bool ShouldAccelerateScroll(List<Process> processes)
+    private static bool ShouldAccelerateScroll(Process[] processes)
     {
         // 获取当前前台窗口
         var foregroundWindow = GetForegroundWindow();
@@ -214,67 +230,76 @@ public sealed class WheelScrollManager : IDisposable
     }
 
     /// <summary>
-    /// 确保滚动速度设置为指定值
+    /// 同一次窗口聚焦期间只加速一次。用户中途改值时放弃恢复，直到离开后再进入。
     /// </summary>
-    private void EnsureSpeed(int targetSpeed)
+    internal void CheckAndAdjust(bool inActiveWindow)
     {
-        var currentSpeed = GetCurrentSpeed();
-        if (currentSpeed == targetSpeed)
+        lock (_gate)
         {
-            return;
-        }
-
-        SetWheelSpeed(targetSpeed);
-        _currentSpeed = targetSpeed;
-    }
-
-    /// <summary>
-    /// 获取当前滚动速度
-    /// </summary>
-    private int GetCurrentSpeed()
-    {
-        if (_currentSpeed.HasValue)
-        {
-            return _currentSpeed.Value;
-        }
-
-        unsafe
-        {
-            uint lines = 0;
-            var result = SystemParametersInfo(SPI_GETWHEELSCROLLLINES, 0, &lines, 0);
-            if (result)
+            if (_disposed)
             {
-                _currentSpeed = (int)lines;
-                return _currentSpeed.Value;
+                return;
             }
-        }
 
-        return _originalSpeed;
-    }
-
-    /// <summary>
-    /// 设置滚动速度
-    /// </summary>
-    private static void SetWheelSpeed(int lines)
-    {
-        unsafe
-        {
-            var result = SystemParametersInfo(
-                SPI_SETWHEELSCROLLLINES,
-                (uint)lines,
-                null,
-                SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
-
-            if (!result)
+            if (!IsEnabled || !inActiveWindow)
             {
-                Console.WriteLine($"Failed to set wheel speed to {lines}");
+                Restore();
+                return;
+            }
+
+            if (_change is { } change)
+            {
+                if (_read() is { } current && current != change.Applied)
+                {
+                    _change = null;
+                }
+
+                return;
+            }
+
+            if (_entered || _read() is not { } original)
+            {
+                return;
+            }
+
+            _entered = true;
+            if (original > 0 && original < _expectedSpeed && _write(_expectedSpeed))
+            {
+                _change = (original, _expectedSpeed);
             }
         }
     }
+
+    private void Restore()
+    {
+        if (_change is { } change)
+        {
+            var current = _read();
+            if (current is null || (current == change.Applied && !_write(change.Original)))
+            {
+                return;
+            }
+
+            _change = null;
+        }
+
+        _entered = false;
+    }
+
+    private static uint? GetWheelSpeed()
+        => SystemParametersInfo(SPI_GETWHEELSCROLLLINES, 0, out var lines, 0) ? lines : null;
+
+    private static bool SetWheelSpeed(uint lines)
+        => SystemParametersInfo(SPI_SETWHEELSCROLLLINES, lines, IntPtr.Zero, SPIF_SENDCHANGE);
 
     public void Dispose()
     {
-        _timer?.Dispose();
+        lock (_gate)
+        {
+            _disposed = true;
+            _timer?.Dispose();
+            Restore();
+        }
     }
 
     #region P/Invoke
@@ -297,15 +322,22 @@ public sealed class WheelScrollManager : IDisposable
 
     private const uint SPI_GETWHEELSCROLLLINES = 0x0068;
     private const uint SPI_SETWHEELSCROLLLINES = 0x0069;
-    private const uint SPIF_UPDATEINIFILE = 0x01;
     private const uint SPIF_SENDCHANGE = 0x02;
 
-    [DllImport("user32.dll", SetLastError = true)]
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", ExactSpelling = true, SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern unsafe bool SystemParametersInfo(
+    private static extern bool SystemParametersInfo(
         uint uiAction,
         uint uiParam,
-        void* pvParam,
+        out uint pvParam,
+        uint fWinIni);
+
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", ExactSpelling = true, SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern bool SystemParametersInfo(
+        uint uiAction,
+        uint uiParam,
+        IntPtr pvParam,
         uint fWinIni);
 
     [DllImport("user32.dll")]

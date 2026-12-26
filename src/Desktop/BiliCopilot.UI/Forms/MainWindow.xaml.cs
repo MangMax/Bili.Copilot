@@ -25,6 +25,7 @@ public sealed partial class MainWindow : WindowBase, ITipWindow
     private const int WindowMinHeight = 480;
     private bool _isFirstActivated = true;
     private bool _forceClose;
+    private bool _confirmingDownloads;
     private readonly InputNonClientPointerSource _moveSizeSource;
     private bool _inMoveSizeLoop;
     private InputKeyboardSource? _keyboardSource;
@@ -139,7 +140,61 @@ public sealed partial class MainWindow : WindowBase, ITipWindow
         }
     }
 
+    internal async Task<bool> ConfirmDownloadExitAsync()
+    {
+        if (_confirmingDownloads)
+        {
+            return false;
+        }
+
+        var downloads = this.Get<DownloadPageViewModel>();
+        if (downloads.UnfinishedCount == 0)
+        {
+            return true;
+        }
+
+        _confirmingDownloads = true;
+        try
+        {
+            ((App)Application.Current).TrayLifecycle?.Restore();
+            var dialog = new ContentDialog
+            {
+                XamlRoot = RootLayout.XamlRoot,
+                Title = ResourceToolkit.GetLocalizedString(StringNames.DownloadQueueExit),
+                Content = string.Format(ResourceToolkit.GetLocalizedString(StringNames.DownloadQueueExitDescription), downloads.UnfinishedCount),
+                PrimaryButtonText = ResourceToolkit.GetLocalizedString(StringNames.DownloadQueuePauseAndContinue),
+                CloseButtonText = ResourceToolkit.GetLocalizedString(StringNames.Cancel),
+                DefaultButton = ContentDialogButton.Close,
+            };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+            {
+                return false;
+            }
+
+            if (await downloads.PauseAndSaveAsync())
+            {
+                return true;
+            }
+
+            dialog.Content = ResourceToolkit.GetLocalizedString(StringNames.DownloadQueueSaveFailed);
+            dialog.PrimaryButtonText = ResourceToolkit.GetLocalizedString(StringNames.DownloadQueueExitAnyway);
+            return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        }
+        catch (Exception ex)
+        {
+            this.Get<ILogger<App>>().LogWarning(ex, "无法确认下载任务，已取消退出");
+            return false;
+        }
+        finally
+        {
+            _confirmingDownloads = false;
+        }
+    }
+
     internal async Task<bool> RequestExitAsync()
+        => await ConfirmDownloadExitAsync() && await ExitAfterConfirmationAsync();
+
+    internal async Task<bool> ExitAfterConfirmationAsync()
     {
         var app = (App)Application.Current;
         var appVM = this.Get<AppViewModel>();
@@ -204,14 +259,13 @@ public sealed partial class MainWindow : WindowBase, ITipWindow
             return;
         }
 
-        var hasPlayer = appVM.Players.Count > 0;
-        if (hasPlayer)
+        if (appVM.Players.Any(player => player.WindowAccess.IsVisible))
         {
             appVM.HideAllWindowsCommand.Execute(default);
             return;
         }
 
-        if (!await RequestExitAsync())
+        if (!await RequestExitAsync() && app.TrayLifecycle?.IsExiting == true)
         {
             _forceClose = true;
             Close();
@@ -226,56 +280,13 @@ public sealed partial class MainWindow : WindowBase, ITipWindow
         }
     }
 
-    private RectInt32 GetRenderRect(DisplayArea area)
-    {
-        var workArea = area.WorkArea;
-        var scaleFactor = HwndExtensions.GetDpiForWindow(this.GetWindowHandle()) / 96d;
-        var previousWidth = SettingsToolkit.ReadLocalSetting(SettingNames.MainWindowWidth, 1280d);
-        var previousHeight = SettingsToolkit.ReadLocalSetting(SettingNames.MainWindowHeight, 760d);
-        var width = Convert.ToInt32(previousWidth * scaleFactor);
-        var height = Convert.ToInt32(previousHeight * scaleFactor);
-
-        // 如果宽高比为 16 : 9，则计算出窗口实际宽度。
-        double maxPageWidth;
-        if (area.OuterBounds.Width * 9 == area.OuterBounds.Height * 16)
-        {
-            var maxWindowWidth = area.OuterBounds.Width / scaleFactor;
-            maxPageWidth = maxWindowWidth - 74;
-        }
-        else
-        {
-            // 取当前高度的 16 : 9 比例宽度。
-            var maxWindowWidth = area.OuterBounds.Height * 16 / 9 / scaleFactor;
-            maxPageWidth = maxWindowWidth - 74;
-        }
-
-        App.Current.Resources["MaxPageWidth"] = maxPageWidth;
-
-        // Ensure the window is not larger than the work area.
-        if (height > workArea.Height - 20)
-        {
-            height = workArea.Height - 20;
-        }
-
-        var lastPoint = GetSavedWindowPosition();
-        var isZeroPoint = lastPoint.X == 0 && lastPoint.Y == 0;
-        var isValidPosition = lastPoint.X >= workArea.X && lastPoint.Y >= workArea.Y && lastPoint.X + width <= workArea.X + workArea.Width && lastPoint.Y + height <= workArea.Y + workArea.Height;
-        var left = isZeroPoint || !isValidPosition
-            ? (workArea.Width - width) / 2d
-            : lastPoint.X;
-        var top = isZeroPoint || !isValidPosition
-            ? (workArea.Height - height) / 2d
-            : lastPoint.Y;
-        return new RectInt32(Convert.ToInt32(left), Convert.ToInt32(top), width, height);
-    }
-
     private void MoveAndResize()
     {
-        var lastPoint = GetSavedWindowPosition();
-        var displayArea = DisplayArea.GetFromPoint(lastPoint, DisplayAreaFallback.Primary)
-            ?? DisplayArea.Primary;
-        var rect = GetRenderRect(displayArea);
-        AppWindow.MoveAndResize(rect);
+        var (display, scale) = WindowPlacement.Restore(this, GetSavedWindowPosition(),
+            SettingsToolkit.ReadLocalSetting(SettingNames.MainWindowWidth, 1280d),
+            SettingsToolkit.ReadLocalSetting(SettingNames.MainWindowHeight, 760d));
+        App.Current.Resources["MaxPageWidth"] = (display.OuterBounds.Height * 16 / 9 / scale) - 74;
+
         var isMaximized = SettingsToolkit.ReadLocalSetting(SettingNames.IsMainWindowMaximized, false);
         if (isMaximized)
         {

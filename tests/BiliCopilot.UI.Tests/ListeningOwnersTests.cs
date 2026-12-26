@@ -6,6 +6,22 @@ namespace BiliCopilot.UI.Tests;
 
 public sealed class ListeningOwnersTests
 {
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, true)]
+    public void SwitchRetiresHiddenListenersAndPreservesVisibleIntegratedPlayers(
+        bool integrated, bool visible, bool shouldClose)
+    {
+        object firstLogin = 42;
+        object secondLogin = 42;
+        var listener = new PlaybackWindowAccess(visible, IsListening: true, Integrated: integrated);
+        Assert.Equal(shouldClose, listener.ShouldCloseOnAccountSwitch(firstLogin, firstLogin));
+        Assert.False(listener.ShouldCloseOnAccountSwitch(firstLogin, new object()));
+        Assert.False(listener.ShouldCloseOnAccountSwitch(firstLogin, secondLogin));
+    }
+
     [Fact]
     public void OneStopAfterThreeListensDoesNotRestorePreviousPlayers()
     {

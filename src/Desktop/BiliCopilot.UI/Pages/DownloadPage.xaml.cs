@@ -151,7 +151,7 @@ public sealed partial class DownloadPage : Page, IInitializePage, ICancelPageVie
     {
         ViewModel.PropertyChanged += OnDownloadCountChanged;
         UpdateTabCounts();
-        await ViewModel.InspectDownloadMediaAsync();
+        await Task.WhenAll(ViewModel.InspectDownloadMediaAsync(), ViewModel.RestoreQueueAsync());
         await ViewModel.LoadDownloadMetadataAsync();
         if (DownloadEpisodes.Visibility == Visibility.Visible && _detailsTask is { } task)
             UpdateEpisodeCards(task);
@@ -456,6 +456,7 @@ public sealed partial class DownloadPage : Page, IInitializePage, ICancelPageVie
         var label = !exists ? ResourceToolkit.GetLocalizedString(StringNames.DownloadFileMissing) : kind switch
         {
             DownloadOutputKind.Video => media?.Quality,
+            DownloadOutputKind.Danmaku when !task.CanDeleteOutput(path) => ResourceToolkit.GetLocalizedString(StringNames.DownloadDanmakuReadOnly),
             DownloadOutputKind.Danmaku => ReadDanmakuSummary(path),
             DownloadOutputKind.Subtitle => ReadSubtitleSummary(path),
             _ => null,
@@ -804,7 +805,7 @@ public sealed partial class DownloadPage : Page, IInitializePage, ICancelPageVie
     private async void OnDeleteDownloadFile(object sender, RoutedEventArgs args)
     {
         if (_detailsTask is not { } task || sender is not FrameworkElement { Tag: DownloadFileRow file }
-            || task.IsUpdatingDanmaku || file.IsPlaying)
+            || task.IsUpdatingDanmaku || !file.CanDelete)
         {
             return;
         }
@@ -931,7 +932,7 @@ internal sealed partial class DownloadFileRow(DownloadTaskViewModel task, string
     public string DeleteAction => $"{ResourceToolkit.GetLocalizedString(StringNames.DownloadDeleteFiles)} · {Name}";
     public string ProgressName => $"{ResourceToolkit.GetLocalizedString(StringNames.DownloadAudioPosition)} · {Name}";
     public string AudioGlyph => IsPlaying ? BiliCopilot.UI.Icons.IconGlyph.PauseFilled : BiliCopilot.UI.Icons.IconGlyph.PlayFilled;
-    public bool CanDelete => !IsPlaying;
+    public bool CanDelete => !IsPlaying && Task.CanDeleteOutput(Path);
 }
 
 /// <summary>

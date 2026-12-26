@@ -128,18 +128,17 @@ public sealed class VisorPipeServer : IDisposable
             switch (command.Type)
             {
                 case VisorCommandType.Initialize:
-                    if (command.OriginalSpeed.HasValue && command.ExpectedSpeed.HasValue)
+                    if (command.ExpectedSpeed.HasValue)
                     {
-                        _scrollManager.Initialize(command.OriginalSpeed.Value, command.ExpectedSpeed.Value);
-                        _scrollManager.IsEnabled = command.Enabled ?? true;
+                        _scrollManager.Initialize(command.ExpectedSpeed.Value, command.Enabled ?? true);
                         return new VisorResponse { Success = true, Message = "Initialized successfully" };
                     }
                     return new VisorResponse { Success = false, Message = "Missing speed parameters" };
 
                 case VisorCommandType.UpdateScrollSpeed:
-                    if (command.OriginalSpeed.HasValue && command.ExpectedSpeed.HasValue)
+                    if (command.ExpectedSpeed.HasValue)
                     {
-                        _scrollManager.UpdateSpeed(command.OriginalSpeed.Value, command.ExpectedSpeed.Value);
+                        _scrollManager.UpdateSpeed(command.ExpectedSpeed.Value);
                         return new VisorResponse { Success = true, Message = "Speed updated successfully" };
                     }
                     return new VisorResponse { Success = false, Message = "Missing speed parameters" };
@@ -153,6 +152,7 @@ public sealed class VisorPipeServer : IDisposable
                     return new VisorResponse { Success = true, Message = "Scroll accelerate disabled" };
 
                 case VisorCommandType.Shutdown:
+                    _scrollManager.Dispose();
 #pragma warning disable VSTHRD110 // Observe result of async calls
                     Task.Run(() =>
                     {

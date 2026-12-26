@@ -1,5 +1,6 @@
 ﻿// Copyright (c) Bili Copilot. All rights reserved.
 
+using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Items;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
@@ -16,11 +17,12 @@ public sealed partial class MessagePageViewModel
     private readonly IMessageService _service;
     private readonly ILogger<MessagePageViewModel> _logger;
 
-    private bool _preventLoadMore;
+    private SectionListState _chatState;
+    private int _chatRequest;
     private long? _chatSessionOffset;
 
     [ObservableProperty]
-    public partial IMessageSectionDetailViewModel CurrentSection { get; set; }
+    public partial IMessageSectionDetailViewModel? CurrentSection { get; private set; }
 
     [ObservableProperty]
     public partial bool IsLoading { get; set; }

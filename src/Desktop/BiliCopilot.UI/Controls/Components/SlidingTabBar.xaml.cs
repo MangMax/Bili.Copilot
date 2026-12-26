@@ -166,13 +166,27 @@ public sealed partial class SlidingTabBar : UserControl
         UpdateIndicator(_animateNextLayout);
     }
 
-    private void OnScrollViewChanged(object sender, ScrollViewerViewChangedEventArgs e) => UpdateScrollButtons();
+    private void OnScrollViewChanged(object sender, ScrollViewerViewChangedEventArgs e) => UpdateScrollButtonStates();
 
     private void UpdateScrollButtons()
     {
-        var visibility = Track.ActualWidth > Math.Max(0, ActualWidth - 10) ? Visibility.Visible : Visibility.Collapsed;
-        ScrollLeftButton.Visibility = visibility;
-        ScrollRightButton.Visibility = visibility;
+        // The inner grid spans all three columns even when the arrows narrow the viewport.
+        // Allow one physical pixel for independent layout rounding of the track and grid.
+        var scale = _root?.RasterizationScale ?? 1;
+        var width = ScrollArea.ActualWidth;
+        var overflow = width > 0 && Math.Round(Track.ActualWidth * scale) > Math.Round(width * scale) + 1;
+        var visibility = overflow ? Visibility.Visible : Visibility.Collapsed;
+        if (ScrollLeftButton.Visibility != visibility)
+        {
+            ScrollLeftButton.Visibility = visibility;
+            ScrollRightButton.Visibility = visibility;
+        }
+
+        UpdateScrollButtonStates();
+    }
+
+    private void UpdateScrollButtonStates()
+    {
         ScrollLeftButton.IsEnabled = Scroller.HorizontalOffset > 0;
         ScrollRightButton.IsEnabled = Scroller.HorizontalOffset < Scroller.ScrollableWidth;
     }
@@ -181,11 +195,13 @@ public sealed partial class SlidingTabBar : UserControl
 
     private void OnScrollRightClick(object sender, RoutedEventArgs e) => Scroll(1);
 
+    // Animated ChangeView can snap back to the first tab when paging right after a left scroll.
+    // Commit arrow paging immediately. The selection indicator animates independently.
     private void Scroll(int direction) => Scroller.ChangeView(
         Math.Clamp(Scroller.HorizontalOffset + (direction * Scroller.ViewportWidth), 0, Scroller.ScrollableWidth),
         null,
         null,
-        !_settings.AnimationsEnabled);
+        disableAnimation: true);
 
     private void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
     {
@@ -217,7 +233,12 @@ public sealed partial class SlidingTabBar : UserControl
 
         var origin = item.TransformToVisual(Track).TransformPoint(default);
         var bounds = new Rect(origin.X, origin.Y, item.ActualWidth, item.ActualHeight);
-        if (_target == bounds)
+        var halfPixel = 0.5 / (_root?.RasterizationScale ?? 1);
+        if (_target is { } target
+            && Math.Abs(target.X - bounds.X) < halfPixel
+            && Math.Abs(target.Y - bounds.Y) < halfPixel
+            && Math.Abs(target.Width - bounds.Width) < halfPixel
+            && Math.Abs(target.Height - bounds.Height) < halfPixel)
         {
             return;
         }

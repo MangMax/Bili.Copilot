@@ -9,14 +9,12 @@ using BiliCopilot.UI.Player;
 using BiliCopilot.UI.Toolkits;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
-using Microsoft.Win32;
 using Richasy.WinUIKernel.Share.Base;
 using Richasy.WinUIKernel.Share.ViewModels;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Windows.Storage;
-using Windows.Win32.UI.WindowsAndMessaging;
 using WinUIEx;
 
 namespace BiliCopilot.UI.ViewModels.Core;
@@ -63,6 +61,7 @@ public sealed partial class AppViewModel : ViewModelBase
     }
 
     private readonly ListeningOwners<PlayerViewModel> _listeners = new();
+    private readonly SemaphoreSlim _visorGate = new(1, 1);
 
     internal event EventHandler? ListeningSessionChanged;
 
@@ -142,11 +141,7 @@ public sealed partial class AppViewModel : ViewModelBase
 
     [RelayCommand]
     private static void Restart()
-    {
-        BiliCopilot.UI.App.DiscardPendingAppLinkForRestart();
-        Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().UnregisterKey();
-        Microsoft.Windows.AppLifecycle.AppInstance.Restart(default);
-    }
+        => BiliCopilot.UI.App.Restart();
 
     [RelayCommand]
     private async Task InitializeExternalAsync()
@@ -169,7 +164,7 @@ public sealed partial class AppViewModel : ViewModelBase
     [RelayCommand]
     private async Task LaunchAsync()
     {
-        StartVisorService();
+        _ = UpdateVisorScrollAccelerateAsync();
 
         // 清除所有之前的badges.
         //BadgeNotificationManager.Current.ClearBadge();
@@ -316,161 +311,59 @@ public sealed partial class AppViewModel : ViewModelBase
         }
     }
 
-    private void StartVisorService()
-    {
-        try
-        {
-            // 构建服务路径
-            var architecture = RuntimeInformation.ProcessArchitecture;
-            var identifier = architecture == Architecture.Arm64 ? "arm64" : "x64";
-            var servicePath = Path.Combine(Package.Current.InstalledPath, "Assets", "visor", identifier, "BiliCopilot.Visor.exe");
-
-            if (!File.Exists(servicePath))
-            {
-                this.Get<ILogger<AppViewModel>>().LogWarning($"BiliCopilot.Visor not found at: {servicePath}");
-                return;
-            }
-
-            // 检查是否已经运行
-            var existingProcess = Process.GetProcessesByName("BiliCopilot.Visor");
-            if (existingProcess.Length > 0)
-            {
-                this.Get<ILogger<AppViewModel>>().LogInformation("BiliCopilot.Visor is already running.");
-                // 已经运行，尝试初始化
-                _ = InitializeVisorAsync();
-                return;
-            }
-
-            // 启动服务（无参数启动，等待管道初始化）
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = servicePath,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                WindowStyle = ProcessWindowStyle.Hidden,
-            };
-
-            var p = Process.Start(startInfo);
-            this.Get<ILogger<AppViewModel>>().LogInformation("BiliCopilot.Visor started successfully.");
-
-            // 等待一小段时间让管道服务器启动
-            _ = Task.Run(async () =>
-            {
-                await Task.Delay(500);
-                await InitializeVisorAsync();
-            });
-        }
-        catch (Exception ex)
-        {
-            this.Get<ILogger<AppViewModel>>().LogError(ex, "Failed to start BiliCopilot.Visor.");
-        }
-    }
-
-    private async Task InitializeVisorAsync()
-    {
-        try
-        {
-            // 获取当前滚动速度
-            var originalWheelLines = GetCurrentWheelLines();
-            if (originalWheelLines == null)
-            {
-                this.Get<ILogger<AppViewModel>>().LogWarning("Failed to get current wheel lines.");
-                return;
-            }
-
-            // 检查是否启用滚动加速
-            var scrollAccelerate = SettingsToolkit.ReadLocalSetting(SettingNames.ScrollAccelerate, true);
-
-            // 发送初始化命令
-            var response = await VisorClient.InitializeAsync(originalWheelLines.Value, 12, scrollAccelerate);
-            if (response?.Success == true)
-            {
-                this.Get<ILogger<AppViewModel>>().LogInformation("Visor initialized successfully.");
-            }
-            else
-            {
-                this.Get<ILogger<AppViewModel>>().LogWarning($"Failed to initialize Visor: {response?.Message}");
-            }
-        }
-        catch (Exception ex)
-        {
-            this.Get<ILogger<AppViewModel>>().LogError(ex, "Failed to initialize Visor.");
-        }
-    }
-
     /// <summary>
-    /// 更新 Visor 滚动加速设置
+    /// 启动与开关变更按顺序发给 Visor，避免迟到的初始化重新启用加速。
     /// </summary>
-    public async Task UpdateVisorScrollAccelerateAsync(bool enabled)
+    public async Task UpdateVisorScrollAccelerateAsync(bool? enabled = null)
     {
+        await _visorGate.WaitAsync();
         try
         {
-            var response = enabled
-                ? await VisorClient.EnableScrollAccelerateAsync()
-                : await VisorClient.DisableScrollAccelerateAsync();
-
-            if (response?.Success == true)
+            var accelerate = enabled ?? SettingsToolkit.ReadLocalSetting(SettingNames.ScrollAccelerate, true);
+            var processes = Process.GetProcessesByName("BiliCopilot.Visor");
+            foreach (var process in processes)
             {
-                var logger = this.Get<ILogger<AppViewModel>>();
-                if (logger.IsEnabled(LogLevel.Information))
-                {
-                    logger.LogInformation("Visor scroll accelerate {State}.", enabled ? "enabled" : "disabled");
-                }
+                process.Dispose();
             }
-            else
-            {
-                this.Get<ILogger<AppViewModel>>().LogWarning($"Failed to update Visor scroll accelerate: {response?.Message}");
-            }
-        }
-        catch (Exception ex)
-        {
-            this.Get<ILogger<AppViewModel>>().LogError(ex, "Failed to update Visor scroll accelerate.");
-        }
-    }
 
-    private int? GetCurrentWheelLines()
-    {
-        try
-        {
-            unsafe
+            if (processes.Length == 0)
             {
-                uint lines = 0;
-                var ok = PInvoke.SystemParametersInfo(
-                    SYSTEM_PARAMETERS_INFO_ACTION.SPI_GETWHEELSCROLLLINES,
-                    0u,
-                    &lines,
-                    0);
-
-                if (ok)
+                if (!accelerate)
                 {
-#pragma warning disable CA1508 // 避免死条件代码
-                    return lines == 12 ? 3 : (int)lines;
-#pragma warning restore CA1508 // 避免死条件代码
+                    return;
                 }
 
-                this.Get<ILogger<AppViewModel>>().LogWarning("Get wheel lines via SPI failed, fallback to registry.");
-            }
-        }
-        catch (Exception ex)
-        {
-            this.Get<ILogger<AppViewModel>>().LogError(ex, "Get wheel lines via SPI exception.");
-        }
+                var identifier = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x64";
+                var servicePath = Path.Combine(Package.Current.InstalledPath, "Assets", "visor", identifier, "BiliCopilot.Visor.exe");
+                if (!File.Exists(servicePath))
+                {
+                    _logger.LogWarning("BiliCopilot.Visor not found at {ServicePath}", servicePath);
+                    return;
+                }
 
-        try
-        {
-            using var reg = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop", false);
-            var value = reg?.GetValue("WheelScrollLines")?.ToString();
-            if (uint.TryParse(value, out var regLines))
+                using var service = Process.Start(new ProcessStartInfo
+                {
+                    FileName = servicePath,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WindowStyle = ProcessWindowStyle.Hidden,
+                });
+            }
+
+            var response = await VisorClient.InitializeAsync(expectedSpeed: 12, enabled: accelerate);
+            if (response?.Success != true)
             {
-                return regLines == 12 ? 3 : (int)regLines;
+                _logger.LogWarning("Failed to update Visor scroll acceleration: {Message}", response?.Message);
             }
         }
         catch (Exception ex)
         {
-            this.Get<ILogger<AppViewModel>>().LogError(ex, "Read wheel lines from registry failed.");
+            _logger.LogError(ex, "Failed to update Visor scroll acceleration.");
         }
-
-        return null;
+        finally
+        {
+            _visorGate.Release();
+        }
     }
 
     partial void OnIsInitialLoadingChanged(bool value)

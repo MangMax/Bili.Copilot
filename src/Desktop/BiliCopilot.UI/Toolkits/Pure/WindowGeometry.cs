@@ -21,6 +21,27 @@ internal readonly record struct WindowPoint(int X, int Y)
 /// <summary>A physical-pixel window rectangle.</summary>
 internal readonly record struct WindowRect(int X, int Y, int Width, int Height)
 {
+    public static WindowRect Restore(WindowPoint displayOrigin, WindowRect workArea, WindowPoint saved,
+        double widthDip, double heightDip, double scale)
+    {
+        // DisplayArea.WorkArea is relative to the display. Saved positions use desktop coordinates.
+        var left = displayOrigin.X + workArea.X;
+        var top = displayOrigin.Y + workArea.Y;
+        var width = Fit(widthDip, workArea.Width);
+        var height = Fit(heightDip, workArea.Height - 20);
+        if (saved != default && saved.X >= left && saved.Y >= top
+            && (long)saved.X + width <= (long)left + workArea.Width
+            && (long)saved.Y + height <= (long)top + workArea.Height)
+        {
+            return new(saved.X, saved.Y, width, height);
+        }
+
+        return new(left + ((workArea.Width - width) / 2), top + ((workArea.Height - height) / 2), width, height);
+
+        int Fit(double size, int limit)
+            => (int)Math.Clamp(size > 0 ? Math.Round(size * scale) : limit, 1, Math.Max(1, limit));
+    }
+
     public override string ToString()
         => FormattableString.Invariant($"{X},{Y},{Width},{Height}");
 }

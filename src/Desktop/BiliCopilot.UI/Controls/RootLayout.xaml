@@ -53,18 +53,18 @@
                     <components:TopNavigationItem
                         Click="OnFavoriteButtonClick"
                         IsSelected="{x:Bind ViewModel.IsFavoritesPage, Mode=OneWay}"
-                        Symbol="StarLineHorizontal3"
-                        ToolTipService.ToolTip="{ext:Locale Name=MyFavorite}" />
+                        Label="{ext:Locale Name=MyFavorite}"
+                        Symbol="StarLineHorizontal3" />
                     <components:TopNavigationItem
                         Click="OnViewLaterButtonClick"
                         IsSelected="{x:Bind ViewModel.IsViewLaterPage, Mode=OneWay}"
-                        Symbol="CalendarClock"
-                        ToolTipService.ToolTip="{ext:Locale Name=ViewLater}" />
+                        Label="{ext:Locale Name=ViewLater}"
+                        Symbol="CalendarClock" />
                     <components:TopNavigationItem
                         Click="OnHistoryButtonClick"
                         IsSelected="{x:Bind ViewModel.IsHistoryPage, Mode=OneWay}"
-                        Symbol="History"
-                        ToolTipService.ToolTip="{ext:Locale Name=ViewHistory}" />
+                        Label="{ext:Locale Name=ViewHistory}"
+                        Symbol="History" />
                 </components:TitleBarActionGroup>
             </base:AppTitleBar.Header>
 

@@ -1,5 +1,6 @@
 // Copyright (c) Bili Copilot. All rights reserved.
 
+using BiliCopilot.UI.Accounts;
 using BiliCopilot.UI.Forms;
 using BiliCopilot.UI.Models.Constants;
 using BiliCopilot.UI.Services;
@@ -22,6 +23,7 @@ internal sealed class ListeningSession
 {
     private static readonly ConditionalWeakTable<PlayerViewModel, ListeningSession> Sessions = new();
     private readonly PlayerViewModel _player;
+    private readonly ListeningSongConsent? _consent;
     private ListeningTrack? _track;
     private CancellationTokenSource? _loading;
     private Task _captionRead = Task.CompletedTask;
@@ -39,6 +41,7 @@ internal sealed class ListeningSession
     private ListeningSession(PlayerViewModel player)
     {
         _player = player;
+        _consent = AccountSession.Find(player)?.ListeningSongConsent;
         _key = MediaKey();
         RefreshRule();
         player.PropertyChanged += OnPlayerChanged;
@@ -160,7 +163,7 @@ internal sealed class ListeningSession
             await player.BackToDefaultModeCommand.ExecuteAsync(null);
         }
 
-        if (!window.IsClosed && player.IsAudioOnly && window.GetWindow().Presenter is OverlappedPresenter)
+        if (!window.IsClosed && player.IsAudioOnly && window.GetWindow().Presenter is OverlappedPresenter presenter)
         {
             var app = player.Get<AppViewModel>();
             if (!app.OwnsListeningSession(player))
@@ -173,6 +176,13 @@ internal sealed class ListeningSession
             {
                 main.Show();
                 main.Activate();
+                // An integrated player from a previous session has no mini bar in this account.
+                if (!ReferenceEquals(app.FindListeningPlayer(GlobalDependencies.Accounts.Current), player))
+                {
+                    presenter.Minimize();
+                    return;
+                }
+
                 player.IsListeningCollapsed = true;
                 window.GetWindow().Hide();
             }
@@ -187,7 +197,7 @@ internal sealed class ListeningSession
 
     public bool Matching => _recognition is not null;
 
-    public bool AutoIdentify => SettingsToolkit.ReadLocalSetting(SettingNames.AutoIdentifyListeningSong, false);
+    public bool AutoIdentify => _consent?.Enabled == true;
 
     public string? RuleScope { get; private set; }
 
@@ -385,6 +395,7 @@ internal sealed class ListeningSession
         var token = request.Token;
         bool Active() => _recognition == request && !token.IsCancellationRequested && _player.IsAudioOnly
             && _player.Window is { IsClosed: false } && key == MediaKey();
+        bool CanIdentify() => forceAI || AutoIdentify;
         try
         {
             if (!explicitRequest)
@@ -403,7 +414,7 @@ internal sealed class ListeningSession
                     return;
                 }
 
-                if (query is null && !AutoIdentify)
+                if (query is null && !CanIdentify())
                 {
                     MatchStatus = Pattern.Length > 0 ? StringNames.ListeningRuleNone : null;
                     return;
@@ -450,7 +461,13 @@ internal sealed class ListeningSession
                     return;
                 }
 
-                query = (await client.CompleteAsync(config, IdentificationPrompt(), null, token)).Trim();
+                if (!CanIdentify())
+                {
+                    MatchStatus = null;
+                    return;
+                }
+
+                query = (await client.CompleteAsync(config, IdentificationPrompt(), null, CanIdentify, token)).Trim();
                 if (!Active())
                 {
                     return;
@@ -491,6 +508,12 @@ internal sealed class ListeningSession
         {
             if (_recognition == request)
             {
+                if (query is null && !CanIdentify())
+                {
+                    MatchStatus = null;
+                    return;
+                }
+
                 MatchStatus = query is null ? StringNames.ListeningAIError : StringNames.ListeningMatchError;
                 System.Diagnostics.Debug.WriteLine($"Listening match unavailable: {ex.GetType().Name}");
             }

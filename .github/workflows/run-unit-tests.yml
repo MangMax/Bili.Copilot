@@ -43,5 +43,14 @@ jobs:
       - name: Test danmaku panel engine dispatch
         run: dotnet test tests/BiliCopilot.DanmakuPanel.Tests/BiliCopilot.DanmakuPanel.Tests.csproj -c Release --logger "console;verbosity=normal"
 
+      - name: Test sliding tabs
+        run: dotnet test tests/BiliCopilot.SlidingTabs.Tests/BiliCopilot.SlidingTabs.Tests.csproj -c Release --logger "console;verbosity=normal"
+
+      - name: Test undo animations
+        run: dotnet test tests/BiliCopilot.UndoAnimation.Tests/BiliCopilot.UndoAnimation.Tests.csproj -c Release --logger "console;verbosity=normal"
+
+      - name: Test mpv kernel
+        run: dotnet test tests/Richasy.MpvKernel.Tests/Richasy.MpvKernel.Tests.csproj -c Release --logger "console;verbosity=normal"
+
       - name: Test referenced bili-kernel
         run: dotnet test externals/bili-kernel/src/Tests/BiliKernel.Tests/BiliKernel.Tests.csproj -c Release --logger "console;verbosity=normal"

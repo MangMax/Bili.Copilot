@@ -28,6 +28,7 @@ public partial class App : Application
 {
     private const string Id = "Richasy.BiliCopilot";
     private readonly DispatcherQueue _dispatcherQueue;
+    private readonly LayoutCycleRecovery _layoutRecovery = new();
     private AppNotificationManager _notificationManager;
     private AppNotificationActivatedEventArgs? _pendingNotification;
 
@@ -140,6 +141,25 @@ public partial class App : Application
         window.Activate();
     }
 
+    internal static void Restart(string arguments = "")
+    {
+        DiscardPendingAppLinkForRestart();
+        Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().UnregisterKey();
+        try
+        {
+            // On success the SDK terminates this process before Restart returns.
+            var reason = Microsoft.Windows.AppLifecycle.AppInstance.Restart(arguments);
+            Log.Logger.Warning("应用重启失败，原因 {Reason}", reason);
+        }
+        finally
+        {
+            _ = Microsoft.Windows.AppLifecycle.AppInstance.FindOrRegisterForKey(Id);
+        }
+    }
+
+    internal static Task<bool> ConfirmUpdateAsync()
+        => GetMainWindow()?.ConfirmDownloadExitAsync() ?? Task.FromResult(false);
+
     internal async Task<bool> RestartAfterUpdateAsync()
     {
         if (GetMainWindow() is not { } window)
@@ -169,7 +189,7 @@ public partial class App : Application
             return false;
         }
 
-        if (await window.RequestExitAsync())
+        if (await window.ExitAfterConfirmationAsync())
         {
             return true;
         }
@@ -271,15 +291,60 @@ public partial class App : Application
 
     private void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
     {
-        this.Get<ILogger<App>>().LogError(e.Exception, "Unhandled exception occurred.");
         e.Handled = true;
-
-        // 一旦出现布局循环检测异常，就删除上次选中的功能页，然后重启应用.
-        if (e.Message.Contains("Layout cycle detected"))
+        this.Get<ILogger<App>>().LogError(e.Exception, "Unhandled exception occurred.");
+        if (e.Exception is not LayoutCycleException && !e.Message.Contains("Layout cycle detected", StringComparison.Ordinal))
         {
-            SettingsToolkit.DeleteLocalSetting(Models.Constants.SettingNames.LastSelectedFeaturePage);
-            this.Get<AppViewModel>().RestartCommand.Execute(default);
+            return;
         }
+
+        try
+        {
+            var action = _layoutRecovery.Begin(
+                GlobalDependencies.Accounts.Current is not null,
+                Environment.GetCommandLineArgs(),
+                () => SettingsToolkit.IsSettingKeyExist(SettingNames.LastSelectedFeaturePage)
+                    ? SettingsToolkit.ReadLocalSetting(SettingNames.LastSelectedFeaturePage, string.Empty)
+                    : null);
+            if (action == LayoutCycleAction.Ignore)
+            {
+                return;
+            }
+
+            if (action == LayoutCycleAction.ResetPageAndRestart)
+            {
+                SettingsToolkit.DeleteLocalSetting(SettingNames.LastSelectedFeaturePage);
+                Restart(LayoutCycleRecovery.RestartArgument);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Logger.Error(ex, "布局异常后未能恢复应用");
+        }
+
+        _dispatcherQueue.TryEnqueue(ShowLayoutRecovery);
+    }
+
+    private static void ShowLayoutRecovery()
+    {
+        var restart = new Button { Content = ResourceToolkit.GetLocalizedString(StringNames.UpdateRestartAction) };
+        restart.Click += (_, _) => Restart(LayoutCycleRecovery.RestartArgument);
+        var panel = new StackPanel { Margin = new Thickness(24), Spacing = 16 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = string.Format(ResourceToolkit.GetLocalizedString(StringNames.LayoutRecoveryFailed), LoggerFolder),
+            TextWrapping = TextWrapping.Wrap,
+            IsTextSelectionEnabled = true,
+        });
+        panel.Children.Add(restart);
+        var window = new WinUIEx.WindowEx
+        {
+            Title = ResourceToolkit.GetLocalizedString(StringNames.AppName),
+            Width = 520,
+            Height = 260,
+            Content = new ScrollViewer { Content = panel },
+        };
+        window.Activate();
     }
 
     private void OnAppNotificationInvoked(AppNotificationManager sender, AppNotificationActivatedEventArgs args)

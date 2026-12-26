@@ -13,8 +13,10 @@
         VerticalAlignment="Center"
         HorizontalContentAlignment="Stretch"
         VerticalContentAlignment="Stretch"
+        AutomationProperties.Name="{x:Bind Label, Mode=OneTime}"
         Click="OnItemClick"
-        Style="{StaticResource IconButtonStyle}">
+        Style="{StaticResource IconButtonStyle}"
+        ToolTipService.ToolTip="{x:Bind Label, Mode=OneTime}">
         <Grid>
             <Rectangle
                 HorizontalAlignment="Stretch"

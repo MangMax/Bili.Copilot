@@ -157,19 +157,19 @@ public sealed class TrayLifecycleTests
     }
 
     [Theory]
-    [InlineData(true, true, 1, false, false, 1)]
-    [InlineData(true, false, 2, false, true, 0)]
-    [InlineData(false, false, 1, false, true, 0)]
-    [InlineData(false, false, 2, false, false, 0)]
-    [InlineData(false, false, 1, true, true, 0)]
+    [InlineData(true, true, false, false, false, 1)]
+    [InlineData(true, false, true, false, true, 0)]
+    [InlineData(false, false, false, false, true, 0)]
+    [InlineData(false, false, true, false, false, 0)]
+    [InlineData(false, false, false, true, true, 0)]
     public async Task PlaybackOnlyClosePreservesWindowBehavior(
-        bool hideOnPlay, bool integration, int count, bool visible, bool expectedVisible, int expectedCloses)
+        bool hideOnPlay, bool integration, bool otherPlayerVisible, bool visible, bool expectedVisible, int expectedCloses)
     {
         var desktop = new Desktop { Visible = visible };
         using var lifecycle = desktop.Start();
         var cleanup = new TaskCompletionSource();
         var closes = new List<string>();
-        var close = lifecycle.ClosePlayerAsync(hideOnPlay, integration, count, visible,
+        var close = lifecycle.ClosePlayerAsync(hideOnPlay, integration, otherPlayerVisible, visible,
             () => desktop.Visible = true, () => cleanup.Task, () => closes.Add("close"));
         Assert.Equal(expectedVisible, desktop.Visible);
         Assert.Empty(closes);
@@ -180,13 +180,33 @@ public sealed class TrayLifecycleTests
     }
 
     [Fact]
+    public async Task LastVisibleIndependentPlayerRestoresAccessToACollapsedListener()
+    {
+        var desktop = new Desktop { Visible = false };
+        using var lifecycle = desktop.Start();
+        var listener = new PlaybackWindowAccess(IsVisible: false, IsListening: true, Integrated: true);
+        var video = new PlaybackWindowAccess(IsVisible: true, IsListening: false, Integrated: false);
+        var remaining = new List<PlaybackWindowAccess> { listener, video };
+        await CloseIndependentAsync();
+        Assert.False(desktop.Visible);
+
+        remaining.Remove(video);
+        await CloseIndependentAsync();
+        Assert.True(desktop.Visible);
+
+        Task CloseIndependentAsync() => lifecycle.ClosePlayerAsync(false, false,
+            remaining.Any(player => player.IsVisible), desktop.Visible, () => desktop.Visible = true,
+            () => Task.CompletedTask, () => throw new Exception("must not close the main window"));
+    }
+
+    [Fact]
     public async Task ExitJoinsPendingPlayerCloseWithoutRestoringOrClosingMainAgain()
     {
         var desktop = new Desktop { Saved = true, Visible = false };
         using var lifecycle = desktop.Start();
         var cleanup = new TaskCompletionSource();
         var players = new List<string> { "video" };
-        var close = lifecycle.ClosePlayerAsync(true, true, 1, false,
+        var close = lifecycle.ClosePlayerAsync(true, true, false, false,
             () => desktop.Visible = true,
             async () => { await cleanup.Task; players.Clear(); },
             () => throw new Exception("main close during shutdown"));
@@ -226,7 +246,7 @@ public sealed class TrayLifecycleTests
         var player = new List<string> { "video" };
         var exited = false;
         await lifecycle.ExitAsync(() => throw new IOException("settings unavailable"),
-            () => lifecycle.ClosePlayerAsync(true, true, 1, false,
+            () => lifecycle.ClosePlayerAsync(true, true, false, false,
                 () => desktop.Visible = true,
                 () => { player.Clear(); return Task.CompletedTask; },
                 () => throw new Exception("must not close main during exit")),
@@ -298,7 +318,7 @@ public sealed class TrayLifecycleTests
         lifecycle.HandleClose();
         var players = new List<string> { "video" };
         var mainCloseRequests = new List<string>();
-        await lifecycle.ClosePlayerAsync(true, integration, 1, false,
+        await lifecycle.ClosePlayerAsync(true, integration, false, false,
             () => desktop.Visible = true,
             () => { players.Clear(); return Task.CompletedTask; },
             () => mainCloseRequests.Add("close"));
@@ -309,7 +329,7 @@ public sealed class TrayLifecycleTests
 
         lifecycle.Restore();
         desktop.Visible = false; // A subsequent user-started playback hides the main window.
-        await lifecycle.ClosePlayerAsync(true, false, 1, false,
+        await lifecycle.ClosePlayerAsync(true, false, false, false,
             () => desktop.Visible = true, () => Task.CompletedTask,
             () => mainCloseRequests.Add("close"));
         Assert.True(desktop.Visible);

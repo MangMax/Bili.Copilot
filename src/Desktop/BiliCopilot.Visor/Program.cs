@@ -17,15 +17,15 @@ internal static class Program
         Console.WriteLine($"BiliCopilot.Visor started.");
 
         // 创建滚动管理器
-        var manager = new WheelScrollManager();
+        using var manager = new WheelScrollManager();
 
         // 如果有命令行参数，使用旧的初始化方式（向后兼容）
         if (args.Length >= 2)
         {
-            if (int.TryParse(args[0], out var originalSpeed) && int.TryParse(args[1], out var expectedSpeed))
+            if (int.TryParse(args[0], out _) && int.TryParse(args[1], out var expectedSpeed) && expectedSpeed > 0)
             {
-                Console.WriteLine($"Legacy mode - Original Speed: {originalSpeed}, Expected Speed: {expectedSpeed}");
-                manager.Initialize(originalSpeed, expectedSpeed);
+                Console.WriteLine($"Legacy mode - Expected Speed: {expectedSpeed}");
+                manager.Initialize(expectedSpeed);
             }
         }
 
@@ -47,7 +47,6 @@ internal static class Program
 
         Console.WriteLine("Service stopped.");
         pipeServer.Stop();
-        manager.Dispose();
     }
 #pragma warning restore CA1303 // 请不要将文本作为本地化参数传递
 }

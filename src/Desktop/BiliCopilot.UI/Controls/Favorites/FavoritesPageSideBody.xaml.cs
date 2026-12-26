@@ -17,6 +17,7 @@ public sealed partial class FavoritesPageSideBody : FavoritesPageControlBase
     /// <inheritdoc/>
     protected override void OnControlLoaded()
     {
+        SectionView.ItemsSource ??= ViewModel.Sections;
         ViewModel.SectionInitialized += OnSectionInitialized;
         SectionView.SelectionChanged += OnSectionSelectionChanged;
         CheckSectionSelection();
@@ -25,9 +26,9 @@ public sealed partial class FavoritesPageSideBody : FavoritesPageControlBase
     /// <inheritdoc/>
     protected override void OnControlUnloaded()
     {
-        SectionView.ItemsSource = default;
         ViewModel.SectionInitialized -= OnSectionInitialized;
         SectionView.SelectionChanged -= OnSectionSelectionChanged;
+        SectionView.ItemsSource = default;
     }
 
     private void OnSectionInitialized(object? sender, EventArgs e)
@@ -35,15 +36,23 @@ public sealed partial class FavoritesPageSideBody : FavoritesPageControlBase
 
     private void OnSectionSelectionChanged(ItemsView sender, ItemsViewSelectionChangedEventArgs args)
     {
-        var item = sender.SelectedItem as IFavoriteSectionDetailViewModel;
-        ViewModel.SelectSectionCommand.Execute(item);
+        if (sender.SelectedItem is IFavoriteSectionDetailViewModel item)
+            ViewModel.SelectSectionCommand.Execute(item);
+        else if (ViewModel.CurrentSection is not null)
+            CheckSectionSelection();
     }
 
     private void CheckSectionSelection()
     {
-        if (ViewModel.CurrentSection is not null)
+        var index = ViewModel.CurrentSection is { } current ? ViewModel.Sections.IndexOf(current) : -1;
+        if (index < 0)
         {
-            SectionView.Select(ViewModel.Sections.IndexOf(ViewModel.CurrentSection));
+            if (SectionView.SelectedItem is not null)
+                SectionView.DeselectAll();
+        }
+        else if (!ReferenceEquals(SectionView.SelectedItem, ViewModel.CurrentSection))
+        {
+            SectionView.Select(index);
         }
     }
 }

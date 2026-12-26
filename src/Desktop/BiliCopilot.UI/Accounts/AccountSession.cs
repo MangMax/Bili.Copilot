@@ -1,11 +1,13 @@
 // Copyright (c) Bili Copilot. All rights reserved.
 
 using BiliCopilot.UI.Forms;
+using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Core;
 using BiliCopilot.UI.ViewModels.View;
 using Microsoft.Extensions.DependencyInjection;
 using Richasy.BiliKernel.Bili.Authorization;
 using Richasy.BiliKernel.Models.Authorization;
+using Richasy.WinUIKernel.Share.Toolkits;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using static BiliCopilot.UI.Toolkits.NativeSignInClient;
@@ -129,9 +131,12 @@ internal sealed class AccountSession : IAsyncDisposable
     {
         Credentials = credentials;
         _services = GlobalDependencies.CreateAccountProvider(credentials);
+        ListeningSongConsent = new(_services.GetRequiredService<ISettingsToolkit>(), () => credentials.GetToken()?.UserId);
     }
 
     public AccountCredentials Credentials { get; }
+
+    public ListeningSongConsent ListeningSongConsent { get; }
 
     // An explicit owner always wins. The ambient value is only used while constructing the UI or a service.
     public static AccountSession? Find(object owner)

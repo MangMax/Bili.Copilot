@@ -14,8 +14,13 @@
     xmlns:repeater="using:Richasy.WinUIKernel.Share.Base.Repeater"
     mc:Ignorable="d">
 
-    <Grid>
-        <controls:IncrementVerticalScrollControl x:Name="View" LoadMoreCommand="{x:Bind ViewModel.LoadMoreSearchResultCommand, Mode=OneWay}">
+    <Grid RowDefinitions="Auto,*">
+        <InfoBar
+            IsClosable="False"
+            IsOpen="{x:Bind ViewModel.IsSearchFailed, Mode=OneWay}"
+            Severity="Warning"
+            Title="{ext:Locale Name=SearchFailed}" />
+        <controls:IncrementVerticalScrollControl x:Name="View" Grid.Row="1" LoadMoreCommand="{x:Bind ViewModel.LoadMoreSearchResultCommand, Mode=OneWay}">
             <controls:IncrementVerticalScrollControl.Element>
                 <Grid Margin="0,16">
                     <repeater:AppRepeater
@@ -32,7 +37,9 @@
             </controls:IncrementVerticalScrollControl.Element>
         </controls:IncrementVerticalScrollControl>
 
+        <ProgressRing Grid.Row="1" IsActive="{x:Bind ViewModel.IsSearching, Mode=OneWay}" Style="{StaticResource PageProgressRingStyle}" />
         <base:EmptyHolder
+            Grid.Row="1"
             Description="{ext:Locale Name=NoSpecificData}"
             Emoji="&#x1F39E;"
             Visibility="{x:Bind ViewModel.IsSearchEmpty, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />

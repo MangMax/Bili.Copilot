@@ -95,68 +95,69 @@
             </Style>
         </ResourceDictionary>
     </UserControl.Resources>
-    <Grid
+    <Border
         Padding="4"
         Background="{ThemeResource ControlAltFillColorSecondaryBrush}"
         BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
         BorderThickness="1"
-        ColumnDefinitions="Auto,*,Auto"
         CornerRadius="8">
-        <Button
-            x:Name="ScrollLeftButton"
-            AutomationProperties.AutomationId="SlidingTabScrollLeft"
-            AutomationProperties.Name="{ext:Locale Name=ScrollTabsLeft}"
-            ToolTipService.ToolTip="{ext:Locale Name=ScrollTabsLeft}"
-            Width="24"
-            MinWidth="0"
-            Padding="0"
-            VerticalAlignment="Stretch"
-            Click="OnScrollLeftClick"
-            Style="{StaticResource SubtleButtonStyle}"
-            Visibility="Collapsed">
-            <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="12" Glyph="{StaticResource IconChevronLeft}" />
-        </Button>
-        <ScrollViewer
-            x:Name="Scroller"
-            Grid.Column="1"
-            AutomationProperties.AutomationId="SlidingTabScroller"
-            HorizontalScrollBarVisibility="Hidden"
-            HorizontalScrollMode="Enabled"
-            IsTabStop="False"
-            VerticalScrollBarVisibility="Disabled"
-            VerticalScrollMode="Disabled"
-            ViewChanged="OnScrollViewChanged">
-            <Grid x:Name="Track" HorizontalAlignment="Center">
-                <Canvas IsHitTestVisible="False">
-                    <Border
-                        x:Name="Indicator"
-                        Background="{ThemeResource SlidingTabFill}"
-                        BorderBrush="{ThemeResource SlidingTabStroke}"
-                        BorderThickness="1"
-                        CornerRadius="4"
-                        Visibility="Collapsed">
-                        <Border.RenderTransform>
-                            <TranslateTransform x:Name="IndicatorTranslation" />
-                        </Border.RenderTransform>
-                    </Border>
-                </Canvas>
-                <SelectorBar x:Name="Selector" AutomationProperties.AutomationId="SlidingTabSelector" />
-            </Grid>
-        </ScrollViewer>
-        <Button
-            x:Name="ScrollRightButton"
-            AutomationProperties.AutomationId="SlidingTabScrollRight"
-            AutomationProperties.Name="{ext:Locale Name=ScrollTabsRight}"
-            ToolTipService.ToolTip="{ext:Locale Name=ScrollTabsRight}"
-            Grid.Column="2"
-            Width="24"
-            MinWidth="0"
-            Padding="0"
-            VerticalAlignment="Stretch"
-            Click="OnScrollRightClick"
-            Style="{StaticResource SubtleButtonStyle}"
-            Visibility="Collapsed">
-            <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="12" Glyph="{StaticResource IconChevronRight}" />
-        </Button>
-    </Grid>
+        <Grid x:Name="ScrollArea" ColumnDefinitions="Auto,*,Auto">
+            <Button
+                x:Name="ScrollLeftButton"
+                AutomationProperties.AutomationId="SlidingTabScrollLeft"
+                AutomationProperties.Name="{ext:Locale Name=ScrollTabsLeft}"
+                ToolTipService.ToolTip="{ext:Locale Name=ScrollTabsLeft}"
+                Width="24"
+                MinWidth="0"
+                Padding="0"
+                VerticalAlignment="Stretch"
+                Click="OnScrollLeftClick"
+                Style="{StaticResource SubtleButtonStyle}"
+                Visibility="Collapsed">
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="12" Glyph="{StaticResource IconChevronLeft}" />
+            </Button>
+            <ScrollViewer
+                x:Name="Scroller"
+                Grid.Column="1"
+                AutomationProperties.AutomationId="SlidingTabScroller"
+                HorizontalScrollBarVisibility="Hidden"
+                HorizontalScrollMode="Enabled"
+                IsTabStop="False"
+                VerticalScrollBarVisibility="Disabled"
+                VerticalScrollMode="Disabled"
+                ViewChanged="OnScrollViewChanged">
+                <Grid x:Name="Track" HorizontalAlignment="Center">
+                    <Canvas IsHitTestVisible="False">
+                        <Border
+                            x:Name="Indicator"
+                            Background="{ThemeResource SlidingTabFill}"
+                            BorderBrush="{ThemeResource SlidingTabStroke}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            Visibility="Collapsed">
+                            <Border.RenderTransform>
+                                <TranslateTransform x:Name="IndicatorTranslation" />
+                            </Border.RenderTransform>
+                        </Border>
+                    </Canvas>
+                    <SelectorBar x:Name="Selector" AutomationProperties.AutomationId="SlidingTabSelector" />
+                </Grid>
+            </ScrollViewer>
+            <Button
+                x:Name="ScrollRightButton"
+                AutomationProperties.AutomationId="SlidingTabScrollRight"
+                AutomationProperties.Name="{ext:Locale Name=ScrollTabsRight}"
+                ToolTipService.ToolTip="{ext:Locale Name=ScrollTabsRight}"
+                Grid.Column="2"
+                Width="24"
+                MinWidth="0"
+                Padding="0"
+                VerticalAlignment="Stretch"
+                Click="OnScrollRightClick"
+                Style="{StaticResource SubtleButtonStyle}"
+                Visibility="Collapsed">
+                <FontIcon FontFamily="{StaticResource BiliIconsFontFamily}" FontSize="12" Glyph="{StaticResource IconChevronRight}" />
+            </Button>
+        </Grid>
+    </Border>
 </UserControl>

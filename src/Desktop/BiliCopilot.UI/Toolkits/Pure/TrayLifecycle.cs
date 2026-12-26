@@ -98,7 +98,7 @@ internal sealed partial class TrayLifecycle : IDisposable
     public async Task ClosePlayerAsync(
         bool hideMainWindowOnPlay,
         bool useIntegrationOperation,
-        int playerCount,
+        bool hasOtherVisiblePlayer,
         bool mainWindowVisible,
         Action restoreMainWindow,
         Func<Task> cleanupPlayer,
@@ -106,7 +106,7 @@ internal sealed partial class TrayLifecycle : IDisposable
     {
         if (!_disposed && !IsExiting && !IsResident
             && ((hideMainWindowOnPlay && !useIntegrationOperation)
-                || (playerCount <= 1 && !mainWindowVisible && !(hideMainWindowOnPlay && useIntegrationOperation))))
+                || (!hasOtherVisiblePlayer && !mainWindowVisible && !(hideMainWindowOnPlay && useIntegrationOperation))))
         {
             restoreMainWindow();
         }

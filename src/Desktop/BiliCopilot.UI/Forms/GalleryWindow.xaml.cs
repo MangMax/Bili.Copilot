@@ -85,40 +85,11 @@ public sealed partial class GalleryWindow : WindowBase, ITipWindow
         SaveCurrentWindowStats();
     }
 
-    private RectInt32 GetRenderRect(RectInt32 workArea)
-    {
-        var scaleFactor = this.GetDpiForWindow() / 96d;
-        var previousWidth = SettingsToolkit.ReadLocalSetting(SettingNames.GalleryWindowWidth, 800d);
-        var previousHeight = SettingsToolkit.ReadLocalSetting(SettingNames.GalleryWindowHeight, 600d);
-        var width = Convert.ToInt32(previousWidth * scaleFactor);
-        var height = Convert.ToInt32(previousHeight * scaleFactor);
-
-        // Ensure the window is not larger than the work area.
-        if (height > workArea.Height - 20)
-        {
-            height = workArea.Height - 20;
-        }
-
-        var lastPoint = GetSavedWindowPosition();
-        var isZeroPoint = lastPoint.X == 0 && lastPoint.Y == 0;
-        var isValidPosition = lastPoint.X >= workArea.X && lastPoint.Y >= workArea.Y;
-        var left = isZeroPoint || !isValidPosition
-            ? (workArea.Width - width) / 2d
-            : lastPoint.X;
-        var top = isZeroPoint || !isValidPosition
-            ? (workArea.Height - height) / 2d
-            : lastPoint.Y;
-        return new RectInt32(Convert.ToInt32(left), Convert.ToInt32(top), width, height);
-    }
-
     private void MoveAndResize()
     {
-        var lastPoint = GetSavedWindowPosition();
-        var displayArea = DisplayArea.GetFromPoint(lastPoint, DisplayAreaFallback.Primary)
-            ?? DisplayArea.Primary;
-
-        var rect = GetRenderRect(displayArea.WorkArea);
-        AppWindow.MoveAndResize(rect);
+        WindowPlacement.Restore(this, GetSavedWindowPosition(),
+            SettingsToolkit.ReadLocalSetting(SettingNames.GalleryWindowWidth, 800d),
+            SettingsToolkit.ReadLocalSetting(SettingNames.GalleryWindowHeight, 600d));
     }
 
     private void SaveCurrentWindowStats()

@@ -5,6 +5,7 @@ using BiliCopilot.UI.Models.Constants;
 using BiliCopilot.UI.Toolkits;
 using BiliCopilot.UI.ViewModels.Components;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using Richasy.BiliKernel.Bili.Authorization;
 using Richasy.BiliKernel.Bili.Media;
@@ -36,6 +37,11 @@ public sealed partial class DownloadViewModel : ViewModelBase
         _cookiesResolver = cookiesResolver;
         _engine = engine;
         _downloadPage = downloadPage;
+        WeakReferenceMessenger.Default.Register<DownloadViewModel, DownloadQueueChanged>(this, static (player, message) =>
+        {
+            if (message.RemovedTask is null || player.CurrentDownload == message.RemovedTask)
+                player.CurrentDownload = null;
+        });
         _ffmpegPath = this.Get<AppViewModel>().FFmpegPath;
         var localDownloadFolder = SettingsToolkit.ReadLocalSetting(Models.Constants.SettingNames.DownloadFolder, string.Empty);
         _downloadPath = string.IsNullOrEmpty(localDownloadFolder) || !Directory.Exists(localDownloadFolder)
@@ -69,7 +75,8 @@ public sealed partial class DownloadViewModel : ViewModelBase
         Formats = [.. formats];
         Parts = parts is null ? default : [.. parts];
         PlaybackInfo = playbackInfo;
-        CurrentDownload = _downloadPage.FindActiveDownload(url);
+        _parentUrl = string.Empty;
+        CurrentDownload = FindActiveDownload();
         MetaInitialized?.Invoke(this, EventArgs.Empty);
     }
 
@@ -96,7 +103,7 @@ public sealed partial class DownloadViewModel : ViewModelBase
         Formats = [.. formats];
         Episodes = episodes is null ? default : [.. episodes];
         PlaybackInfo = playbackInfo;
-        CurrentDownload = _downloadPage.FindActiveDownload(epUrl, ssUrl);
+        CurrentDownload = FindActiveDownload();
         MetaInitialized?.Invoke(this, EventArgs.Empty);
     }
 
@@ -351,48 +358,54 @@ public sealed partial class DownloadViewModel : ViewModelBase
             CollectionId = Collection?.Id,
             CollectionIndex = Collection?.Index,
             IsMovie = DownloadPgcType == Richasy.BiliKernel.Models.EntertainmentType.Movie,
-            WorkingDirectory = Path.Combine(Path.GetFullPath(request.OutputDirectory), ".bbdownt-work", Guid.NewGuid().ToString("N")),
         };
-        var engine = _engine;
-        var cookies = _cookiesResolver;
-        var tokens = _tokenResolver;
-        var partControl = new DownloadPartControl(request.WorkingDirectory!);
-        // 先声明再赋值：排队位次回调需要在运行委托里引用任务自身.
-        DownloadTaskViewModel task = null!;
-        task = _downloadPage.AddTask(_currentTitle, _cover, _author, request,
-            DownloadGroupKey ?? (VideoId is { } videoId ? $"av:{videoId}" : null),
-            quality, EpisodeIds, DownloadPgcType, engine, (progress, partProgress, cancellationToken) =>
+        if (_tokenResolver.GetToken()?.UserId is not { } accountId || accountId != GlobalDependencies.Accounts.CurrentUid)
         {
-            var authenticated = request with
-            {
-                PartProgress = partProgress,
-                PartControl = partControl,
-                Cookie = cookies.GetCookieString(),
-                AccessToken = tokens.GetToken()?.AccessToken ?? string.Empty,
-                QueuePositionChanged = task.ReportQueuePosition,
-            };
-            return Task.Run(() => engine.DownloadAsync(authenticated, progress, cancellationToken), cancellationToken);
-        });
-        task.PartControl = partControl;
-        // 与选集对话框使用同一索引，排队后切换视频也不会改变任务的时长。
+            ShowDownloadTip(StringNames.DownloadQueueWrongAccount, InfoType.Warning);
+            return Task.CompletedTask;
+        }
+
+        var item = DownloadQueueItem.Create(accountId, request, _currentTitle, _cover, _author,
+            DownloadGroupKey ?? (VideoId is { } videoId ? $"av:{videoId}" : null), quality, EpisodeIds, DownloadPgcType);
         if (request.Kind == DownloadKind.Video && request.Pages is not null)
         {
             if (!IsEpisode && Parts is { } parts)
             {
                 foreach (var part in parts)
-                    task.PartDurations[part.Index] = part.Duration;
+                {
+                    item.Durations[part.Index] = part.Duration;
+                    item.PartCids[part.Index] = part.Identifier.Id;
+                }
             }
             else if (IsEpisode && Episodes is { } episodes)
             {
-                for (var i = 0; i < episodes.Count; i++)
-                    task.PartDurations[i + 1] = episodes[i].Duration ?? 0;
+                var index = 0;
+                foreach (var episode in episodes.Where(episode => !episode.GetExtensionIfNotNull<bool>(EpisodeExtensionDataId.IsPreview)))
+                {
+                    index++;
+                    item.Durations[index] = episode.Duration ?? 0;
+                    item.PartCids[index] = episode.GetExtensionIfNotNull<long>(EpisodeExtensionDataId.Cid)
+                        .ToString(System.Globalization.CultureInfo.InvariantCulture);
+                }
             }
         }
 
+        var task = _downloadPage.Enqueue(item, _engine);
         CurrentDownload = task;
         NotifyQueued?.Invoke(ResourceToolkit.GetLocalizedString(StringNames.DownloadTaskQueued));
         return task.RunAsync();
     }
+
+    internal async Task PrepareDownloadsAsync()
+    {
+        await Task.WhenAll(_downloadPage.EnsureHistoryLoadedAsync(), _downloadPage.RestoreQueueAsync());
+        CurrentDownload = FindActiveDownload();
+    }
+
+    private DownloadTaskViewModel? FindActiveDownload()
+        => _tokenResolver.GetToken()?.UserId is { } uid && uid == GlobalDependencies.Accounts.CurrentUid
+            ? _downloadPage.FindActiveDownload(_currentUrl, _parentUrl)
+            : null;
 
     private DownloadRequest WithCredentials(DownloadRequest request)
         => request with
@@ -403,83 +416,25 @@ public sealed partial class DownloadViewModel : ViewModelBase
 
     private async Task RunExternalAsync(DownloadRequest request, string? quality)
     {
-        if (!SettingsToolkit.ReadLocalSetting(SettingNames.WithoutCredentialWhenGenDownloadCommand, false))
-        {
-            request = WithCredentials(request);
-        }
-
-        var args = new List<string> { "-e", request.Encoding!, "--work-dir", request.OutputDirectory, "-ua", request.UserAgent };
-        if (!string.IsNullOrEmpty(request.Cookie))
-        {
-            args.Add("--cookie");
-            args.Add(request.Cookie);
-        }
-
-        if (!string.IsNullOrEmpty(request.AccessToken))
-        {
-            args.Add("-token");
-            args.Add(request.AccessToken);
-        }
-
-        if (quality is not null)
-        {
-            args.Add("-q");
-            args.Add(quality);
-        }
-
-        if (request.Pages is not null)
-        {
-            args.Add("--select-page");
-            args.Add(request.Pages);
-        }
-
-        switch (request.Kind)
-        {
-            case DownloadKind.Cover:
-                args.Add("--cover-only");
-                break;
-            case DownloadKind.Danmaku:
-                args.Add("--danmaku-only");
-                break;
-            case DownloadKind.Audio:
-                args.Add("--audio-only");
-                break;
-            case DownloadKind.Subtitles:
-                args.Add("--sub-only");
-                if (!request.SkipAiSubtitles)
-                {
-                    args.Add("--skip-ai");
-                    args.Add("False");
-                }
-
-                break;
-        }
-
-        if (request.IncludeDanmaku)
-        {
-            args.Add("-dd");
-        }
-
-        args.Add(request.Url);
         if (SettingsToolkit.ReadLocalSetting(SettingNames.OnlyCopyCommandWhenDownload, false))
         {
-            var command = "BBDown " + string.Join(" ", args.Select(value => value.StartsWith('-') ? value : $"\"{value}\""));
             var data = new DataPackage();
-            data.SetText(command);
+            data.SetText(ExternalDownloadCommand.CopyText(request, quality));
             Clipboard.SetContent(data);
             ShowDownloadTip(StringNames.Copied, InfoType.Success);
             return;
         }
 
-        _downloadPage.ChangeActiveDownloadCount(1);
+        if (!SettingsToolkit.ReadLocalSetting(SettingNames.WithoutCredentialWhenGenDownloadCommand, false))
+        {
+            request = WithCredentials(request);
+        }
+
+        var accountId = _tokenResolver.GetToken()?.UserId ?? 0;
+        _downloadPage.ChangeActiveDownloadCount(accountId, 1);
         try
         {
-            var startInfo = new ProcessStartInfo("BBDown");
-            foreach (var arg in args)
-            {
-                startInfo.ArgumentList.Add(arg);
-            }
-
+            var startInfo = ExternalDownloadCommand.StartInfo(request, quality);
             var exitCode = await DownloadProcessRunner.RunAsync(new Process { StartInfo = startInfo });
             if (exitCode != 0)
             {
@@ -494,7 +449,7 @@ public sealed partial class DownloadViewModel : ViewModelBase
         }
         finally
         {
-            _downloadPage.ChangeActiveDownloadCount(-1);
+            _downloadPage.ChangeActiveDownloadCount(accountId, -1);
         }
     }
 
