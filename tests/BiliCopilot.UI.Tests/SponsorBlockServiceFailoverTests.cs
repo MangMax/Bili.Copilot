@@ -62,6 +62,27 @@ public class SponsorBlockServiceFailoverTests
     }
 
     [Fact]
+    public async Task GetSegments_LargeCatalog_BoundsRetriesAndUsesRemainingMirrorsOnNextQuery()
+    {
+        var registry = new SponsorServerRegistry();
+        var nodes = Enumerable.Range(1, 12)
+            .Select(i => new SponsorServerNode(new Uri($"https://n{i}.example/")))
+            .ToArray();
+        Assert.True(registry.TryApplySnapshot(new SponsorServerSnapshot(SponsorServerRegistry.BuiltInVersion + 1, nodes)));
+        var handler = new RecordingHandler((request, _) => Task.FromResult(request.RequestUri!.Host == "n5.example"
+            ? JsonResponse(BucketJson)
+            : new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
+        using var client = new HttpClient(handler);
+        using var service = new SponsorBlockService(client, serverRegistry: registry);
+
+        Assert.Empty(await service.GetSegmentsAsync("BV1xx", "168885122"));
+        Assert.Equal(nodes.Take(4).Select(node => node.Address.Host), handler.RequestedUris.Select(uri => uri.Host));
+
+        Assert.Single(await service.GetSegmentsAsync("BV1xx", "168885122"));
+        Assert.Equal("n5.example", Assert.Single(handler.RequestedUris.Skip(4)).Host);
+    }
+
+    [Fact]
     public async Task GetSegments_CooledNodeRecovered_AfterCooldownBecomesPrimaryAgain()
     {
         var clock = new FakeTimeProvider();
@@ -169,16 +190,30 @@ public class SponsorBlockServiceFailoverTests
     }
 
     [Fact]
-    public async Task GetSegments_AllNodesDown_ReturnsEmpty()
+    public async Task GetSegments_BothPrimariesDown_UsesHttpsMirrorsWithoutVideoId()
     {
         var handler = new HostRoutingHandler()
             .Fail("bsb.prts.cc", HttpStatusCode.InternalServerError)
-            .Fail("bsb.mugendaimewtype.com", HttpStatusCode.InternalServerError);
+            .Throw("bsb.mugendaimewtype.com")
+            .Fail("bsb.konfan.cn", HttpStatusCode.ServiceUnavailable)
+            .Respond("bsb.wufeng.site", HttpStatusCode.OK, BucketJson);
         using var client = new HttpClient(handler);
-        var service = new SponsorBlockService(client, serverRegistry: new SponsorServerRegistry());
+        using var service = new SponsorBlockService(client);
+
+        Assert.Single(await service.GetSegmentsAsync("BV1xx", "168885122"));
+        Assert.Equal(["bsb.prts.cc", "bsb.mugendaimewtype.com", "bsb.konfan.cn", "bsb.wufeng.site"], handler.RequestedHosts);
+        Assert.All(handler.RequestedUris, uri => Assert.Equal("/api/skipSegments/ace7", uri.PathAndQuery));
+    }
+
+    [Fact]
+    public async Task GetSegments_AllNodesDown_ReturnsEmpty()
+    {
+        var handler = new HostRoutingHandler().FailAll(HttpStatusCode.InternalServerError);
+        using var client = new HttpClient(handler);
+        using var service = new SponsorBlockService(client);
 
         Assert.Empty(await service.GetSegmentsAsync("BV1xx", "168885122"));
-        Assert.Equal(2, handler.RequestedHosts.Count);
+        Assert.Equal(4, handler.RequestedHosts.Count);
     }
 
     [Fact]
@@ -199,13 +234,16 @@ public class SponsorBlockServiceFailoverTests
     {
         // 镜像开关开启后，只读查询允许回退到官方明文镜像兜底.
         var handler = new HostRoutingHandler()
-            .Fail("bsb.prts.cc", HttpStatusCode.InternalServerError)
-            .Fail("bsb.mugendaimewtype.com", HttpStatusCode.InternalServerError)
             .Respond("mirror.example", HttpStatusCode.OK, BucketJson);
         using var client = new HttpClient(handler);
         var registry = new SponsorServerRegistry();
+        foreach (var node in registry.CurrentSnapshot.Nodes)
+        {
+            handler.Fail(node.Address.Host, HttpStatusCode.InternalServerError);
+        }
+
         Assert.True(registry.TryApplySnapshot(new SponsorServerSnapshot(2,
-            [.. registry.CurrentSnapshot.Nodes, new("mirror", new Uri("http://mirror.example/"), "mirror")])));
+            [.. registry.CurrentSnapshot.Nodes, new(new Uri("http://mirror.example/"))])));
         var service = new SponsorBlockService(
             client,
             serverRegistry: registry,
@@ -214,8 +252,6 @@ public class SponsorBlockServiceFailoverTests
         Assert.Single(await service.GetSegmentsAsync("BV1xx", "168885122"));
         Assert.Equal("http", handler.RequestedUris[^1].Scheme);
 
-        // 关键安全边界：同一份注册表状态下，写入目标仍是 HTTPS（处于冷却的节点），
-        // 明文镜像在任何配置组合下都不会成为写入目标.
         var writeTarget = registry.GetWriteTarget(null);
         Assert.Equal("https", writeTarget.Scheme);
     }
@@ -234,7 +270,7 @@ public class SponsorBlockServiceFailoverTests
         {
             var registry = new SponsorServerRegistry();
             Assert.True(registry.TryApplySnapshot(new SponsorServerSnapshot(2,
-                [.. registry.CurrentSnapshot.Nodes, new("mirror", nodes[2], "mirror")])));
+                [.. registry.CurrentSnapshot.Nodes, new(nodes[2])])));
             for (var bit = 0; bit < nodes.Length; bit++)
             {
                 if ((mask & (1 << bit)) != 0)

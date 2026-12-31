@@ -20,6 +20,7 @@ public sealed class SponsorBlockService : IDisposable
     private readonly TimeSpan _requestTimeout;
     private readonly SponsorServerRegistry _serverRegistry;
     private readonly Func<SponsorServerOptions?>? _optionsProvider;
+    private readonly bool _enableAutoServerRefresh;
     private readonly bool _ownsHttpClient;
     private bool _isDisposed;
 
@@ -32,13 +33,15 @@ public sealed class SponsorBlockService : IDisposable
     /// <param name="requestTimeout">单次请求超时时间，默认五秒.</param>
     /// <param name="serverRegistry">可选的服务器节点注册表，为空时使用内存态默认注册表.</param>
     /// <param name="optionsProvider">可选的服务器选项提供器，每次请求时读取最新配置，返回 null 表示暂停查询.</param>
+    /// <param name="enableAutoServerRefresh">是否在社区查询时后台刷新清单。</param>
     public SponsorBlockService(
         HttpClient? httpClient = null,
         SponsorBlockSegmentCache? cache = null,
         TimeProvider? timeProvider = null,
         TimeSpan? requestTimeout = null,
         SponsorServerRegistry? serverRegistry = null,
-        Func<SponsorServerOptions?>? optionsProvider = null)
+        Func<SponsorServerOptions?>? optionsProvider = null,
+        bool enableAutoServerRefresh = false)
     {
         _ownsHttpClient = httpClient is null;
         _httpClient = httpClient ?? new HttpClient(new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false })
@@ -50,6 +53,7 @@ public sealed class SponsorBlockService : IDisposable
         _requestTimeout = requestTimeout ?? DefaultRequestTimeout;
         _serverRegistry = serverRegistry ?? new SponsorServerRegistry(timeProvider);
         _optionsProvider = optionsProvider;
+        _enableAutoServerRefresh = enableAutoServerRefresh;
     }
 
     /// <inheritdoc/>
@@ -92,6 +96,12 @@ public sealed class SponsorBlockService : IDisposable
                 return [];
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_enableAutoServerRefresh && string.IsNullOrWhiteSpace(options.CustomServerAddress))
+            {
+                _ = _serverRegistry.RefreshAsync(_httpClient, manual: false);
+            }
+
             var now = _timeProvider.GetUtcNow();
             if (_cache.TryGet(bvid, cid, now, out var cached, options.CustomServerAddress))
             {
@@ -107,18 +117,40 @@ public sealed class SponsorBlockService : IDisposable
         }
     }
 
+    internal SponsorServerSnapshot CommunityServers => _serverRegistry.CurrentSnapshot;
+
+    internal Task<SponsorCatalogRefreshResult> RefreshCommunityServersAsync(CancellationToken cancellationToken = default)
+        => IsCommunityMode()
+            ? _serverRegistry.RefreshAsync(_httpClient, manual: true, cancellationToken)
+            : Task.FromResult(SponsorCatalogRefreshResult.Cached);
+
+    private bool IsCommunityMode()
+        => _optionsProvider is null || (_optionsProvider() is { } options && string.IsNullOrWhiteSpace(options.CustomServerAddress));
+
     /// <summary>
     /// 使用固定前缀并行检测社区片段接口，不发送当前视频信息。有效空数组也表示接口可用。
     /// </summary>
-    public Task<(string Host, bool Available)[]> CheckCommunityServersAsync(CancellationToken cancellationToken = default)
-        => Task.WhenAll(_serverRegistry.CurrentSnapshot.Nodes.Where(node => node.IsHttps).Select(async node =>
+    public async Task<(string Host, bool Available)[]> CheckCommunityServersAsync(CancellationToken cancellationToken = default)
+    {
+        if (!IsCommunityMode())
         {
-            var result = await QueryAsync(node.Address, "api/skipSegments/0000", string.Empty, string.Empty, true, cancellationToken)
+            return [];
+        }
+
+        var nodes = CommunityServers.Nodes.Where(node => node.IsHttps).ToArray();
+        var results = new (string Host, bool Available)[nodes.Length];
+        var options = new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken };
+        await Parallel.ForEachAsync(Enumerable.Range(0, nodes.Length), options, async (index, token) =>
+        {
+            var node = nodes[index];
+            var result = await QueryAsync(node.Address, "api/skipSegments/0000", string.Empty, string.Empty, true, [], token)
                 .ConfigureAwait(false);
             var available = result.HasValue && !result.Value.IsCorrupt;
             ReportHealth(node.Address, available);
-            return (node.Address.Host, available);
-        }));
+            results[index] = (node.Address.Host, available);
+        }).ConfigureAwait(false);
+        return results;
+    }
 
     private async Task<IReadOnlyList<SponsorBlockSegment>> RequestSegmentsAsync(
         string bvid,
@@ -129,16 +161,19 @@ public sealed class SponsorBlockService : IDisposable
     {
         var automatic = string.IsNullOrWhiteSpace(options.CustomServerAddress);
         var candidates = _serverRegistry.GetReadCandidates(options.CustomServerAddress, options.AllowHttpMirrorFallback);
-        foreach (var candidate in candidates)
+        // 自定义服务器禁止跨站请求。自动模式下同一镜像可能同时出现在分流响应和备用清单中。
+        HashSet<Uri>? communityRequests = automatic ? [] : null;
+        // 清单可能包含几十个镜像。一次播放最多尝试四个节点，后续查询会优先选择未冷却的节点。
+        foreach (var candidate in options.AllowHttpMirrorFallback ? candidates : candidates.Take(4))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var hashed = automatic || SponsorServerRegistry.IsCommunityServer(candidate);
+            var hashed = automatic || _serverRegistry.IsCommunityServer(candidate);
             var path = candidate.AbsolutePath.EndsWith("/api/", StringComparison.OrdinalIgnoreCase) ? "skipSegments" : "api/skipSegments";
             path += hashed
                 ? "/" + Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(bvid)).AsSpan(0, 2))
                 : $"?videoID={Uri.EscapeDataString(bvid)}&cid={Uri.EscapeDataString(cid)}";
 
-            var result = await QueryAsync(candidate, path, bvid, cid, hashed, cancellationToken).ConfigureAwait(false);
+            var result = await QueryAsync(candidate, path, bvid, cid, hashed, communityRequests, cancellationToken).ConfigureAwait(false);
             if (automatic)
             {
                 ReportHealth(candidate, result is not { IsCorrupt: true });
@@ -166,13 +201,19 @@ public sealed class SponsorBlockService : IDisposable
 
     // null 表示请求被拒绝或无数据，不再切换节点；传输失败和损坏响应允许重试备用节点。
     private async Task<SponsorBlockParseResult?> QueryAsync(
-        Uri server, string path, string bvid, string cid, bool hashed, CancellationToken cancellationToken)
+        Uri server, string path, string bvid, string cid, bool hashed, HashSet<Uri>? communityRequests, CancellationToken cancellationToken)
     {
+        var uri = new Uri(server, path);
+        if (communityRequests?.Add(uri) == false)
+        {
+            return SponsorBlockParseResult.Corrupt();
+        }
+
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(_requestTimeout);
         try
         {
-            using var response = await _httpClient.GetAsync(new Uri(server, path), timeout.Token).ConfigureAwait(false);
+            using var response = await GetResponseAsync(server, uri, communityRequests, timeout.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
                 return (int)response.StatusCode is >= 500 or 408 or 429 or < 400
@@ -198,6 +239,24 @@ public sealed class SponsorBlockService : IDisposable
         {
             return SponsorBlockParseResult.Corrupt();
         }
+    }
+
+    private async Task<HttpResponseMessage> GetResponseAsync(
+        Uri server, Uri uri, HashSet<Uri>? communityRequests, CancellationToken cancellationToken)
+    {
+        var response = await _httpClient.GetAsync(uri, cancellationToken).ConfigureAwait(false);
+        if (communityRequests is not null
+            && response.StatusCode is HttpStatusCode.Found or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect or HttpStatusCode.MovedPermanently
+            && response.Headers.Location is { } target
+            && _serverRegistry.IsMirrorRedirect(server, uri, target)
+            && communityRequests.Add(target))
+        {
+            // 仅跟随一次，沿用主站请求剩余的超时时间，镜像再次跳转时走正常故障切换。
+            response.Dispose();
+            return await _httpClient.GetAsync(target, cancellationToken).ConfigureAwait(false);
+        }
+
+        return response;
     }
 
     private void ReportHealth(Uri server, bool available)

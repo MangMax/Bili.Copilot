@@ -195,7 +195,11 @@ internal static class GlobalDependencies
     public static IKernelBuilder AddSponsorBlockService(this IKernelBuilder builder)
     {
         // 使用工厂注册，避免 DI 尝试注入可选参数中的 HttpClient.
-        builder.Services.AddSingleton(_ => new SponsorBlockService(optionsProvider: SponsorServerSettings.ReadOptions));
+        builder.Services.AddSingleton(_ => new SponsorBlockService(
+            serverRegistry: new SponsorServerRegistry(cachePath: Path.Combine(
+                Microsoft.Windows.Storage.ApplicationData.GetDefault().LocalCacheFolder.Path, "SponsorBlock", "community-v4.json")),
+            optionsProvider: SponsorServerSettings.ReadOptions,
+            enableAutoServerRefresh: true));
         return builder;
     }
 

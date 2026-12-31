@@ -3440,22 +3440,34 @@
     <value>服务器状态</value>
   </data>
   <data name="SponsorBlockCheckServers" xml:space="preserve">
-    <value>检测节点</value>
+    <value>更新并检测</value>
+  </data>
+  <data name="SponsorBlockRefreshing" xml:space="preserve">
+    <value>正在更新社区节点列表…</value>
+  </data>
+  <data name="SponsorBlockServerListUpdated" xml:space="preserve">
+    <value>社区节点（自动切换）　共 {0} 个 · 上次更新 {1:g}</value>
+  </data>
+  <data name="SponsorBlockRefreshFailed" xml:space="preserve">
+    <value>更新失败，继续使用现有节点列表。</value>
+  </data>
+  <data name="SponsorBlockRefreshPartial" xml:space="preserve">
+    <value>部分来源暂时不可用，已合并可获取的节点。</value>
   </data>
   <data name="SponsorBlockChecking" xml:space="preserve">
     <value>正在检测社区节点…</value>
   </data>
   <data name="SponsorBlockServerAvailable" xml:space="preserve">
-    <value>可用</value>
+    <value>可用（{0}）{1}</value>
   </data>
   <data name="SponsorBlockServerUnavailable" xml:space="preserve">
-    <value>不可用</value>
+    <value>不可用（{0}）{1}</value>
   </data>
   <data name="SponsorBlockServerRetiredAddress" xml:space="preserve">
     <value>这个地址属于已停服的官方节点，请更换地址。</value>
   </data>
   <data name="SponsorBlockCommunityServers" xml:space="preserve">
-    <value>社区节点（自动切换）　{0} → {1}</value>
+    <value>社区节点（自动切换）　{0}</value>
   </data>
   <data name="SponsorBlockServerStatusCustom" xml:space="preserve">
     <value>当前使用自定义服务器 {0}</value>

@@ -1,18 +1,25 @@
 // Copyright (c) Bili Copilot. All rights reserved.
 
+using System.Text.Json.Serialization;
+
 namespace BiliCopilot.UI.SponsorBlock;
 
 /// <summary>
 /// 空降助手服务器节点.
 /// </summary>
-/// <param name="Id">节点标识.</param>
 /// <param name="Address">节点基地址（已规范化，以 / 结尾）.</param>
-/// <param name="Kind">节点类别（primary / alias / mirror）.</param>
-public sealed record SponsorServerNode(string Id, Uri Address, string Kind)
+public sealed record SponsorServerNode(Uri Address)
 {
-    /// <summary>
-    /// 是否为 HTTPS 节点。只有 HTTPS 节点才允许承载投票、提交等写入操作.
-    /// </summary>
+    // 刷新只成功一半时，保留另一个来源上次提供的节点。
+    [JsonInclude]
+    internal bool InCatalog { get; init; }
+
+    [JsonInclude]
+    internal bool InLiveList { get; init; }
+
+    internal bool IsPrimary => Address.AbsoluteUri is SponsorServerRegistry.DefaultPrimaryUrl or SponsorServerRegistry.OfficialAliasUrl;
+
+    [JsonIgnore]
     public bool IsHttps => string.Equals(Address.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
 }
 
@@ -22,7 +29,11 @@ public sealed record SponsorServerNode(string Id, Uri Address, string Kind)
 /// <param name="Version">清单版本.</param>
 /// <param name="Nodes">节点列表.</param>
 /// <param name="UpdatedUtc">最近一次应用该清单的时间.</param>
-public sealed record SponsorServerSnapshot(int Version, IReadOnlyList<SponsorServerNode> Nodes, DateTimeOffset? UpdatedUtc = null);
+public sealed record SponsorServerSnapshot(int Version, IReadOnlyList<SponsorServerNode> Nodes, DateTimeOffset? UpdatedUtc = null)
+{
+    [JsonInclude]
+    internal DateOnly? CatalogDate { get; init; }
+}
 
 /// <summary>
 /// 空降助手服务器使用选项：自定义服务器地址与是否允许只读回退官方 HTTP 镜像.
@@ -32,19 +43,15 @@ public sealed record SponsorServerSnapshot(int Version, IReadOnlyList<SponsorSer
 public sealed record SponsorServerOptions(string? CustomServerAddress, bool AllowHttpMirrorFallback);
 
 /// <summary>
-/// 一次 OTA 清单刷新的结果.
+/// 社区清单刷新结果。
 /// </summary>
-/// <param name="Updated">是否应用了新版本清单.</param>
-/// <param name="ReachedSource">是否成功连接到了清单来源.</param>
-/// <param name="Version">刷新后的当前清单版本.</param>
-/// <param name="SourceKind">来源类别：official-ota / upstream-snapshot / none.</param>
-/// <param name="Reason">结果原因：Updated / UpToDate / RateLimited / Unreachable.</param>
-public readonly record struct SponsorOtaRefreshResult(
-    bool Updated,
-    bool ReachedSource,
-    int Version,
-    string SourceKind,
-    string Reason);
+internal enum SponsorCatalogRefreshResult
+{
+    Cached,
+    Updated,
+    Partial,
+    Failed,
+}
 
 /// <summary>
 /// 持久化的自定义服务器值经迁移规则处理后的结果.

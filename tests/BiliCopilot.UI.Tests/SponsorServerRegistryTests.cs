@@ -1,7 +1,6 @@
 // Copyright (c) Bili Copilot. All rights reserved.
 
 using System.Net;
-using System.Text;
 using BiliCopilot.UI.SponsorBlock;
 using static BiliCopilot.UI.Tests.SponsorTestData;
 
@@ -128,12 +127,12 @@ public class SponsorServerRegistryTests
     // ---------- 只读候选与故障切换排序 ----------
 
     [Fact]
-    public void ReadCandidates_Default_HttpsOnlyWithoutMirror()
+    public void ReadCandidates_Default_HttpsPrimariesThenMirrors()
     {
         var registry = new SponsorServerRegistry();
         var candidates = registry.GetReadCandidates(null, allowHttpMirrorFallback: false);
-        Assert.Equal([Primary, Alias], candidates);
-        Assert.Equal([Primary, Alias], registry.GetReadCandidates(null, allowHttpMirrorFallback: true));
+        Assert.Equal([Primary, Alias, new Uri("https://bsb.konfan.cn/"), new Uri("https://bsb.wufeng.site/")], candidates);
+        Assert.Equal(candidates, registry.GetReadCandidates(null, allowHttpMirrorFallback: true));
         Assert.DoesNotContain(candidates, uri => uri.Scheme == Uri.UriSchemeHttp);
     }
 
@@ -155,7 +154,8 @@ public class SponsorServerRegistryTests
         var candidates = registry.GetReadCandidates(null, allowHttpMirrorFallback: false);
 
         // 冷却只是降权：主节点排在健康备用节点之后，但仍作为兜底保留.
-        Assert.Equal([Alias, Primary], candidates);
+        Assert.Equal(Alias, candidates[0]);
+        Assert.Equal(Primary, candidates[^1]);
     }
 
     [Fact]
@@ -213,6 +213,22 @@ public class SponsorServerRegistryTests
     // ---------- 写入目标安全边界 ----------
 
     [Fact]
+    public async Task CommunityMirrors_OnlyServeReadsWhenPrimariesAreDown()
+    {
+        var registry = new SponsorServerRegistry();
+        registry.MarkNodeFailed(Primary);
+        registry.MarkNodeFailed(Alias);
+        Assert.Equal("bsb.konfan.cn", registry.GetReadCandidates(null, false)[0].Host);
+        Assert.Equal(Primary, registry.GetWriteTarget(null));
+
+        var handler = new RecordingHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
+        using var client = new HttpClient(handler);
+        await registry.RefreshAsync(client, manual: true);
+        Assert.Equal([Primary.Host, Alias.Host], handler.RequestedUris.Where(uri => uri.AbsolutePath == "/api/mirror/list").Select(uri => uri.Host));
+        Assert.DoesNotContain(handler.RequestedUris, uri => uri.Host is "bsb.wufeng.site" or "bsb.konfan.cn");
+    }
+
+    [Fact]
     public void WriteTarget_Default_IsHttpsPrimary()
     {
         var registry = new SponsorServerRegistry();
@@ -232,16 +248,12 @@ public class SponsorServerRegistryTests
     [Fact]
     public void WriteTarget_AllHttpsCooled_MirrorFallbackEnabled_NeverPlaintext()
     {
-        // 最恶劣场景：全部 HTTPS 节点冷却，且用户开启了 HTTP 镜像只读回退。
-        // 写入目标仍必须是 HTTPS 节点（哪怕在冷却中），绝不落到明文镜像.
         var registry = new SponsorServerRegistry();
         Assert.True(registry.TryApplySnapshot(CreateSnapshot(2, Primary.AbsoluteUri, Alias.AbsoluteUri, HttpMirror.AbsoluteUri)));
         registry.MarkNodeFailed(Primary);
         registry.MarkNodeFailed(Alias);
         registry.MarkNodeFailed(HttpMirror);
 
-        // 即使镜像回退开启（该开关只影响读候选），写入目标也不受影响：
-        // GetWriteTarget 内部不读取镜像开关，这里用全部失败后的注册表状态直接求证.
         var target = registry.GetWriteTarget(null);
         Assert.Equal(Uri.UriSchemeHttps, target.Scheme);
     }
@@ -249,9 +261,8 @@ public class SponsorServerRegistryTests
     [Fact]
     public void WriteTarget_AfterSnapshotWithSingleHttpMirrorNode_StillHttps()
     {
-        // OTA 清单里没有 HTTPS 节点时整份清单被拒绝，注册表维持内置 HTTPS 节点.
         var registry = new SponsorServerRegistry();
-        var malicious = new SponsorServerSnapshot(2, [new SponsorServerNode("evil", HttpMirror, "mirror")]);
+        var malicious = new SponsorServerSnapshot(2, [new SponsorServerNode(HttpMirror)]);
         Assert.False(registry.TryApplySnapshot(malicious));
         Assert.Equal(Uri.UriSchemeHttps, registry.GetWriteTarget(null).Scheme);
     }
@@ -308,236 +319,225 @@ public class SponsorServerRegistryTests
         Assert.Equal(clock.GetUtcNow(), registry.CurrentSnapshot.UpdatedUtc);
     }
 
-    [Fact]
-    public void ParseOtaPayload_EnvelopeForm_Parses()
-    {
-        var payload = """
-            {"servers":{"version":5,"nodes":[
-              {"id":"a","address":"https://a.example.com","kind":"primary"},
-              {"id":"b","address":"http://b.example.com:9876","kind":"mirror"}
-            ]}}
-            """;
-        Assert.True(SponsorServerRegistry.TryParseOtaPayload(Encoding.UTF8.GetBytes(payload), out var snapshot));
-        Assert.NotNull(snapshot);
-        Assert.Equal(5, snapshot!.Version);
-        Assert.Equal(2, snapshot.Nodes.Count);
-        Assert.Equal("https://a.example.com/", snapshot.Nodes[0].Address.AbsoluteUri);
-    }
-
-    [Fact]
-    public void ParseOtaPayload_DataNestedForm_Parses()
-    {
-        var payload = """
-            {"schemaVersion":1,"data":{"version":3,"nodes":[
-              {"id":"a","address":"https://a.example.com","kind":"primary"}
-            ]}}
-            """;
-        Assert.True(SponsorServerRegistry.TryParseOtaPayload(Encoding.UTF8.GetBytes(payload), out var snapshot));
-        Assert.Equal(3, snapshot!.Version);
-    }
-
     [Theory]
-    [InlineData("not json")]
-    [InlineData("{}")]
-    [InlineData("{\"version\":0,\"nodes\":[{\"id\":\"a\",\"address\":\"https://a.example.com\",\"kind\":\"primary\"}]}")]
-    [InlineData("{\"version\":2,\"nodes\":[]}")]
-    [InlineData("{\"version\":2,\"nodes\":[{\"id\":\"a\",\"address\":\"http://only-http.example.com\",\"kind\":\"mirror\"}]}")]
-    public void ParseOtaPayload_InvalidPayloads_Rejected(string payload)
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("[null]")]
+    [InlineData("[{}]")]
+    [InlineData("""[{"Address":"not a uri"}]""")]
+    [InlineData("""[{"Address":"http://plain.example/"}]""")]
+    [InlineData("""[{"Address":"https://user@server.example/"}]""")]
+    [InlineData("""[{"Address":"https://server.example/path"}]""")]
+    public void CachedSnapshot_InvalidNodesFallBackToBuiltIn(string nodes)
     {
-        Assert.False(SponsorServerRegistry.TryParseOtaPayload(Encoding.UTF8.GetBytes(payload), out _));
-    }
+        var cache = Path.GetTempFileName();
+        try
+        {
+            var clock = new FakeTimeProvider();
+            File.WriteAllText(cache, $$"""{"Version":5,"UpdatedUtc":"{{clock.GetUtcNow():O}}","Nodes":{{nodes}}}""");
 
-    [Fact]
-    public void ParseOtaPayload_OversizePayload_Rejected()
-    {
-        var big = new byte[64 * 1024 + 1];
-        Assert.False(SponsorServerRegistry.TryParseOtaPayload(big, out _));
-    }
-
-    [Fact]
-    public void ParseOtaPayload_InvalidNodeEntries_SkippedAndDeduped()
-    {
-        var payload = """
-            {"version":4,"nodes":[
-              {"id":"good","address":"https://a.example.com","kind":"primary"},
-              {"id":"dup","address":"https://a.example.com/","kind":"alias"},
-              {"id":"bad","address":"not a uri","kind":"mirror"},
-              {"id":"","address":"https://b.example.com","kind":"mirror"},
-              {"id":"second","address":"https://b.example.com","kind":"mirror"}
-            ]}
-            """;
-        Assert.True(SponsorServerRegistry.TryParseOtaPayload(Encoding.UTF8.GetBytes(payload), out var snapshot));
-        Assert.Equal(2, snapshot!.Nodes.Count);
+            var registry = new SponsorServerRegistry(clock, cache);
+            Assert.Equal(SponsorServerRegistry.BuiltInVersion, registry.CurrentSnapshot.Version);
+        }
+        finally
+        {
+            File.Delete(cache);
+        }
     }
 
     [Fact]
     public void CachedSnapshot_RoundtripsAcrossRegistryInstances()
     {
-        var cachePath = Path.Combine(Path.GetTempPath(), $"sb-ota-{Guid.NewGuid():N}.json");
+        var cachePath = Path.GetTempFileName();
         try
         {
             var first = new SponsorServerRegistry(cachePath: cachePath);
             Assert.True(first.TryApplySnapshot(CreateSnapshot(7, "https://persisted.example.com/")));
-            Assert.True(File.Exists(cachePath));
-
             var second = new SponsorServerRegistry(cachePath: cachePath);
             Assert.Equal(7, second.CurrentSnapshot.Version);
             Assert.Equal(new Uri("https://persisted.example.com/"), second.GetReadCandidates(null, false)[0]);
         }
         finally
         {
-            if (File.Exists(cachePath))
-            {
-                File.Delete(cachePath);
-            }
+            File.Delete(cachePath);
         }
     }
 
-    [Fact]
-    public void CachedSnapshot_CorruptedFile_FallsBackToBuiltIn()
+    [Theory]
+    [InlineData("{ corrupted")]
+    [InlineData("""{"schemaVersion":1,"data":{"version":3,"nodes":[]}}""")]
+    public void CachedSnapshot_CorruptedOrObsoleteFile_FallsBackToBuiltIn(string contents)
     {
-        var cachePath = Path.Combine(Path.GetTempPath(), $"sb-ota-{Guid.NewGuid():N}.json");
+        var cachePath = Path.GetTempFileName();
         try
         {
-            File.WriteAllText(cachePath, "{ corrupted");
+            File.WriteAllText(cachePath, contents);
             var registry = new SponsorServerRegistry(cachePath: cachePath);
             Assert.Equal(SponsorServerRegistry.BuiltInVersion, registry.CurrentSnapshot.Version);
             Assert.Equal(Primary, registry.GetReadCandidates(null, false)[0]);
         }
         finally
         {
-            if (File.Exists(cachePath))
-            {
-                File.Delete(cachePath);
-            }
+            File.Delete(cachePath);
         }
     }
 
-    // ---------- OTA 刷新 ----------
+    private const string CatalogJson = """
+        {"schemaVersion":4,"updatedAt":"2026-12-27","servers":[
+            {"role":"mirror","url":"https://shared.example/api/"},
+            {"role":"primary","url":"https://bsb.prts.cc"},
+            {"role":"mirror","url":"https://catalog.example"},
+            {"role":"mirror","url":"https://CATALOG.example/"}
+        ]}
+        """;
+    private const string LiveJson = """
+        {"mirrors":[
+            {"type":"primary","url":"https://bsb.prts.cc"},
+            {"type":"mirror","url":"https://shared.example"},
+            {"type":"mirror","url":"https://live.example"}
+        ]}
+        """;
 
     [Fact]
-    public async Task RefreshFromOta_OfficialNodeServesPayload_Updates()
+    public async Task Refresh_MergesCatalogAndLive_DeduplicatesAndKeepsCooldown()
     {
-        var payload = """
-            {"version":9,"nodes":[{"id":"n1","address":"https://n1.example.com","kind":"primary"}]}
-            """;
-        var handler = new RecordingHandler((request, _) =>
-            request.RequestUri!.AbsolutePath == "/api/ota"
-                ? Task.FromResult(JsonResponse(payload))
-                : Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)));
+        var handler = new RecordingHandler((request, _) => Task.FromResult(
+            JsonResponse(request.RequestUri!.AbsolutePath == "/api/mirror/list" ? LiveJson : CatalogJson)));
+        using var client = new HttpClient(handler);
+        var registry = new SponsorServerRegistry();
+        registry.MarkNodeFailed(Primary);
+
+        Assert.Equal(SponsorCatalogRefreshResult.Updated, await registry.RefreshAsync(client, manual: false));
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Contains(new Uri("https://raw.githubusercontent.com/BilibiliSponsorBlock/server_list/main/data/servers.json"), handler.RequestedUris);
+        Assert.Contains(new Uri(Primary, "api/mirror/list"), handler.RequestedUris);
+        Assert.Equal(["bsb.prts.cc", "shared.example", "live.example", "catalog.example"],
+            registry.CurrentSnapshot.Nodes.Select(n => n.Address.Host));
+        Assert.Equal(Primary, registry.GetReadCandidates(null, false)[^1]);
+        Assert.Equal(Primary, registry.GetWriteTarget(null));
+        Assert.True(registry.IsCommunityServer(new Uri("https://catalog.example/api/")));
+        Assert.True(registry.IsMirrorRedirect(Primary, new Uri(Primary, "api/skipSegments/ace7"),
+            new Uri("https://live.example/api/skipSegments/ace7")));
+    }
+
+    [Fact]
+    public async Task Refresh_InvalidOrOversizedResponses_TryBothBackupSources()
+    {
+        var handler = new RecordingHandler((request, _) => Task.FromResult(JsonResponse(request.RequestUri!.Host switch
+        {
+            "raw.githubusercontent.com" => new string(' ', 128 * 1024) + CatalogJson,
+            "nkbe.top" => CatalogJson,
+            "bsb.prts.cc" => "{broken",
+            "bsb.mugendaimewtype.com" => LiveJson,
+            _ => "[]",
+        })));
         using var client = new HttpClient(handler);
         var registry = new SponsorServerRegistry();
 
-        var result = await registry.RefreshFromOtaAsync(client, allowFallbackSnapshot: true, isManual: false, CancellationToken.None);
-
-        Assert.True(result.Updated);
-        Assert.True(result.ReachedSource);
-        Assert.Equal("official-ota", result.SourceKind);
-        Assert.Equal(9, result.Version);
-        // OTA 请求只发往 HTTPS 节点，绝不触碰明文镜像.
+        Assert.Equal(SponsorCatalogRefreshResult.Updated, await registry.RefreshAsync(client, manual: true));
+        Assert.Equal(4, handler.Requests.Count);
+        Assert.Contains(new Uri("https://nkbe.top/bilisponsorblock/servers.v4.json"), handler.RequestedUris);
+        Assert.Contains(new Uri(Alias, "api/mirror/list"), handler.RequestedUris);
         Assert.All(handler.RequestedUris, uri => Assert.Equal(Uri.UriSchemeHttps, uri.Scheme));
     }
 
     [Fact]
-    public async Task RefreshFromOta_OfficialNodesDown_FallsBackToUpstreamSnapshot()
+    public async Task Refresh_RejectsInsecureAndInvalidEndpointsAndOnlyTrustsPinnedWriters()
     {
-        var payload = """
-            {"version":6,"nodes":[{"id":"n1","address":"https://n1.example.com","kind":"primary"}]}
+        const string payload = """
+            {"schemaVersion":4,"updatedAt":"2026-12-30","servers":[
+              {"role":"primary","url":"https://reader.example"},
+              {"role":"mirror","url":"http://plain.example"},
+              {"role":"mirror","url":"https://bsbsb.top"},
+              {"role":"mirror","url":"https://127.0.0.1"},
+              {"role":"mirror","url":"https://localhost"},
+              {"role":"mirror","url":"https://foo.local"},
+              {"role":"mirror","url":"https://foo.example:8080"},
+              {"role":"mirror","url":"https://foo.example/path"},
+              {"role":"mirror","url":"https://user@foo.example"},
+              {"role":"mirror","url":"https://foo.example/?q=1"}
+            ]}
             """;
-        var handler = new RecordingHandler((request, _) =>
-            request.RequestUri!.Host == "cdn.jsdelivr.net"
-                ? Task.FromResult(JsonResponse(payload))
-                : Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)));
+        var handler = new RecordingHandler((_, _) => Task.FromResult(JsonResponse(payload)));
         using var client = new HttpClient(handler);
         var registry = new SponsorServerRegistry();
-
-        var result = await registry.RefreshFromOtaAsync(client, allowFallbackSnapshot: true, isManual: false, CancellationToken.None);
-
-        Assert.True(result.Updated);
-        Assert.Equal("upstream-snapshot", result.SourceKind);
-        Assert.Contains(handler.RequestedUris, uri => uri.Host == "cdn.jsdelivr.net");
-        Assert.All(handler.RequestedUris, uri => Assert.Equal(Uri.UriSchemeHttps, uri.Scheme));
+        Assert.Equal(SponsorCatalogRefreshResult.Partial, await registry.RefreshAsync(client, manual: true));
+        Assert.Equal("reader.example", Assert.Single(registry.GetReadCandidates(null, true)).Host);
+        Assert.Equal(Primary, registry.GetWriteTarget(null));
     }
 
     [Fact]
-    public async Task RefreshFromOta_AllUnreachable_ReportsUnreachable()
-    {
-        var handler = new RecordingHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)));
-        using var client = new HttpClient(handler);
-        var registry = new SponsorServerRegistry();
-
-        var result = await registry.RefreshFromOtaAsync(client, allowFallbackSnapshot: true, isManual: false, CancellationToken.None);
-
-        Assert.False(result.Updated);
-        Assert.False(result.ReachedSource);
-        Assert.Equal("Unreachable", result.Reason);
-    }
-
-    [Fact]
-    public async Task RefreshFromOta_ManualRateLimited_Within15Seconds()
+    public async Task Refresh_AutomaticBackoffPreservesSnapshot_ManualRetryIsImmediate()
     {
         var clock = new FakeTimeProvider();
-        var handler = new RecordingHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)));
+        var fail = false;
+        var handler = new RecordingHandler((request, _) => Task.FromResult(fail
+            ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+            : JsonResponse(request.RequestUri!.AbsolutePath == "/api/mirror/list" ? LiveJson : CatalogJson)));
         using var client = new HttpClient(handler);
         var registry = new SponsorServerRegistry(clock);
 
-        _ = await registry.RefreshFromOtaAsync(client, false, isManual: true, CancellationToken.None);
-        var second = await registry.RefreshFromOtaAsync(client, false, isManual: true, CancellationToken.None);
-
-        Assert.Equal("RateLimited", second.Reason);
-
-        clock.Advance(TimeSpan.FromSeconds(16));
-        var third = await registry.RefreshFromOtaAsync(client, false, isManual: true, CancellationToken.None);
-        Assert.NotEqual("RateLimited", third.Reason);
+        Assert.Equal(SponsorCatalogRefreshResult.Updated, await registry.RefreshAsync(client, manual: true));
+        clock.Advance(TimeSpan.FromMinutes(9));
+        Assert.Equal(SponsorCatalogRefreshResult.Cached, await registry.RefreshAsync(client, manual: false));
+        Assert.Equal(2, handler.Requests.Count);
+        fail = true;
+        clock.Advance(TimeSpan.FromMinutes(1));
+        var last = registry.CurrentSnapshot;
+        Assert.Equal(SponsorCatalogRefreshResult.Failed, await registry.RefreshAsync(client, manual: false));
+        Assert.Same(last, registry.CurrentSnapshot);
+        Assert.Equal(SponsorCatalogRefreshResult.Cached, await registry.RefreshAsync(client, manual: false));
+        Assert.Equal(SponsorCatalogRefreshResult.Failed, await registry.RefreshAsync(client, manual: true));
+        fail = false;
+        Assert.Equal(SponsorCatalogRefreshResult.Updated, await registry.RefreshAsync(client, manual: true));
+        fail = true;
+        clock.Advance(TimeSpan.FromMinutes(10));
+        Assert.Equal(SponsorCatalogRefreshResult.Failed, await registry.RefreshAsync(client, manual: false));
+        clock.Advance(TimeSpan.FromMinutes(1));
+        fail = false;
+        Assert.Equal(SponsorCatalogRefreshResult.Updated, await registry.RefreshAsync(client, manual: false));
     }
 
     [Fact]
-    public async Task AutoRefreshThrottling_24HoursAfterSuccess_6HoursAfterFailure()
+    public async Task Refresh_RestoresLargeCatalogOnRestart_RejectsStaleCopyAndReplacesRemovedMirrors()
     {
+        var cache = Path.Combine(Path.GetTempPath(), $"catalog-{Guid.NewGuid():N}.json");
         var clock = new FakeTimeProvider();
-        var payload = """
-            {"version":9,"nodes":[{"id":"n1","address":"https://n1.example.com","kind":"primary"}]}
-            """;
-        var handler = new RecordingHandler((request, _) =>
-            request.RequestUri!.AbsolutePath == "/api/ota"
-                ? Task.FromResult(JsonResponse(payload))
-                : Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)));
+        var catalog = CatalogJson.Replace("""{"role":"mirror","url":"https://catalog.example"}""",
+            string.Join(',', Enumerable.Range(0, 19).Select(i => $"{{\"role\":\"mirror\",\"url\":\"https://n{i}.example\"}}")));
+        var live = LiveJson;
+        var handler = new RecordingHandler((request, _) => Task.FromResult(
+            JsonResponse(request.RequestUri!.AbsolutePath == "/api/mirror/list" ? live : catalog)));
         using var client = new HttpClient(handler);
-        var registry = new SponsorServerRegistry(clock);
+        try
+        {
+            var first = new SponsorServerRegistry(clock, cache);
+            Assert.Equal(SponsorCatalogRefreshResult.Updated, await first.RefreshAsync(client, manual: true));
+            var second = new SponsorServerRegistry(clock, cache);
+            Assert.True(second.CurrentSnapshot.Nodes.Count > 16);
+            Assert.Equal(SponsorCatalogRefreshResult.Cached, await second.RefreshAsync(client, manual: false));
+            catalog = CatalogJson.Replace("2026-12-27", "2026-12-17");
+            live = LiveJson.Replace("live.example", "changed.example");
+            Assert.Equal(SponsorCatalogRefreshResult.Partial, await second.RefreshAsync(client, manual: true));
+            Assert.Contains(second.CurrentSnapshot.Nodes, node => node.Address.Host == "n18.example");
+            Assert.DoesNotContain(second.CurrentSnapshot.Nodes, node => node.Address.Host == "live.example");
+            Assert.Contains(second.CurrentSnapshot.Nodes, node => node.Address.Host == "changed.example");
 
-        Assert.True(registry.ShouldScheduleAutoRefresh(allHttpsFailed: false));
-
-        _ = await registry.RefreshFromOtaAsync(client, false, isManual: false, CancellationToken.None);
-        Assert.False(registry.ShouldScheduleAutoRefresh(allHttpsFailed: false));
-
-        // 24 小时内不重复刷新，但全员失联时允许提前刷新.
-        clock.Advance(TimeSpan.FromHours(23));
-        Assert.False(registry.ShouldScheduleAutoRefresh(allHttpsFailed: false));
-        Assert.True(registry.ShouldScheduleAutoRefresh(allHttpsFailed: true));
-
-        clock.Advance(TimeSpan.FromHours(2));
-        Assert.True(registry.ShouldScheduleAutoRefresh(allHttpsFailed: false));
-    }
-
-    [Fact]
-    public async Task AutoRefreshThrottling_FailureBackoffSixHours()
-    {
-        var clock = new FakeTimeProvider();
-        var handler = new RecordingHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)));
-        using var client = new HttpClient(handler);
-        var registry = new SponsorServerRegistry(clock);
-
-        _ = await registry.RefreshFromOtaAsync(client, false, isManual: false, CancellationToken.None);
-        Assert.False(registry.ShouldScheduleAutoRefresh(allHttpsFailed: true));
-
-        clock.Advance(TimeSpan.FromHours(5));
-        Assert.False(registry.ShouldScheduleAutoRefresh(allHttpsFailed: true));
-
-        clock.Advance(TimeSpan.FromHours(2));
-        Assert.True(registry.ShouldScheduleAutoRefresh(allHttpsFailed: true));
+            clock.Advance(TimeSpan.FromMinutes(10));
+            catalog = CatalogJson;
+            live = "{}";
+            Assert.Equal(SponsorCatalogRefreshResult.Partial, await second.RefreshAsync(client, manual: false));
+            Assert.DoesNotContain(second.CurrentSnapshot.Nodes, node => node.Address.Host == "n18.example");
+            Assert.Contains(second.CurrentSnapshot.Nodes, node => node.Address.Host == "changed.example");
+            clock.Advance(TimeSpan.FromDays(8));
+            Assert.Equal(SponsorServerRegistry.BuiltInVersion, new SponsorServerRegistry(clock, cache).CurrentSnapshot.Version);
+        }
+        finally
+        {
+            File.Delete(cache);
+        }
     }
 
     private static SponsorServerSnapshot CreateSnapshot(int version, params string[] addresses)
-        => new(version, [.. addresses.Select((address, index) =>
-            new SponsorServerNode($"node-{index}", new Uri(address), "primary"))]);
+        => new(version, [.. addresses.Select(address => new SponsorServerNode(new Uri(address)))]);
 }

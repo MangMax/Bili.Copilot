@@ -45,7 +45,11 @@ internal static class SponsorTestData
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            Requests.Add(request);
+            lock (Requests)
+            {
+                Requests.Add(request);
+            }
+
             return handler(request, cancellationToken);
         }
     }
