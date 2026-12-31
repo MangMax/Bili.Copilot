@@ -95,24 +95,60 @@ public sealed partial class SettingsPageViewModel
     [RelayCommand]
     private async Task CheckSponsorBlockServersAsync()
     {
-        SetSponsorBlockServerFeedback(ResourceToolkit.GetLocalizedString(StringNames.SponsorBlockChecking));
-        var results = await this.Get<SponsorBlockService>().CheckCommunityServersAsync();
-        if (IsSponsorBlockCommunityMode)
+        var service = this.Get<SponsorBlockService>();
+        SetSponsorBlockServerFeedback(ResourceToolkit.GetLocalizedString(StringNames.SponsorBlockRefreshing));
+        var refresh = await service.RefreshCommunityServersAsync();
+        if (!IsSponsorBlockCommunityMode)
         {
-            SetSponsorBlockServerFeedback(string.Join("　", results.Select(result =>
-                result.Host + " " + ResourceToolkit.GetLocalizedString(
-                    result.Available ? StringNames.SponsorBlockServerAvailable : StringNames.SponsorBlockServerUnavailable))));
+            return;
         }
+
+        UpdateSponsorBlockServerStatus();
+        SetSponsorBlockServerFeedback(ResourceToolkit.GetLocalizedString(StringNames.SponsorBlockChecking));
+        var results = await service.CheckCommunityServersAsync();
+        if (!IsSponsorBlockCommunityMode)
+        {
+            return;
+        }
+
+        var lines = new List<string>();
+        if (refresh is SponsorCatalogRefreshResult.Failed or SponsorCatalogRefreshResult.Partial)
+        {
+            lines.Add(ResourceToolkit.GetLocalizedString(refresh == SponsorCatalogRefreshResult.Failed
+                ? StringNames.SponsorBlockRefreshFailed : StringNames.SponsorBlockRefreshPartial));
+        }
+
+        foreach (var group in results.GroupBy(result => result.Available).OrderByDescending(group => group.Key))
+        {
+            var format = ResourceToolkit.GetLocalizedString(group.Key
+                ? StringNames.SponsorBlockServerAvailable : StringNames.SponsorBlockServerUnavailable);
+            lines.Add(string.Format(format, group.Count(), string.Join("、", group.Select(result => result.Host))));
+        }
+
+        SetSponsorBlockServerFeedback(string.Join(Environment.NewLine, lines));
     }
 
     private void UpdateSponsorBlockServerStatus()
     {
         var address = SponsorServerSettings.ReadCustomServer();
         IsSponsorBlockCommunityMode = address is null;
-        SponsorBlockServerStatusText = address is null
-            ? string.Format(ResourceToolkit.GetLocalizedString(StringNames.SponsorBlockCommunityServers),
-                new Uri(SponsorServerRegistry.DefaultPrimaryUrl).Host, new Uri(SponsorServerRegistry.OfficialAliasUrl).Host)
-            : string.Format(ResourceToolkit.GetLocalizedString(StringNames.SponsorBlockServerStatusCustom), address.TrimEnd('/'));
+        if (address is not null)
+        {
+            SponsorBlockServerStatusText = string.Format(ResourceToolkit.GetLocalizedString(StringNames.SponsorBlockServerStatusCustom), address.TrimEnd('/'));
+            return;
+        }
+
+        var snapshot = this.Get<SponsorBlockService>().CommunityServers;
+        var status = snapshot.UpdatedUtc is { } updated
+            ? string.Format(ResourceToolkit.GetLocalizedString(StringNames.SponsorBlockServerListUpdated),
+                snapshot.Nodes.Count, updated.ToLocalTime())
+            : string.Format(ResourceToolkit.GetLocalizedString(StringNames.SponsorBlockCommunityServers),
+                string.Join(" → ", snapshot.Nodes.Select(node => node.Address.Host)));
+        if (status != SponsorBlockServerStatusText)
+        {
+            SetSponsorBlockServerFeedback(null);
+            SponsorBlockServerStatusText = status;
+        }
     }
 
     private void SetSponsorBlockServerFeedback(string? feedback)
